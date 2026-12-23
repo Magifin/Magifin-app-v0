@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { usePathname, useRouter } from "next/navigation"
+import { usePathname } from "next/navigation"
 import { useEffect, useState } from "react"
 import { cn } from "@/lib/utils"
 import { useAuth } from "@/lib/auth-context"
@@ -56,8 +56,7 @@ const navItems = [
 
 export function DashboardSidebar() {
   const pathname = usePathname()
-  const router = useRouter()
-  const { user: authUser, profile, signOut, isLoading: authLoading } = useAuth()
+  const { user: authUser, profile, signOut, isSigningOut, signOutError, isLoading: authLoading } = useAuth()
   const [authInitialized, setAuthInitialized] = useState(false)
 
   // Ensure auth initializes within reasonable time
@@ -85,10 +84,6 @@ export function DashboardSidebar() {
     .slice(0, 2)
     .toUpperCase()
 
-  const handleSignOut = async () => {
-    await signOut()
-    router.push("/")
-  }
 
   return (
     <aside className="hidden w-64 shrink-0 border-r border-sidebar-border bg-sidebar lg:flex lg:flex-col">
@@ -135,6 +130,7 @@ export function DashboardSidebar() {
             <div className="h-4 w-4 animate-spin rounded-full border-2 border-sidebar-primary border-t-transparent" />
           </div>
         ) : authUser ? (
+          <>
           <div className="flex items-center gap-3">
             <div className="flex h-8 w-8 items-center justify-center rounded-full bg-sidebar-accent text-xs font-semibold text-sidebar-accent-foreground">
               {initials || "U"}
@@ -150,13 +146,22 @@ export function DashboardSidebar() {
               )}
             </div>
             <button
-              onClick={handleSignOut}
-              className="text-sidebar-foreground/50 transition-colors hover:text-sidebar-foreground"
+              type="button"
+              onClick={signOut}
+              disabled={isSigningOut}
+              aria-busy={isSigningOut}
+              className="text-sidebar-foreground/50 transition-colors hover:text-sidebar-foreground disabled:cursor-not-allowed disabled:opacity-50"
               aria-label="Se déconnecter"
             >
               <LogOut className="h-4 w-4" />
             </button>
           </div>
+          {signOutError && (
+            <p role="alert" className="mt-2 text-xs text-destructive">
+              {signOutError}
+            </p>
+          )}
+          </>
         ) : (
           <div className="flex flex-col gap-2">
             <Link

@@ -10,7 +10,7 @@ import { AccountDropdown } from "@/components/account-dropdown"
 export function Header() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [authInitialized, setAuthInitialized] = useState(false)
-  const { user: authUser, profile, isLoading: authLoading, signOut } = useAuth()
+  const { user: authUser, isLoading: authLoading, signOut, isSigningOut, signOutError } = useAuth()
 
   // Ensure auth initializes within reasonable time (max 2 seconds)
   useEffect(() => {
@@ -28,11 +28,6 @@ export function Header() {
   }, [authLoading, authUser])
 
   const isAuthenticated = authInitialized && !!authUser
-
-  const handleSignOut = async () => {
-    await signOut()
-    setMobileOpen(false)
-  }
 
   return (
     <header className="fixed top-0 left-0 right-0 z-50 border-b border-border/50 bg-background/80 backdrop-blur-md">
@@ -147,10 +142,21 @@ export function Header() {
                       Tableau de bord
                     </Link>
                   </Button>
-                  <Button variant="outline" size="sm" onClick={handleSignOut}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={signOut}
+                    disabled={isSigningOut}
+                    aria-busy={isSigningOut}
+                  >
                     <LogOut className="mr-2 h-4 w-4" />
                     Se déconnecter
                   </Button>
+                  {signOutError && (
+                    <p role="alert" className="text-xs text-destructive">
+                      {signOutError}
+                    </p>
+                  )}
                 </>
               )}
             </div>

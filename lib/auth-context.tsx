@@ -2,14 +2,18 @@
 
 import { createContext, useContext, useEffect, useState, useCallback, useRef } from "react"
 import { createClient } from "@/lib/supabase/client"
-import type { User, Session } from "@supabase/supabase-js"
+import type { AuthChangeEvent, User, Session } from "@supabase/supabase-js"
 import type { Profile } from "@/lib/supabase/types"
+
+const SIGN_OUT_ERROR_MESSAGE = "La déconnexion a échoué. Veuillez réessayer."
 
 interface AuthContextType {
   user: User | null
   profile: Profile | null
   session: Session | null
   isLoading: boolean
+  isSigningOut: boolean
+  signOutError: string | null
   signOut: () => Promise<void>
   refreshProfile: () => Promise<void>
 }
@@ -21,36 +25,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [session, setSession] = useState<Session | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [isSigningOut, setIsSigningOut] = useState(false)
+  const [signOutError, setSignOutError] = useState<string | null>(null)
 
-  // Use ref to store the supabase client - stable across renders
   const supabaseRef = useRef(createClient())
+  const isMountedRef = useRef(false)
+  const currentUserIdRef = useRef<string | null>(null)
+  const signingOutRef = useRef(false)
 
-  console.log("[v0] AuthProvider render: user=", !!user, "isLoading=", isLoading, "session=", !!session)
-
+  // Results are dropped if the provider unmounted or the signed-in user changed
+  // while the request was in flight, so a stale profile never overwrites a newer one.
   const fetchProfile = useCallback(async (userId: string) => {
-    console.log("[v0] fetchProfile: fetching for userId=", userId)
+    const isCurrent = () => isMountedRef.current && currentUserIdRef.current === userId
     try {
       const { data, error } = await supabaseRef.current
         .from("profiles")
         .select("*")
         .eq("id", userId)
         .single()
-      
-      if (error) {
-        console.log("[v0] fetchProfile: error=", error.message)
-        setProfile(null)
-        return
-      }
 
-      console.log("[v0] fetchProfile: success, setting profile")
-      if (data) {
-        setProfile(data as Profile)
-      } else {
-        setProfile(null)
-      }
-    } catch (error) {
-      console.error("[v0] fetchProfile: exception=", error instanceof Error ? error.message : "unknown")
-      setProfile(null)
+      if (!isCurrent()) return
+      setProfile(error || !data ? null : (data as Profile))
+    } catch {
+      if (isCurrent()) setProfile(null)
     }
   }, [])
 
@@ -61,98 +58,91 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [user, fetchProfile])
 
   const signOut = useCallback(async () => {
-    console.log("[v0] signOut: called")
-    await supabaseRef.current.auth.signOut()
+    if (signingOutRef.current) return
+    signingOutRef.current = true
+    setIsSigningOut(true)
+    setSignOutError(null)
+
+    let failed = false
+    try {
+      const { error } = await supabaseRef.current.auth.signOut()
+      failed = !!error
+    } catch {
+      failed = true
+    }
+
+    if (failed) {
+      signingOutRef.current = false
+      if (isMountedRef.current) {
+        setIsSigningOut(false)
+        setSignOutError(SIGN_OUT_ERROR_MESSAGE)
+      }
+      return
+    }
+
+    currentUserIdRef.current = null
     setUser(null)
     setProfile(null)
     setSession(null)
+    // Full page load so no client cache or in-memory state survives the logout.
+    window.location.replace("/")
   }, [])
 
   useEffect(() => {
-    console.log("[v0] AuthProvider useEffect: mounting")
-    // Track if component is mounted to prevent state updates after unmount
-    let isMounted = true
+    isMountedRef.current = true
     let isInitializing = true
+    const pendingTimers = new Set<ReturnType<typeof setTimeout>>()
+
+    const applySession = (newSession: Session | null) => {
+      const nextUserId = newSession?.user?.id ?? null
+      currentUserIdRef.current = nextUserId
+      setSession(newSession)
+      setUser(newSession?.user ?? null)
+      if (!nextUserId) setProfile(null)
+      return nextUserId
+    }
 
     const initializeAuth = async () => {
       try {
-        console.log("[v0] AuthProvider: getting initial session")
         const { data: { session: initialSession }, error } = await supabaseRef.current.auth.getSession()
-        
-        if (!isMounted) {
-          console.log("[v0] AuthProvider: component unmounted, skipping state update")
-          return
-        }
-        
-        if (error) {
-          console.log("[v0] AuthProvider: getSession error=", error.message)
-          setIsLoading(false)
-          isInitializing = false
-          return
-        }
+        if (!isMountedRef.current) return
 
-        console.log("[v0] AuthProvider: initial session=", !!initialSession)
-        if (initialSession?.user) {
-          console.log("[v0] AuthProvider: user found, setting user and fetching profile")
-          setSession(initialSession)
-          setUser(initialSession.user)
-          await fetchProfile(initialSession.user.id)
-        } else {
-          console.log("[v0] AuthProvider: no session, clearing user and profile")
-          setSession(null)
-          setUser(null)
-          setProfile(null)
+        if (!error) {
+          const userId = applySession(initialSession)
+          if (userId) await fetchProfile(userId)
         }
-        
-        if (isMounted) {
-          console.log("[v0] AuthProvider: setting isLoading=false")
-          setIsLoading(false)
-          isInitializing = false
-        }
-      } catch (error) {
-        console.error("[v0] AuthProvider: exception during init=", error instanceof Error ? error.message : "unknown")
-        if (isMounted) {
-          setIsLoading(false)
-          isInitializing = false
-        }
+      } catch {
+        // Treat a failed session lookup as signed out; the UI falls back to public state.
+      } finally {
+        isInitializing = false
+        if (isMountedRef.current) setIsLoading(false)
       }
     }
 
     initializeAuth()
 
-    // Listen for auth state changes (sign in, sign out, token refresh)
-    console.log("[v0] AuthProvider: subscribing to onAuthStateChange")
+    // This callback must stay synchronous: awaiting Supabase calls inside it
+    // holds the auth lock and can deadlock later calls such as signOut().
     const { data: { subscription } } = supabaseRef.current.auth.onAuthStateChange(
-      async (event, newSession) => {
-        console.log("[v0] AuthProvider: onAuthStateChange event=", event, "hasSession=", !!newSession)
-        
-        if (!isMounted) {
-          console.log("[v0] AuthProvider: component unmounted, skipping state update for", event)
-          return
-        }
-        
-        // Don't process auth events while initializing to avoid race conditions
-        if (isInitializing) {
-          console.log("[v0] AuthProvider: still initializing, skipping event", event)
-          return
-        }
+      (_event: AuthChangeEvent, newSession: Session | null) => {
+        if (!isMountedRef.current || isInitializing) return
 
-        setSession(newSession)
-        setUser(newSession?.user ?? null)
-        
-        if (newSession?.user) {
-          console.log("[v0] AuthProvider: session updated, fetching profile")
-          await fetchProfile(newSession.user.id)
-        } else {
-          console.log("[v0] AuthProvider: session cleared, clearing profile")
-          setProfile(null)
-        }
+        const userId = applySession(newSession)
+        if (!userId) return
+
+        const timer = setTimeout(() => {
+          pendingTimers.delete(timer)
+          if (!isMountedRef.current || currentUserIdRef.current !== userId) return
+          void fetchProfile(userId)
+        }, 0)
+        pendingTimers.add(timer)
       }
     )
 
     return () => {
-      console.log("[v0] AuthProvider: unmounting, unsubscribing from auth changes")
-      isMounted = false
+      isMountedRef.current = false
+      pendingTimers.forEach(clearTimeout)
+      pendingTimers.clear()
       subscription.unsubscribe()
     }
   }, [fetchProfile])
@@ -164,6 +154,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         profile,
         session,
         isLoading,
+        isSigningOut,
+        signOutError,
         signOut,
         refreshProfile,
       }}

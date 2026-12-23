@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { createClient } from "@/lib/supabase/client"
 import { track } from "@/lib/track"
+import { DEFAULT_REDIRECT, getSafeRedirect } from "@/lib/safe-redirect"
 
 function SignUpForm() {
   const router = useRouter()
@@ -24,10 +25,10 @@ function SignUpForm() {
 
   const redirectTo = (() => {
     const redirect = searchParams.get("redirect")
-    if (redirect) return redirect
+    if (redirect) return getSafeRedirect(redirect)
     const from = searchParams.get("from")
     if (from === "results") return "/results"
-    return "/dashboard"
+    return DEFAULT_REDIRECT
   })()
 
   const handleSubmit = async (e: React.FormEvent) => {

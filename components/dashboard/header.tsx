@@ -1,17 +1,8 @@
 "use client"
 
 import Link from "next/link"
-import { useRouter } from "next/navigation"
-import { User, LogOut, Plus } from "lucide-react"
+import { Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { useAuth } from "@/lib/auth-context"
 import { AccountDropdown } from "@/components/account-dropdown"
 
 interface DashboardHeaderProps {
@@ -26,22 +17,6 @@ export function DashboardHeader({
   description,
   actions,
 }: DashboardHeaderProps) {
-  const router = useRouter()
-  const { profile, signOut } = useAuth()
-
-  const displayName = profile?.first_name || "Utilisateur"
-  const initials = (profile?.first_name || "U")
-    .split(" ")
-    .map((n) => n[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase()
-
-  const handleSignOut = async () => {
-    await signOut()
-    router.push("/")
-  }
-
   return (
     <div className="mb-8">
       {/* Top row with title and top-right actions */}

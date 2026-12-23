@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { createClient } from "@/lib/supabase/client"
 import { track } from "@/lib/track"
+import { getSafeRedirect } from "@/lib/safe-redirect"
 
 function LoginForm() {
   const router = useRouter()
@@ -20,7 +21,7 @@ function LoginForm() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const redirectTo = searchParams.get("redirect") || "/dashboard"
+  const redirectTo = getSafeRedirect(searchParams.get("redirect"))
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()

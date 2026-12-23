@@ -6,7 +6,7 @@ import { LogOut, User, FileText, Settings, LayoutDashboard } from "lucide-react"
 import { useAuth } from "@/lib/auth-context"
 
 export function AccountDropdown() {
-  const { user, profile, signOut } = useAuth()
+  const { user, signOut, isSigningOut, signOutError } = useAuth()
   const [isOpen, setIsOpen] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
 
@@ -28,11 +28,6 @@ export function AccountDropdown() {
 
   // Extract first letter of email for avatar
   const initial = user.email?.charAt(0).toUpperCase() ?? "U"
-
-  const handleSignOut = async () => {
-    await signOut()
-    setIsOpen(false)
-  }
 
   return (
     <div className="relative" ref={dropdownRef}>
@@ -90,12 +85,20 @@ export function AccountDropdown() {
 
             <div className="border-t border-border py-1">
               <button
-                onClick={handleSignOut}
-                className="flex w-full items-center gap-3 px-4 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                type="button"
+                onClick={signOut}
+                disabled={isSigningOut}
+                aria-busy={isSigningOut}
+                className="flex w-full items-center gap-3 px-4 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <LogOut className="h-4 w-4" />
                 Se déconnecter
               </button>
+              {signOutError && (
+                <p role="alert" className="px-4 pb-2 text-xs text-destructive">
+                  {signOutError}
+                </p>
+              )}
             </div>
           </nav>
         </div>
