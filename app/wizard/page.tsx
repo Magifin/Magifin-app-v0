@@ -39,7 +39,7 @@ import {
   wizardStore,
 } from "@/lib/wizard-store"
 import { useAuth } from "@/lib/auth-context"
-import { mapWizardAnswers } from "@/lib/fiscal/belgium/household/from-wizard"
+import { hasIncome, mapWizardAnswers } from "@/lib/fiscal/belgium/household/from-wizard"
 import { peopleOf } from "@/lib/wizard/people"
 import { useFiscalRules } from "@/lib/wizard/use-fiscal-rules"
 import { track } from "@/lib/track"
@@ -47,7 +47,7 @@ import { track } from "@/lib/track"
 function WizardContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { state, setAnswer, goToStep, markStepComplete, resetWizard, markAsSaved, setCompletedStepIds } = useWizard()
+  const { state, setAnswer, goToStep, markStepComplete, resetWizard, setCompletedStepIds } = useWizard()
   const { user: authUser, profile, isLoading: authLoading } = useAuth()
   const { answers, currentStepId, completedStepIds, editingSimulationId } = state
 
@@ -78,8 +78,11 @@ function WizardContent() {
           setLoadError(data?.error ?? "Cette simulation n'a pas pu être ouverte.")
           return
         }
-        const { wizard_answers: saved, tax_year } = data.simulation
-        wizardStore.editSimulation(simulationId, { ...saved, taxYear: saved.taxYear ?? tax_year }, stepId)
+        const { wizard_answers: saved, tax_year, updated_at } = data.simulation
+        wizardStore.editSimulation(
+          { id: simulationId, savedAt: updated_at, answers: { ...saved, taxYear: saved.taxYear ?? tax_year } },
+          stepId,
+        )
       } else if (searchParams.get("new") === "true") {
         resetWizard()
       } else {
@@ -236,6 +239,12 @@ function WizardContent() {
             people={
               bothHaveSalary(answers) ? people : { ...people, partner: null }
             }
+            noIncome={
+              hasIncome(answers)
+                ? null
+                : { value: answers.noIncome, onChange: (v) => setAnswer("noIncome", v) }
+            }
+            incomeYear={answers.taxYear && answers.taxYear - 1}
           />
         )
       case "otherIncome":
@@ -408,9 +417,8 @@ function WizardContent() {
             {/* Save button - reuses the same SaveSimulationDialog as results page */}
             {editingSimulationId && authUser && !authLoading && (
               <SaveSimulationDialog
-                wizardAnswers={answers}
+                taxYear={answers.taxYear}
                 editingSimulationId={editingSimulationId}
-                onSaved={markAsSaved}
                 trigger={
                   <Button variant="outline" size="sm" className="gap-2">
                     <Save className="h-4 w-4" />

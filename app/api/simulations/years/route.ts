@@ -17,23 +17,27 @@ export async function GET() {
     )
   }
 
-  // Get distinct years from user's simulations
-  const { data, error } = await supabase
-    .from("simulations")
-    .select("tax_year")
-    .eq("user_id", user.id)
-    .order("tax_year", { ascending: false })
-
-  if (error) {
-    console.error("Error fetching years:", error)
-    return NextResponse.json(
-      { error: "Erreur lors de la récupération des années." },
-      { status: 500 }
-    )
+  // One small question per year. Reading every simulation would hide years: a reply has a maximum size.
+  const years: number[] = []
+  for (;;) {
+    let query = supabase
+      .from("simulations")
+      .select("tax_year")
+      .eq("user_id", user.id)
+      .order("tax_year", { ascending: false })
+      .limit(1)
+    if (years.length > 0) query = query.lt("tax_year", years[years.length - 1])
+    const { data, error } = await query
+    if (error) {
+      console.error("Error fetching years:", error)
+      return NextResponse.json(
+        { error: "Erreur lors de la récupération des années." },
+        { status: 500 }
+      )
+    }
+    if (data.length === 0) break
+    years.push(data[0].tax_year)
   }
-
-  // Extract unique years
-  const years = [...new Set(data.map((row) => row.tax_year))]
 
   return NextResponse.json({ years })
 }

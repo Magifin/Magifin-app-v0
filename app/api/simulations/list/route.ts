@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server"
+import { readPage } from "@/lib/read-page"
 import { createClient } from "@/lib/supabase/server"
 
+/** One page of simulations, newest first, and how many there are in total */
 export async function GET(request: NextRequest) {
   const supabase = await createClient()
 
@@ -20,13 +22,18 @@ export async function GET(request: NextRequest) {
   // Get query params
   const { searchParams } = new URL(request.url)
   const taxYear = searchParams.get("tax_year")
+  const { from, to } = readPage(searchParams)
 
   // Build query
   let query = supabase
     .from("simulations")
-    .select("id, tax_year, name, description, created_at, updated_at, tax_result, wizard_answers")
+    .select("id, tax_year, name, description, created_at, updated_at, tax_result, wizard_answers", {
+      count: "exact",
+    })
     .eq("user_id", user.id)
     .order("created_at", { ascending: false })
+    .order("id")
+    .range(from, to)
 
   // Filter by tax year if provided
   if (taxYear) {
@@ -36,7 +43,7 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  const { data, error } = await query
+  const { data, count, error } = await query
 
   if (error) {
     console.error("Error fetching simulations:", error)
@@ -46,5 +53,5 @@ export async function GET(request: NextRequest) {
     )
   }
 
-  return NextResponse.json({ simulations: data })
+  return NextResponse.json({ simulations: data, total: count ?? data.length })
 }

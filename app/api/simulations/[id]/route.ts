@@ -121,10 +121,8 @@ export async function PATCH(
 
   const { data, error } = await supabase
     .from("simulations")
-    .update({
-      ...changes,
-      updated_at: new Date().toISOString(),
-    })
+    // `updated_at` stays: it marks the version of the answers, and a new name does not change those
+    .update(changes)
     .eq("id", id)
     .eq("user_id", user.id)
     .select()

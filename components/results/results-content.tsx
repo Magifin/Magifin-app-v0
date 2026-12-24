@@ -31,11 +31,12 @@ import { buildResumeUrl } from "@/lib/resume-url"
 import { useTaxResult } from "@/lib/use-tax-result"
 import { track } from "@/lib/track"
 import { formatDeclarationYear } from "@/lib/format-declaration-year"
-import { saveDraft } from "@/lib/save-draft"
+import { SaveConflictError, saveDraft } from "@/lib/save-draft"
 import { Button } from "@/components/ui/button"
 import { NextStep } from "@/components/results/next-step"
 import { EditAnswers } from "@/components/results/edit-answers"
 import { OptimisationSections } from "@/components/results/optimisation-sections"
+import { SaveConflict } from "@/components/results/save-conflict"
 import { SaveSimulationDialog } from "@/components/results/save-simulation-dialog"
 import { cn } from "@/lib/utils"
 
@@ -54,11 +55,11 @@ export function ResultsContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const simulationId = searchParams.get("simulationId")
-  const { state, markAsSaved, hasUnsavedChanges } = useWizard()
+  const { state, hasUnsavedChanges } = useWizard()
   const { answers, completedStepIds, editingSimulationId } = state
   const { user: authUser, isLoading: authLoading } = useAuth()
   const [savedSuccess, setSavedSuccess] = useState(false)
-  const [saveFailed, setSaveFailed] = useState(false)
+  const [saveError, setSaveError] = useState<Error | null>(null)
   const authInitialized = !authLoading
 
   // Saved simulation mode: local state only — NEVER written to wizard store
@@ -130,18 +131,18 @@ export function ResultsContent() {
   const canAutosave = !simulationId && !!taxResult && !!authUser
 
   const autosave = useCallback(async () => {
-    setSaveFailed(false)
+    setSaveError(null)
     try {
       await saveDraft()
-    } catch {
-      setSaveFailed(true)
+    } catch (e) {
+      setSaveError(e as Error)
     }
   }, [])
 
   useEffect(() => {
     // Not again after a failure: the person can then save with the button
-    if (canAutosave && !saveFailed && hasUnsavedChanges()) void autosave()
-  }, [canAutosave, saveFailed, hasUnsavedChanges, autosave, answers])
+    if (canAutosave && !saveError && hasUnsavedChanges()) void autosave()
+  }, [canAutosave, saveError, hasUnsavedChanges, autosave, answers])
 
   // Consistent auth check used throughout the app
   const isAuthenticated = authInitialized && !!authUser
@@ -163,8 +164,8 @@ export function ResultsContent() {
   }
 
   const handleSimulationSaved = () => {
+    setSaveError(null)
     setSavedSuccess(true)
-    markAsSaved()
     track("simulation_saved")
     setTimeout(() => setSavedSuccess(false), 3000)
   }
@@ -230,7 +231,7 @@ export function ResultsContent() {
             {/* Save button for authenticated users */}
             {editingSimulationId && !!authUser && taxResult && !simulationId && (
               <SaveSimulationDialog
-                wizardAnswers={answers}
+                taxYear={answers.taxYear}
                 taxResult={taxResult}
                 editingSimulationId={editingSimulationId}
                 onSaved={handleSimulationSaved}
@@ -346,9 +347,20 @@ export function ResultsContent() {
             </p>
           )}
 
-          {saveFailed && (
-            <div className="mt-6 flex w-full max-w-xl items-center justify-between gap-4 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-left">
-              <p className="text-sm text-destructive">Votre simulation n&apos;a pas pu être sauvegardée.</p>
+          {saveError instanceof SaveConflictError && (
+            <div className="mt-6 w-full max-w-xl">
+              <SaveConflict onSolved={handleSimulationSaved} />
+            </div>
+          )}
+
+          {saveError && !(saveError instanceof SaveConflictError) && (
+            <div
+              role="alert"
+              className="mt-6 flex w-full max-w-xl items-center justify-between gap-4 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-left"
+            >
+              <p className="text-sm text-destructive">
+                Votre simulation n&apos;est pas encore sauvegardée. {saveError.message}
+              </p>
               <Button size="sm" variant="outline" onClick={() => void autosave()}>
                 Réessayer
               </Button>

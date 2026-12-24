@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { ChevronDown } from "lucide-react"
+import { Checkbox } from "@/components/ui/checkbox"
 import { PersonAmount, type PeopleProps } from "@/components/wizard/person-amounts"
 import { StepHeading } from "@/components/wizard/step-heading"
 import { cn } from "@/lib/utils"
@@ -12,6 +13,9 @@ interface StepRevenuProps {
   incomeBracket: IncomeBracket
   onIncomeBracketChange: (value: IncomeBracket) => void
   people: PeopleProps
+  /** Null as soon as an income is filled in */
+  noIncome: { value: boolean; onChange: (value: boolean) => void } | null
+  incomeYear: number | null
 }
 
 const BRACKETS: { value: NonNullable<IncomeBracket>; label: string }[] = [
@@ -22,7 +26,7 @@ const BRACKETS: { value: NonNullable<IncomeBracket>; label: string }[] = [
   { value: "80000+", label: "Plus de 80 000 €" },
 ]
 
-export function StepRevenu({ incomeBracket, onIncomeBracketChange, people }: StepRevenuProps) {
+export function StepRevenu({ incomeBracket, onIncomeBracketChange, people, noIncome, incomeYear }: StepRevenuProps) {
   const hasSalary = (people.you.salary ?? 0) > 0
   const [showBrackets, setShowBrackets] = useState(incomeBracket !== null && !hasSalary)
 
@@ -39,7 +43,25 @@ export function StepRevenu({ incomeBracket, onIncomeBracketChange, people }: Ste
           <PersonAmount key={field.id} field={field} {...people} />
         ))}
 
-        {!hasSalary && (
+        {noIncome && (
+          <label className="flex cursor-pointer items-start gap-3 border-t border-border pt-6 text-sm">
+            <Checkbox
+              checked={noIncome.value}
+              onCheckedChange={(checked) => noIncome.onChange(checked === true)}
+              className="mt-0.5"
+            />
+            <span>
+              <span className="font-medium text-foreground">
+                Aucun revenu{incomeYear ? ` en ${incomeYear}` : ""}
+              </span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">
+                Ni salaire, ni pension, ni chômage, ni autre allocation.
+              </span>
+            </span>
+          </label>
+        )}
+
+        {!hasSalary && !noIncome?.value && (
           <div className="border-t border-border pt-6">
             <button
               type="button"

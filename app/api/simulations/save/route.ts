@@ -12,7 +12,8 @@ const readText = (value: unknown, max: number) =>
   typeof value === "string" && value.trim() ? value.trim().slice(0, max) : null
 
 /**
- * Body: { simulation_id, name, description, wizard_answers }. Creates a simulation without an id.
+ * Body: { simulation_id, saved_at, name, description, wizard_answers }. Creates a simulation without
+ * an id. `saved_at` is the version the changes start from: a newer one is never overwritten.
  * The tax is calculated here: a result sent by the browser is never saved.
  */
 export async function POST(request: Request) {
@@ -48,18 +49,33 @@ export async function POST(request: Request) {
   }
 
   if (body.simulation_id) {
-    const { data, error: failure } = await supabase
+    const id = String(body.simulation_id)
+    const savedAt = body.saved_at ?? null
+    if (savedAt !== null && (typeof savedAt !== "string" || Number.isNaN(Date.parse(savedAt)))) {
+      return error("La version de la simulation n'est pas valable.", 400)
+    }
+    let update = supabase
       .from("simulations")
       .update({ ...saved, ...(name && { name }), updated_at: new Date().toISOString() })
-      .eq("id", String(body.simulation_id))
+      .eq("id", id)
       .eq("user_id", user.id)
-      .select()
-      .maybeSingle()
+    if (savedAt) update = update.eq("updated_at", savedAt)
+    const { data, error: failure } = await update.select().maybeSingle()
     if (failure) {
       console.error("Error updating simulation:", failure)
       return error("Erreur lors de la mise à jour de la simulation.", 500)
     }
-    return data ? NextResponse.json({ simulation: data }) : error("Simulation non trouvée.", 404)
+    if (data) return NextResponse.json({ simulation: data })
+
+    // Nothing was changed: the simulation is gone, or it was saved elsewhere in the meantime
+    const { count } = await supabase
+      .from("simulations")
+      .select("id", { count: "exact", head: true })
+      .eq("id", id)
+      .eq("user_id", user.id)
+    return count
+      ? error("Cette simulation a été modifiée ailleurs. Rien n'a été écrasé.", 409)
+      : error("Simulation non trouvée.", 404)
   }
 
   const { data, error: failure } = await supabase

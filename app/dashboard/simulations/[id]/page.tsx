@@ -13,24 +13,6 @@ import {
   Edit3,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
 import { LAST_VIEWED_KEY } from "@/lib/wizard-store"
 import { buildResumeUrl } from "@/lib/resume-url"
 import { useAuth } from "@/lib/auth-context"
@@ -40,6 +22,11 @@ import { useTaxResult } from "@/lib/use-tax-result"
 import { UnsavedSimulationBanner } from "@/components/unsaved-simulation-banner"
 import { formatDeclarationYear } from "@/lib/format-declaration-year"
 import { DashboardHeader } from "@/components/dashboard/header"
+import {
+  DeleteSimulationDialog,
+  RenameSimulationDialog,
+} from "@/components/dashboard/simulation-dialogs"
+import { requestJson } from "@/lib/request-json"
 
 export default function SimulationDetailPage({
   params,
@@ -59,9 +46,9 @@ export default function SimulationDetailPage({
   } = useTaxResult(simulation?.wizard_answers ?? null)
   const [error, setError] = useState<string | null>(null)
   const [isDuplicating, setIsDuplicating] = useState(false)
-  const [renameDialogOpen, setRenameDialogOpen] = useState(false)
-  const [renameValue, setRenameValue] = useState("")
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [duplicateError, setDuplicateError] = useState<string | null>(null)
+  const [isRenaming, setIsRenaming] = useState(false)
+  const [isDeleting, setIsDeleting] = useState(false)
 
   useEffect(() => {
     if (authLoading) return
@@ -72,23 +59,14 @@ export default function SimulationDetailPage({
 
     const fetchSimulation = async () => {
       setIsLoading(true)
+      setError(null)
       try {
-        const res = await fetch(`/api/simulations/${id}`)
-        const data = await res.json()
-
-        if (!res.ok) {
-          setError(data.error || "Simulation non trouvée")
-          return
-        }
-
+        const data = await requestJson<{ simulation: Simulation }>(`/api/simulations/${id}`)
         setSimulation(data.simulation)
-
         // Track as last viewed so dashboard and optimisation default to this simulation
-        if (typeof window !== "undefined") {
-          localStorage.setItem(LAST_VIEWED_KEY, id)
-        }
-      } catch (err) {
-        setError("Erreur de connexion")
+        localStorage.setItem(LAST_VIEWED_KEY, id)
+      } catch (e) {
+        setError((e as Error).message)
       } finally {
         setIsLoading(false)
       }
@@ -97,75 +75,20 @@ export default function SimulationDetailPage({
     fetchSimulation()
   }, [id, user, authLoading, router])
 
-  const handleDelete = async () => {
-    try {
-      const res = await fetch(`/api/simulations/${id}`, { method: "DELETE" })
-      if (res.ok) {
-        router.push("/dashboard/simulations")
-      }
-    } catch {
-      // Silently fail
-    }
-  }
-
   const handleDuplicate = async () => {
     setIsDuplicating(true)
+    setDuplicateError(null)
     try {
-      const res = await fetch("/api/simulations/duplicate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ simulationId: id }),
-      })
-
-      if (!res.ok) {
-        console.error("Failed to duplicate simulation")
-        setIsDuplicating(false)
-        return
-      }
-
-      const data = await res.json()
-      const duplicatedId = data.simulation?.id
-
-      if (duplicatedId) {
-        router.push(`/dashboard/simulations/${duplicatedId}`)
-      }
-    } catch (error) {
-      console.error("Error duplicating simulation:", error)
+      const { simulation: copy } = await requestJson<{ simulation: Simulation }>(
+        "/api/simulations/duplicate",
+        "POST",
+        { simulationId: id },
+      )
+      router.push(`/dashboard/simulations/${copy.id}`)
+    } catch (e) {
+      setDuplicateError(`La simulation n'a pas pu être dupliquée. ${(e as Error).message}`)
       setIsDuplicating(false)
     }
-  }
-
-  const renameSimulation = async (newName: string) => {
-    if (!newName.trim()) return
-
-    try {
-      const res = await fetch(`/api/simulations/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: newName.trim() }),
-      })
-
-      if (res.ok) {
-        setSimulation((prev) => prev ? { ...prev, name: newName.trim() } : null)
-      }
-    } catch (error) {
-      console.error("Error renaming simulation:", error)
-    }
-  }
-
-  const handleRenameSimulation = () => {
-    setRenameValue(simulation?.name || "")
-    setRenameDialogOpen(true)
-  }
-
-  const confirmRename = async () => {
-    if (!renameValue.trim() || renameValue === simulation?.name) {
-      setRenameDialogOpen(false)
-      return
-    }
-    await renameSimulation(renameValue)
-    setRenameDialogOpen(false)
-    setRenameValue("")
   }
 
   const formatDate = (dateStr: string) => {
@@ -373,7 +296,7 @@ export default function SimulationDetailPage({
               </dd>
             </div>
           )}
-          {wizard_answers.incomeBracket && (
+          {!(wizard_answers.annualGrossIncome > 0) && wizard_answers.incomeBracket && (
             <div>
               <dt className="text-xs text-muted-foreground">Tranche de revenu</dt>
               <dd className="mt-1 text-sm font-medium text-card-foreground">
@@ -410,6 +333,11 @@ export default function SimulationDetailPage({
 
       {/* Navigation CTA and embedded action buttons */}
       <div className="mt-8 border-t border-border pt-6">
+        {duplicateError && (
+          <p role="alert" className="mb-4 text-sm text-destructive">
+            {duplicateError}
+          </p>
+        )}
         <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-between">
           {/* Group 1: Navigation actions */}
           <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
@@ -436,7 +364,7 @@ export default function SimulationDetailPage({
 
           {/* Group 2: Management actions */}
           <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-end">
-            <Button variant="outline" onClick={handleRenameSimulation}>
+            <Button variant="outline" onClick={() => setIsRenaming(true)}>
               <Edit3 className="mr-2 h-4 w-4" />
               Renommer
             </Button>
@@ -448,7 +376,7 @@ export default function SimulationDetailPage({
               variant="outline"
               size="icon"
               className="h-9 w-9 text-destructive hover:bg-destructive/10"
-              onClick={() => setDeleteDialogOpen(true)}
+              onClick={() => setIsDeleting(true)}
             >
               <Trash2 className="h-4 w-4" />
               <span className="sr-only">Supprimer</span>
@@ -457,53 +385,16 @@ export default function SimulationDetailPage({
         </div>
       </div>
 
-      {/* Rename Dialog */}
-      <Dialog open={renameDialogOpen} onOpenChange={setRenameDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Renommer la simulation</DialogTitle>
-          </DialogHeader>
-          <div className="grid gap-4 py-4">
-            <Input
-              placeholder="Nouveau nom de la simulation"
-              value={renameValue}
-              onChange={(e) => setRenameValue(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  confirmRename()
-                }
-              }}
-              autoFocus
-            />
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setRenameDialogOpen(false)}>
-              Annuler
-            </Button>
-            <Button onClick={confirmRename}>
-              Enregistrer
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Delete Dialog */}
-      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Supprimer cette simulation ?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Cette action est irréversible. La simulation sera définitivement supprimée.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Annuler</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete}>
-              Supprimer
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <RenameSimulationDialog
+        simulation={isRenaming ? simulation : null}
+        onClose={() => setIsRenaming(false)}
+        onRenamed={(_, name) => setSimulation((prev) => prev && { ...prev, name })}
+      />
+      <DeleteSimulationDialog
+        simulationId={isDeleting ? id : null}
+        onClose={() => setIsDeleting(false)}
+        onDeleted={() => router.push("/dashboard/simulations")}
+      />
     </div>
   )
 }

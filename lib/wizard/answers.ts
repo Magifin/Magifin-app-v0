@@ -61,6 +61,8 @@ export interface WizardAnswers {
   /** Amounts of each person. Salary, tax withheld, pension savings and vouchers of the first person have their own keys above. */
   you: PersonDetails
   partner: PersonDetails
+  /** Said to have had no income at all. Only counts while no income is filled in. */
+  noIncome: boolean
   bothAged66: boolean
   /** Code 1003: married or registered as legal cohabitants during the income year */
   marriedThisYear: boolean
@@ -204,6 +206,7 @@ export const defaultAnswers: WizardAnswers = {
   mortgageInsuranceLinkedToLoan: null,
   you: {},
   partner: {},
+  noIncome: false,
   bothAged66: false,
   marriedThisYear: false,
   childrenDisabled: 0,
