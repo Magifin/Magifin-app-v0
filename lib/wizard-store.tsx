@@ -7,107 +7,9 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react"
-import type { PersonDetails } from "@/lib/wizard/person-fields"
+import { defaultAnswers, getAvailableSteps, withDefaultAnswers, type WizardAnswers } from "@/lib/wizard/answers"
 
-// === Types ===
-export type Region = "Wallonie" | "Bruxelles" | "Flandre" | null
-export type Status = "Salarie" | "Independant" | "Retraite" | "Etudiant" | null
-export type HouseholdSituation =
-  | "Isole"
-  | "Couple"
-  | "CoupleDeuxRevenus"
-  | "Cohabitant"
-  | null
-export type IncomeBracket =
-  | "0-20000"
-  | "20000-35000"
-  | "35000-50000"
-  | "50000-80000"
-  | "80000+"
-  | null
-
-// New fields for exact income input
-export type AnnualGrossIncome = number
-export type TaxesAlreadyPaid = number
-export type HousingStatus =
-  | "Locataire"
-  | "ProprietaireAvecPret"
-  | "ProprietaireSansPret"
-  | null
-export type PropertyUse = "HabitationPropreUnique" | "Autre" | null
-export type YesNo = "Oui" | "Non" | null
-
-export type MortgageBorrowers = "both" | "you" | "partner" | null
-
-export interface WizardAnswers {
-  taxYear: number | null
-  region: Region
-  /** INS code of the municipality, for example "92094" */
-  municipality: string | null
-  status: Status
-  householdSituation: HouseholdSituation
-  incomeBracket: IncomeBracket
-  annualGrossIncome: AnnualGrossIncome
-  taxesAlreadyPaid: TaxesAlreadyPaid
-  children: number
-  childcare: YesNo
-  childcareCost: number
-  serviceVouchers: YesNo
-  serviceVouchersAmount: number
-  pensionSaving: YesNo
-  pensionSavingAmount: number
-  housingStatus: HousingStatus
-  propertyUse: PropertyUse
-  mortgageInterest: number | null
-  mortgageCapital: number | null
-  hasMortgagePayments: YesNo
-  mortgageInsuranceYesNo: YesNo
-  mortgageInsuranceCategory: MortgageInsuranceCategory
-  mortgageInsuranceAnnualPremium: number | null
-  mortgageInsuranceLinkedToLoan: boolean | null
-  /** Amounts of each person. Salary, tax withheld, pension savings and vouchers of the first person have their own keys above. */
-  you: PersonDetails
-  partner: PersonDetails
-  bothAged66: boolean
-  /** Code 1003: married or registered as legal cohabitants during the income year */
-  marriedThisYear: boolean
-  childrenDisabled: number
-  childrenUnderThree: number
-  /** Children in equal shared custody, not included in `children` */
-  sharedChildren: number
-  sharedChildrenDisabled: number
-  sharedChildrenUnderThree: number
-  dependants66: number
-  otherDependants: number
-  childcareDays: number
-  hasOtherProperty: YesNo
-  mortgageYear: number | null
-  mortgageBorrowers: MortgageBorrowers
-  donations: number
-}
-
-/** Married or legal cohabitants file one declaration together */
-/** Married or legal cohabitants */
-export function hasLegalPartner(answers: WizardAnswers): boolean {
-  return answers.householdSituation === "Couple" || answers.householdSituation === "CoupleDeuxRevenus"
-}
-
-/** Two people on one declaration. In the year of the marriage each partner files alone. */
-export function isCouple(answers: WizardAnswers): boolean {
-  return hasLegalPartner(answers) && !answers.marriedThisYear
-}
-
-export function bothHaveSalary(answers: WizardAnswers): boolean {
-  return isCouple(answers) && answers.householdSituation === "CoupleDeuxRevenus"
-}
-
-export function hasChildren(answers: WizardAnswers): boolean {
-  return answers.children + answers.sharedChildren > 0
-}
-
-export type MortgageInsuranceCategory = "solde_restant_du" | "other" | null
-
-export type WizardMode = "new" | "draft" | "edit" | "duplicate"
+export * from "@/lib/wizard/answers"
 
 export interface WizardState {
   answers: WizardAnswers
@@ -115,109 +17,8 @@ export interface WizardState {
   completedStepIds: string[]
   editingSimulationId: string | null
   lastSavedAnswers: WizardAnswers | null  // Track saved state to detect unsaved changes
-  wizardMode: WizardMode | null
-}
-
-// === Step definitions ===
-export interface WizardStep {
-  id: string
-  title: string
-  shortTitle: string
-  condition?: (answers: WizardAnswers) => boolean
-}
-
-export const WIZARD_STEPS: WizardStep[] = [
-  { id: "taxYear", title: "Déclaration fiscale", shortTitle: "Déclaration" },
-  { id: "region", title: "Votre région", shortTitle: "Région" },
-  {
-    id: "municipality",
-    title: "Votre commune",
-    shortTitle: "Commune",
-    condition: (a) => a.region === "Wallonie",
-  },
-  { id: "status", title: "Statut professionnel", shortTitle: "Statut" },
-  { id: "situation", title: "Situation du ménage", shortTitle: "Ménage" },
-  { id: "revenu", title: "Salaire et impôts retenus", shortTitle: "Salaire" },
-  { id: "otherIncome", title: "Autres revenus", shortTitle: "Autres revenus" },
-  { id: "children", title: "Personnes à charge", shortTitle: "À charge" },
-  {
-    id: "childcare",
-    title: "Frais de garde",
-    shortTitle: "Garde",
-    condition: hasChildren,
-  },
-  { id: "services", title: "Titres-services", shortTitle: "Titres-services" },
-  { id: "pension", title: "Épargne pension", shortTitle: "Pension" },
-  { id: "housing", title: "Logement", shortTitle: "Logement" },
-  {
-    id: "propertyUse",
-    title: "Usage du bien",
-    shortTitle: "Usage bien",
-    condition: (a) => a.housingStatus === "ProprietaireAvecPret",
-  },
-  {
-    id: "mortgage",
-    title: "Crédit hypothécaire",
-    shortTitle: "Crédit",
-    condition: (a) => a.housingStatus === "ProprietaireAvecPret",
-  },
-  {
-    id: "mortgageInsurance",
-    title: "Assurance liée au prêt",
-    shortTitle: "Assurance prêt",
-    condition: (a) => a.housingStatus === "ProprietaireAvecPret",
-  },
-  { id: "otherProperty", title: "Autres biens immobiliers", shortTitle: "Autres biens" },
-  { id: "expenses", title: "Autres dépenses", shortTitle: "Dépenses" },
-]
-
-// === Default state ===
-const defaultAnswers: WizardAnswers = {
-  taxYear: null,
-  region: null,
-  municipality: null,
-  status: null,
-  householdSituation: null,
-  incomeBracket: null,
-  annualGrossIncome: 0,
-  taxesAlreadyPaid: 0,
-  children: 0,
-  childcare: null,
-  childcareCost: 0,
-  serviceVouchers: null,
-  serviceVouchersAmount: 0,
-  pensionSaving: null,
-  pensionSavingAmount: 0,
-  housingStatus: null,
-  propertyUse: null,
-  mortgageInterest: null,
-  mortgageCapital: null,
-  hasMortgagePayments: null,
-  mortgageInsuranceYesNo: null,
-  mortgageInsuranceCategory: null,
-  mortgageInsuranceAnnualPremium: null,
-  mortgageInsuranceLinkedToLoan: null,
-  you: {},
-  partner: {},
-  bothAged66: false,
-  marriedThisYear: false,
-  childrenDisabled: 0,
-  childrenUnderThree: 0,
-  sharedChildren: 0,
-  sharedChildrenDisabled: 0,
-  sharedChildrenUnderThree: 0,
-  dependants66: 0,
-  otherDependants: 0,
-  childcareDays: 0,
-  hasOtherProperty: null,
-  mortgageYear: null,
-  mortgageBorrowers: null,
-  donations: 0,
-}
-
-/** Simulations saved before a question existed do not have its answer */
-export function withDefaultAnswers(answers: Partial<WizardAnswers>): WizardAnswers {
-  return { ...defaultAnswers, ...answers }
+  /** Account that filled in this draft. Null for a visitor. */
+  ownerId: string | null
 }
 
 const defaultState: WizardState = {
@@ -226,10 +27,24 @@ const defaultState: WizardState = {
   completedStepIds: [],
   editingSimulationId: null,
   lastSavedAnswers: null,
-  wizardMode: null,
+  ownerId: null,
 }
 
 const STORAGE_KEY = "magifin_wizard_v1"
+export const LAST_VIEWED_KEY = "magifin_last_viewed_simulation_id"
+
+/** Drafts from before `ownerId` existed: one that was already saved belongs to an unknown account */
+function ownerOf(draft: Partial<WizardState>): string | null {
+  return draft.ownerId ?? (draft.ownerId === undefined && draft.editingSimulationId ? "unknown" : null)
+}
+
+function readDraft(): WizardState | null {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null")
+  } catch {
+    return null
+  }
+}
 
 // === Store implementation ===
 type Listener = () => void
@@ -237,6 +52,8 @@ type Listener = () => void
 function createWizardStore() {
   let state: WizardState = defaultState
   let isHydrated = false
+  /** Undefined until the session is known */
+  let currentUser: string | null | undefined
   const listeners = new Set<Listener>()
 
   const getSnapshot = () => state
@@ -264,23 +81,36 @@ function createWizardStore() {
   const hydrate = () => {
     if (isHydrated || typeof window === "undefined") return
     isHydrated = true
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY)
-      if (stored) {
-        const parsed = JSON.parse(stored) as WizardState
-        state = {
-          answers: withDefaultAnswers(parsed.answers),
-          currentStepId: parsed.currentStepId || "taxYear",
-          completedStepIds: parsed.completedStepIds || [],
-          editingSimulationId: parsed.editingSimulationId ?? null,
-          lastSavedAnswers: parsed.lastSavedAnswers || null,
-          wizardMode: null,
-        }
-        emit()
-      }
-    } catch {
-      // ignore parse errors
+    const draft = readDraft()
+    if (!draft) return
+    state = {
+      answers: withDefaultAnswers(draft.answers),
+      currentStepId: draft.currentStepId || "taxYear",
+      completedStepIds: draft.completedStepIds || [],
+      editingSimulationId: draft.editingSimulationId ?? null,
+      lastSavedAnswers: draft.lastSavedAnswers ? withDefaultAnswers(draft.lastSavedAnswers) : null,
+          ownerId: ownerOf(draft),
     }
+    emit()
+  }
+
+  /**
+   * Called when the session is known or changes. The draft of a visitor goes to the account they
+   * open. The draft of an account is erased as soon as someone else, or nobody, is signed in.
+   */
+  const setUser = (userId: string | null) => {
+    if (typeof window === "undefined" || userId === currentUser) return
+    currentUser = userId
+    hydrate()
+    const belongsToOther = state.ownerId !== null && state.ownerId !== userId
+    if (belongsToOther) state = { ...defaultState, ownerId: userId }
+    else if (state.ownerId !== userId) state = { ...state, ownerId: userId }
+    else if (userId !== null) return
+    if (userId === null || belongsToOther) localStorage.removeItem(LAST_VIEWED_KEY)
+    // Name and email written by an earlier version of the app
+    localStorage.removeItem("magifin_user_v1")
+    persist()
+    emit()
   }
 
   const setAnswer = <K extends keyof WizardAnswers>(
@@ -322,35 +152,23 @@ function createWizardStore() {
   }
 
   const resetWizard = () => {
-    state = defaultState
+    state = { ...defaultState, ownerId: currentUser ?? null }
     isHydrated = false // Reset hydration flag when explicitly resetting
     persist()
     emit()
   }
 
-  const resetHydrationFlag = () => {
-    isHydrated = false
-  }
-
-  const loadAnswers = (answers: Partial<WizardAnswers>) => {
-    // Start from empty answers: a missing answer must never come from another simulation
-    const mergedAnswers = withDefaultAnswers(answers)
-    
-    // When loading a saved simulation for editing, mark all available steps as completed for visual display
-    // This shows the stepper as fully green/completed since the user is editing an existing simulation
-    // Get all available steps based on the loaded answers, then mark them all as completed
-    const completedStepIds =
-      (state.wizardMode === "edit" || state.editingSimulationId)
-        ? getAvailableSteps(mergedAnswers).map(s => s.id)  // Edit mode: mark all steps completed for visual display
-        : []  // New/resume mode: start with empty, user will complete steps as they go
-    
+  /** Opens a saved simulation in the wizard, at one question */
+  const editSimulation = (simulationId: string, saved: Partial<WizardAnswers>, stepId = "taxYear") => {
+    const answers = withDefaultAnswers(saved)
+    isHydrated = true
     state = {
-      answers: mergedAnswers,
-      currentStepId: "taxYear",
-      completedStepIds: completedStepIds,
-      editingSimulationId: state.editingSimulationId,
-      lastSavedAnswers: state.lastSavedAnswers,
-      wizardMode: state.wizardMode,
+      answers,
+      currentStepId: stepId,
+      completedStepIds: getAvailableSteps(answers).map((step) => step.id),
+      editingSimulationId: simulationId,
+      lastSavedAnswers: answers,
+          ownerId: currentUser ?? state.ownerId,
     }
     persist()
     emit()
@@ -361,12 +179,6 @@ function createWizardStore() {
       ...state,
       editingSimulationId: simulationId,
     }
-    persist()
-    emit()
-  }
-
-  const setWizardMode = (mode: WizardMode) => {
-    state = { ...state, wizardMode: mode }
     persist()
     emit()
   }
@@ -397,15 +209,14 @@ function createWizardStore() {
     getServerSnapshot,
     subscribe,
     hydrate,
-    resetHydrationFlag,
+    setUser,
+    editSimulation,
     setAnswer,
     goToStep,
     markStepComplete,
     setCompletedStepIds,
     resetWizard,
-    loadAnswers,
     setEditingSimulationId,
-    setWizardMode,
     markAsSaved,
     hasUnsavedChanges,
     isHydrated: () => isHydrated,
@@ -413,76 +224,6 @@ function createWizardStore() {
 }
 
 const store = createWizardStore()
-
-// === Resolver function ===
-export function resolveWizardMode({
-  searchParams,
-  simulationId,
-  hasDraft,
-}: {
-  searchParams: { get: (key: string) => string | null }
-  simulationId: string | null
-  hasDraft: boolean
-}): WizardMode {
-  if (simulationId) return "edit"
-  if (searchParams.get("new") === "true") return "new"
-  if (searchParams.get("resume") || hasDraft) return "draft"
-  return "new"
-}
-
-// === Helper functions ===
-export function getAvailableSteps(answers: WizardAnswers): WizardStep[] {
-  return WIZARD_STEPS.filter((step) => !step.condition || step.condition(answers))
-}
-
-export function getStepIndex(stepId: string, answers: WizardAnswers): number {
-  const available = getAvailableSteps(answers)
-  return available.findIndex((s) => s.id === stepId)
-}
-
-export function getNextStepId(
-  currentStepId: string,
-  answers: WizardAnswers
-): string | null {
-  const available = getAvailableSteps(answers)
-  const currentIndex = available.findIndex((s) => s.id === currentStepId)
-  if (currentIndex === -1 || currentIndex >= available.length - 1) return null
-  return available[currentIndex + 1].id
-}
-
-export function getPreviousStepId(
-  currentStepId: string,
-  answers: WizardAnswers
-): string | null {
-  const available = getAvailableSteps(answers)
-  const currentIndex = available.findIndex((s) => s.id === currentStepId)
-  if (currentIndex <= 0) return null
-  return available[currentIndex - 1].id
-}
-
-export function isStepAccessible(
-  stepId: string,
-  currentStepId: string,
-  completedStepIds: string[],
-  answers: WizardAnswers
-): boolean {
-  if (stepId === currentStepId) return true
-  if (completedStepIds.includes(stepId)) return true
-  return false
-}
-
-export function getLastCompletedStepId(
-  completedStepIds: string[],
-  answers: WizardAnswers
-): string | null {
-  const available = getAvailableSteps(answers)
-  for (let i = available.length - 1; i >= 0; i--) {
-    if (completedStepIds.includes(available[i].id)) {
-      return available[i].id
-    }
-  }
-  return null
-}
 
 // === React Context ===
 interface WizardContextValue {
@@ -495,9 +236,7 @@ interface WizardContextValue {
   markStepComplete: (stepId: string) => void
   setCompletedStepIds: (stepIds: string[]) => void
   resetWizard: () => void
-  loadAnswers: (answers: Partial<WizardAnswers>) => void
   setEditingSimulationId: (simulationId: string | null) => void
-  setWizardMode: (mode: WizardMode) => void
   markAsSaved: () => void
   hasUnsavedChanges: () => boolean
 }
@@ -538,16 +277,8 @@ export function WizardProvider({ children }: { children: ReactNode }) {
     store.resetWizard()
   }, [])
 
-  const loadAnswers = useCallback((answers: Partial<WizardAnswers>) => {
-    store.loadAnswers(answers)
-  }, [])
-
   const setEditingSimulationId = useCallback((simulationId: string | null) => {
     store.setEditingSimulationId(simulationId)
-  }, [])
-
-  const setWizardMode = useCallback((mode: WizardMode) => {
-    store.setWizardMode(mode)
   }, [])
 
   const markAsSaved = useCallback(() => {
@@ -558,13 +289,9 @@ export function WizardProvider({ children }: { children: ReactNode }) {
     return store.hasUnsavedChanges()
   }, [])
 
-  const resetHydrationFlag = useCallback(() => {
-    store.resetHydrationFlag()
-  }, [])
-
   return (
     <WizardContext.Provider
-      value={{ state, setAnswer, goToStep, markStepComplete, setCompletedStepIds, resetWizard, loadAnswers, setEditingSimulationId, setWizardMode, markAsSaved, hasUnsavedChanges }}
+      value={{ state, setAnswer, goToStep, markStepComplete, setCompletedStepIds, resetWizard, setEditingSimulationId, markAsSaved, hasUnsavedChanges }}
     >
       {children}
     </WizardContext.Provider>

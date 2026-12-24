@@ -23,7 +23,7 @@ export function EditAnswers({ answers, simulationId }: EditAnswersProps) {
         {getAvailableSteps(answers).map((step) => (
           <Link
             key={step.id}
-            href={buildResumeUrl(step.id, answers, simulationId)}
+            href={buildResumeUrl(step.id, simulationId)}
             className="rounded-lg border border-border px-3 py-2 text-sm font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-muted/50"
           >
             {step.shortTitle}

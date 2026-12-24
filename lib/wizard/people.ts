@@ -1,4 +1,4 @@
-import { isCouple, type WizardAnswers } from "@/lib/wizard-store"
+import { isCouple, type WizardAnswers } from "@/lib/wizard/answers"
 import type { PersonDetails, PersonFieldId } from "@/lib/wizard/person-fields"
 
 /** Amounts of the first person that have their own key in the answers */

@@ -34,10 +34,10 @@ import {
   getPreviousStepId,
   bothHaveSalary,
   isCouple,
-  resolveWizardMode,
+  needsLoanAmount,
+  needsOldLoanDetails,
+  wizardStore,
 } from "@/lib/wizard-store"
-import { getDefaultTaxYear } from "@/lib/fiscal/tax-year"
-import { useUser } from "@/lib/user-store"
 import { useAuth } from "@/lib/auth-context"
 import { mapWizardAnswers } from "@/lib/fiscal/belgium/household/from-wizard"
 import { peopleOf } from "@/lib/wizard/people"
@@ -47,9 +47,8 @@ import { track } from "@/lib/track"
 function WizardContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { state, setAnswer, goToStep, markStepComplete, loadAnswers, resetWizard, setEditingSimulationId, setWizardMode, markAsSaved, setCompletedStepIds } = useWizard()
-  const { user } = useUser()
-  const { user: authUser, isLoading: authLoading } = useAuth()
+  const { state, setAnswer, goToStep, markStepComplete, resetWizard, markAsSaved, setCompletedStepIds } = useWizard()
+  const { user: authUser, profile, isLoading: authLoading } = useAuth()
   const { answers, currentStepId, completedStepIds, editingSimulationId } = state
 
   const availableSteps = getAvailableSteps(answers)
@@ -60,72 +59,43 @@ function WizardContent() {
 
   // Track if we've already processed the resume/reset logic
   const hasProcessedResume = useRef(false)
+  const [isReady, setIsReady] = useState(false)
+  const [loadError, setLoadError] = useState<string | null>(null)
 
-  // Handle resume or reset on mount
+  // Decide once what to open: a new simulation, a saved one, or the draft in this browser
   useEffect(() => {
     if (hasProcessedResume.current) return
-
     hasProcessedResume.current = true
 
-    const resume = searchParams.get("resume")
+    const stepId = searchParams.get("step") ?? undefined
     const simulationId = searchParams.get("simulationId")
-    const hasDraft =
-      typeof window !== "undefined" &&
-      !!localStorage.getItem("magifin_wizard_v1")
 
-    const mode = resolveWizardMode({ searchParams, simulationId, hasDraft })
-    setWizardMode(mode)
-
-    if (resume) {
-      try {
-        const decoded = JSON.parse(atob(resume))
-
-        // FIX: set editingSimulationId BEFORE loadAnswers so the store reads
-        // the correct value when computing completedStepIds
-        if (mode === "edit") {
-          setEditingSimulationId(simulationId!)
+    const open = async () => {
+      if (simulationId) {
+        const res = await fetch(`/api/simulations/${simulationId}`)
+        const data = await res.json().catch(() => null)
+        if (!res.ok || !data?.simulation) {
+          setLoadError(data?.error ?? "Cette simulation n'a pas pu être ouverte.")
+          return
         }
-
-        // Support both old format (just answers) and new format (full state)
-        if (decoded.answers) {
-          loadAnswers(decoded.answers)
-        } else {
-          loadAnswers(decoded)
-        }
-
-        // Restore currentStepId if provided in new format
-        if (decoded.currentStepId && decoded.currentStepId !== "taxYear") {
-          goToStep(decoded.currentStepId)
-        }
-
-        // Restore completed step IDs if provided
-        if (decoded.completedStepIds) {
-          setCompletedStepIds(decoded.completedStepIds)
-        }
-
-        // Backward-compat: old saved simulations without taxYear get a default
-        const answersToCheck = decoded.answers || decoded
-        if (answersToCheck.taxYear === undefined || answersToCheck.taxYear === null) {
-          setAnswer("taxYear", getDefaultTaxYear())
-        }
-
-        // Mark as saved so we don't show unsaved banner for a freshly loaded simulation
-        if (mode === "edit") {
-          markAsSaved()
-        }
-
-        window.history.replaceState(null, '', '/wizard')
-      } catch (err) {
-        console.error("[wizard] resume decode failed", err)
+        const { wizard_answers: saved, tax_year } = data.simulation
+        wizardStore.editSimulation(simulationId, { ...saved, taxYear: saved.taxYear ?? tax_year }, stepId)
+      } else if (searchParams.get("new") === "true") {
         resetWizard()
+      } else {
+        wizardStore.hydrate()
+        if (stepId) {
+          const { answers: draft } = wizardStore.getSnapshot()
+          setCompletedStepIds(getAvailableSteps(draft).map((step) => step.id))
+          goToStep(stepId)
+        }
       }
-    } else {
-      if (mode === "new") {
-        resetWizard()
-      }
+      // A refresh continues this draft instead of starting again
+      window.history.replaceState(null, "", "/wizard")
+      setIsReady(true)
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- goToStep/markAsSaved omitted: effect is one-time (hasProcessedResume guard)
-  }, [searchParams, loadAnswers, resetWizard, setEditingSimulationId, setWizardMode, setAnswer])
+    open().catch(() => setLoadError("Erreur de connexion. Rechargez la page pour réessayer."))
+  }, [searchParams, resetWizard, setCompletedStepIds, goToStep])
 
   // Track wizard start
   useEffect(() => {
@@ -338,6 +308,21 @@ function WizardContent() {
           <StepMortgage
             hasMortgagePayments={answers.hasMortgagePayments}
             mortgageYear={answers.mortgageYear}
+            loanAmount={
+              needsLoanAmount(answers)
+                ? { value: answers.mortgageAmount, onChange: (v) => setAnswer("mortgageAmount", v) }
+                : null
+            }
+            oldLoan={
+              needsOldLoanDetails(answers)
+                ? {
+                    children: answers.mortgageChildren,
+                    onChildrenChange: (v) => setAnswer("mortgageChildren", v),
+                    cadastralIncome: answers.ownCadastralIncome,
+                    onCadastralIncomeChange: (v) => setAnswer("ownCadastralIncome", v),
+                  }
+                : null
+            }
             borrowers={
               isCouple(answers)
                 ? {
@@ -370,6 +355,23 @@ function WizardContent() {
       default:
         return null
     }
+  }
+
+  if (!isReady) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background px-6 text-center">
+        {loadError ? (
+          <>
+            <p className="text-sm text-destructive">{loadError}</p>
+            <Button variant="outline" asChild>
+              <Link href="/dashboard/simulations">Voir mes simulations</Link>
+            </Button>
+          </>
+        ) : (
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+        )}
+      </div>
+    )
   }
 
   const isFirstStep = currentIndex === 0
@@ -462,9 +464,9 @@ function WizardContent() {
       <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-6 py-10">
         {/* Step indicator with optional greeting */}
         <div className="mb-6 text-center">
-          {user?.firstName && (
+          {profile?.first_name && (
             <p className="mb-1 text-sm text-muted-foreground">
-              Bonjour, {user.firstName}
+              Bonjour, {profile.first_name}
             </p>
           )}
           <p className="text-sm text-muted-foreground">

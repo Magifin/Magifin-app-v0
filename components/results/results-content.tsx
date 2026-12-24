@@ -1,7 +1,7 @@
 "use client"
 
 // Cache invalidation: TrendingUp icon fix
-import { useEffect, useState, useRef } from "react"
+import { useCallback, useEffect, useState, useRef } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import {
@@ -20,7 +20,7 @@ import {
 } from "lucide-react"
 import { useAuth } from "@/lib/auth-context"
 import { AccountDropdown } from "@/components/account-dropdown"
-import { useWizard, wizardStore, getLastCompletedStepId, withDefaultAnswers } from "@/lib/wizard-store"
+import { LAST_VIEWED_KEY, useWizard, wizardStore, getLastCompletedStepId, withDefaultAnswers } from "@/lib/wizard-store"
 import type { WizardAnswers } from "@/lib/wizard-store"
 import { formatMoney } from "@/lib/formatMoney"
 import { isProvisionalTaxYear } from "@/lib/fiscal/tax-year"
@@ -43,15 +43,17 @@ export function ResultsContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const simulationId = searchParams.get("simulationId")
-  const { state, markAsSaved, setEditingSimulationId } = useWizard()
+  const { state, markAsSaved, setEditingSimulationId, hasUnsavedChanges } = useWizard()
   const { answers, completedStepIds, editingSimulationId } = state
   const { user: authUser, isLoading: authLoading } = useAuth()
   const [savedSuccess, setSavedSuccess] = useState(false)
-  const [authInitialized, setAuthInitialized] = useState(false)
+  const [saveFailed, setSaveFailed] = useState(false)
+  const authInitialized = !authLoading
 
   // Saved simulation mode: local state only — NEVER written to wizard store
   const [simulationAnswers, setSimulationAnswers] = useState<WizardAnswers | null>(null)
   const [simulationLoading, setSimulationLoading] = useState(false)
+  const [simulationError, setSimulationError] = useState<string | null>(null)
 
   // Effective answers: saved simulation or current wizard session
   const activeAnswers = simulationAnswers ?? answers
@@ -79,114 +81,80 @@ export function ResultsContent() {
       setSimulationAnswers(null)
       return
     }
+    let active = true
     setSimulationLoading(true)
     setSimulationAnswers(null)
+    setSimulationError(null)
     fetch(`/api/simulations/${simulationId}`)
       .then((res) => res.json())
       .then((data) => {
+        if (!active) return
         if (data.simulation) {
           setSimulationAnswers(withDefaultAnswers(data.simulation.wizard_answers))
           // Track last viewed simulation
           if (typeof window !== "undefined") {
-            localStorage.setItem("magifin_last_viewed_simulation_id", simulationId)
+            localStorage.setItem(LAST_VIEWED_KEY, simulationId)
           }
+        } else {
+          setSimulationError(data.error ?? "Cette simulation n'a pas pu être ouverte.")
         }
       })
-      .catch(() => {})
-      .finally(() => setSimulationLoading(false))
+      .catch(() => {
+        if (active) setSimulationError("Erreur de connexion. Rechargez la page pour réessayer.")
+      })
+      .finally(() => {
+        if (active) setSimulationLoading(false)
+      })
+    return () => {
+      active = false
+    }
   }, [simulationId])
 
-  // Ensure auth initializes within reasonable time (max 2 seconds)
-  useEffect(() => {
-    if (!authLoading) {
-      setAuthInitialized(true)
-    } else {
-      setAuthInitialized(false)
-    }
-    
-    const timeout = setTimeout(() => {
-      setAuthInitialized(true)
-    }, 2000)
-    
-    return () => clearTimeout(timeout)
-  }, [authLoading, authUser])
-
-  // AUTOSAVE: Results page is source of truth for persisted tax_result
-  // Support both CREATE (new simulations) and UPDATE (existing simulations)
+  // Saves the draft of a signed-in user. The server calculates the tax again before it saves.
   const autosaveInProgressRef = useRef(false)
-  const hasCreatedRef = useRef(false)
+  const canAutosave = !simulationId && !!taxResult && !!authUser
+
+  const autosave = useCallback(async () => {
+    if (autosaveInProgressRef.current) return
+    autosaveInProgressRef.current = true
+    setSaveFailed(false)
+    try {
+      const res = await fetch("/api/simulations/save", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          simulation_id: editingSimulationId,
+          // The name of an existing simulation is kept
+          name: editingSimulationId ? null : generateDefaultSimulationName(answers.taxYear ?? undefined),
+          wizard_answers: answers,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok || !data.simulation?.id) throw new Error(data.error)
+      setEditingSimulationId(data.simulation.id)
+      localStorage.setItem(LAST_VIEWED_KEY, data.simulation.id)
+      markAsSaved()
+    } catch {
+      setSaveFailed(true)
+    } finally {
+      autosaveInProgressRef.current = false
+    }
+  }, [editingSimulationId, answers, markAsSaved, setEditingSimulationId])
 
   useEffect(() => {
-    // Skip if viewing a saved simulation directly (read-only URL param)
-    if (simulationId) return
-    // Skip if prerequisites not met
-    if (!taxResult || !authUser || authLoading || !answers.taxYear) return
-    // Skip if we already created a new simulation this session
-    if (!editingSimulationId && hasCreatedRef.current) return
-    // Skip if a save is already in progress
-    if (autosaveInProgressRef.current) return
-
-    autosaveInProgressRef.current = true
-
-    // Mark create intent before async fetch to prevent double CREATE
-    if (!editingSimulationId) {
-      hasCreatedRef.current = true
-    }
-
-    fetch("/api/simulations/save", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        simulation_id: editingSimulationId ?? null,
-        tax_year: answers.taxYear,
-        // For new simulations: create a default name
-        // For updates: preserve existing name
-        name: editingSimulationId
-          ? null
-          : generateDefaultSimulationName(answers.taxYear ?? undefined),
-        wizard_answers: answers,
-        tax_result: taxResult,
-      }),
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.simulation?.id) {
-          if (!editingSimulationId) {
-            // New simulation created �� store ID so next autosaves use UPDATE
-            setEditingSimulationId(data.simulation.id)
-            if (typeof window !== "undefined") {
-              localStorage.setItem("magifin_last_viewed_simulation_id", data.simulation.id)
-            }
-          }
-          markAsSaved()
-        }
-      })
-      .catch((err) => console.error("[autosave] Failed:", err))
-      .finally(() => {
-        autosaveInProgressRef.current = false
-      })
-  }, [simulationId, editingSimulationId, taxResult, authUser, authLoading, answers, markAsSaved, setEditingSimulationId])
+    // Not again after a failure: the person can then save with the button
+    if (canAutosave && !saveFailed && hasUnsavedChanges()) void autosave()
+  }, [canAutosave, saveFailed, hasUnsavedChanges, autosave])
 
   // Consistent auth check used throughout the app
   const isAuthenticated = authInitialized && !!authUser
 
   const handleModifyAnswers = () => {
-    if (simulationId) {
-      // Saved simulation mode: pass only wizard_answers (old format)
-      // The wizard will auto-compute completedStepIds based on answers
-      router.push(`/wizard?resume=${encodeURIComponent(btoa(JSON.stringify(simulationAnswers)))}&simulationId=${simulationId}`)
-    } else {
-      // Session mode: pass full state structure to preserve edit mode context
-      const resumeData = {
-        answers,
-        currentStepId: editingSimulationId
-          ? "taxYear"
-          : getLastCompletedStepId(completedStepIds, answers),
-        completedStepIds,
-      }
-
-      router.push(`/wizard?resume=${encodeURIComponent(btoa(JSON.stringify(resumeData)))}`)
-    }
+    const stepId =
+      simulationId || editingSimulationId
+        ? "taxYear"
+        : (getLastCompletedStepId(completedStepIds, answers) ?? undefined)
+    router.push(buildResumeUrl(stepId, simulationId ?? undefined))
   }
 
   const handleCreateSpace = () => {
@@ -255,7 +223,7 @@ export function ResultsContent() {
           <div className="flex items-center gap-3">
             {isAuthenticated && <AccountDropdown />}
             {/* Save button for authenticated users */}
-            {authInitialized && !!authUser && taxResult && !simulationId && (
+            {editingSimulationId && !!authUser && taxResult && !simulationId && (
               <SaveSimulationDialog
                 wizardAnswers={answers}
                 taxResult={taxResult}
@@ -329,7 +297,7 @@ export function ResultsContent() {
                 <p className="mt-4 max-w-xl text-sm text-foreground">
                   Votre employeur a déjà retenu une partie de cet impôt.{" "}
                   <Link
-                    href={buildResumeUrl("revenu", activeAnswers, simulationId ?? undefined)}
+                    href={buildResumeUrl("revenu", simulationId ?? undefined)}
                     className="font-semibold text-primary underline"
                   >
                     Indiquez le précompte professionnel
@@ -340,6 +308,8 @@ export function ResultsContent() {
             </>
           )}
 
+          {simulationError && <p className="text-sm text-destructive">{simulationError}</p>}
+
           {mapping && mapping.status !== "ready" && !simulationLoading && (
             <>
               <h1 className="font-[family-name:var(--font-heading)] text-3xl font-bold text-foreground sm:text-4xl text-balance">
@@ -348,7 +318,7 @@ export function ResultsContent() {
               <p className="mt-3 text-muted-foreground">{mapping.message}</p>
               {mapping.status === "incomplete" && (
                 <Button className="mt-5" asChild>
-                  <Link href={buildResumeUrl(mapping.stepId, activeAnswers, simulationId ?? undefined)}>
+                  <Link href={buildResumeUrl(mapping.stepId, simulationId ?? undefined)}>
                     Compléter
                     <ArrowRight className="ml-2 h-4 w-4" />
                   </Link>
@@ -371,6 +341,15 @@ export function ResultsContent() {
             </p>
           )}
 
+          {saveFailed && (
+            <div className="mt-6 flex w-full max-w-xl items-center justify-between gap-4 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-left">
+              <p className="text-sm text-destructive">Votre simulation n&apos;a pas pu être sauvegardée.</p>
+              <Button size="sm" variant="outline" onClick={() => void autosave()}>
+                Réessayer
+              </Button>
+            </div>
+          )}
+
           {missingParts.length > 0 && (
             <div className="mt-6 w-full max-w-xl rounded-xl border border-amber-500/40 bg-amber-500/5 p-4 text-left">
               <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
@@ -385,7 +364,7 @@ export function ResultsContent() {
             </div>
           )}
 
-          {!isAuthenticated && (
+          {authInitialized && !authUser && (
             <>
               <Button
                 size="lg"

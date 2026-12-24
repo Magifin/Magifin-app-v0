@@ -1,4 +1,4 @@
-import { bothHaveSalary, hasChildren, hasLegalPartner, isCouple, type IncomeBracket, type WizardAnswers } from "@/lib/wizard-store"
+import { bothHaveSalary, hasChildren, hasLegalPartner, isCouple, type IncomeBracket, type WizardAnswers } from "@/lib/wizard/answers"
 import type { PersonDetails, PersonFieldId } from "@/lib/wizard/person-fields"
 import { firstPerson } from "@/lib/wizard/people"
 import type { HouseholdInput, PersonInput } from "./types"
@@ -90,13 +90,35 @@ function addHomeLoan(answers: WizardAnswers, people: PersonInput[]): void {
       : answers.mortgageBorrowers === "partner"
         ? [people[1]]
         : people
-  const paid = total / borrowers.length
+  const share = borrowers.length
+  const paid = total / share
+  const ownHome = answers.propertyUse === "HabitationPropreUnique"
+  const originalAmount = answers.mortgageAmount ?? 0
   const incomeYear = answers.taxYear! - 1
   const firstTenYears = incomeYear - year < 10
 
   for (const borrower of borrowers) {
-    if (answers.propertyUse !== "HabitationPropreUnique" || year < 2005) {
+    if (!ownHome && year > 2023) {
+      // No tax advantage is left for a recent loan for another home
+    } else if (year < (ownHome ? 1989 : 1993) || ((!ownHome || year < 2005) && originalAmount <= 0)) {
       borrower.unsupportedIncome = { ...borrower.unsupportedIncome, oldHousingLoan: paid }
+    } else if (!ownHome) {
+      borrower.otherHomeLoan = {
+        year,
+        capital: (answers.mortgageCapital ?? 0) / share,
+        insurance: premium / share,
+        originalAmount,
+      }
+    } else if (year < 2005) {
+      borrower.oldHomeLoan = {
+        year,
+        interest: (answers.mortgageInterest ?? 0) / share,
+        capital: (answers.mortgageCapital ?? 0) / share,
+        insurance: premium / share,
+        originalAmount,
+        children: answers.mortgageChildren,
+        cadastralIncome: (answers.ownCadastralIncome ?? 0) / share,
+      }
     } else if (year <= 2015) {
       borrower.housingBonus = { paid, loanYear: year, firstTenYears }
     } else if (year <= 2024) {

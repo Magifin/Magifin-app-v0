@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import Link from "next/link"
 import { AlertCircle, ArrowRight, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { buildResumeUrl } from "@/lib/resume-url"
 import { useWizard, wizardStore } from "@/lib/wizard-store"
 
 /**
@@ -40,22 +41,11 @@ export function UnsavedSimulationBanner() {
     setIsDismissed(true)
   }
 
-  // Smart resume logic:
-  // 1. If currentStepId is "taxYear", user was viewing results → go to /results (state in localStorage)
-  // 2. If currentStepId is anything else, user was in wizard → go to /wizard with state encoded in URL
-  //    (ensures state persists even if localStorage is cleared)
-  const resumeHref = (() => {
-    if (state.currentStepId === "taxYear" && state.completedStepIds.length > 0) {
-      return "/results"
-    }
-    // Encode full state in URL so wizard can restore it
-    const resumeData = {
-      answers: state.answers,
-      currentStepId: state.currentStepId,
-      completedStepIds: state.completedStepIds,
-    }
-    return `/wizard?resume=${btoa(JSON.stringify(resumeData))}`
-  })()
+  // The last question was already answered: go back to the results
+  const resumeHref =
+    state.currentStepId === "taxYear" && state.completedStepIds.length > 0
+      ? "/results"
+      : buildResumeUrl()
 
   return (
     <div className="mb-6 flex items-center justify-between rounded-lg border border-accent/20 bg-accent/5 p-4">

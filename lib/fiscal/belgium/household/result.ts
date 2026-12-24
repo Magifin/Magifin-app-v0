@@ -20,11 +20,43 @@ const ADVANTAGES: { id: string; remove: (input: HouseholdInput) => HouseholdInpu
   { id: "childcare", remove: (i) => ({ ...i, childcare: undefined }) },
   {
     id: "housing",
-    remove: (i) => mapPeople(i, (p) => ({ ...p, housingCheque: undefined, housingBonus: undefined })),
+    remove: (i) => mapPeople(i, (p) => ({
+        ...p,
+        housingCheque: undefined,
+        housingBonus: undefined,
+        oldHomeLoan: undefined,
+        otherHomeLoan: undefined,
+      })),
   },
   { id: "pensionSavings", remove: (i) => mapPeople(i, (p) => ({ ...p, pensionSavings: 0 })) },
   { id: "longTermSavings", remove: (i) => mapPeople(i, (p) => ({ ...p, longTermSavings: 0 })) },
-  { id: "serviceVouchers", remove: (i) => mapPeople(i, (p) => ({ ...p, serviceVouchers: 0 })) },
+  { id: "serviceVouchers", remove: (i) => mapPeople(i, (p) => ({ ...p, serviceVouchers: 0, aleCheques: 0 })) },
+  {
+    id: "homeWorks",
+    remove: (i) =>
+      mapPeople(i, (p) => ({ ...p, roofInsulation: 0, listedBuilding: 0, socialRentalWorks: 0 })),
+  },
+  {
+    id: "companyShares",
+    remove: (i) =>
+      mapPeople(i, (p) => ({
+        ...p,
+        employerShares: 0,
+        startupShares: 0,
+        smallStartupShares: 0,
+        growthShares: 0,
+      })),
+  },
+  {
+    id: "businessLoan",
+    remove: (i) =>
+      mapPeople(i, (p) => ({
+        ...p,
+        businessLoanRecent: 0,
+        businessLoanOlder: 0,
+        businessLoanLost: 0,
+      })),
+  },
   { id: "donations", remove: (i) => ({ ...i, donations: 0 }) },
   { id: "dividends", remove: (i) => mapPeople(i, (p) => ({ ...p, dividendTaxWithheld: 0 })) },
 ]

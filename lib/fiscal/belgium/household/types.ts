@@ -30,6 +30,40 @@ export interface PersonInput {
   housingCheque?: { paid: number; firstTenYears: boolean }
   /** 3360, 3361, 3370, 3371: Walloon housing bonus */
   housingBonus?: { paid: number; loanYear: number; firstTenYears: boolean }
+  /** 3146, 3355 and 3351: loan from 1989 to 2004 for the own and only home. Shares of the payments. */
+  oldHomeLoan?: {
+    year: number
+    interest: number
+    capital: number
+    insurance: number
+    /** The whole loan, not the share of this person */
+    originalAmount: number
+    /** Dependent children on 1 January after the loan */
+    children: number
+    /** 3100: share of the cadastral income of the home, not indexed */
+    cadastralIncome: number
+  }
+  /** 1358 and 1353: loan from 1993 to 2023 for another home, federal long-term savings */
+  otherHomeLoan?: { year: number; capital: number; insurance: number; originalAmount: number }
+  /** 3365 */
+  aleCheques?: number
+  /** 3385 */
+  listedBuilding?: number
+  /** 3317 */
+  roofInsulation?: number
+  /** 3395 */
+  socialRentalWorks?: number
+  /** 1362: shares of the employer, not together with pension savings */
+  employerShares?: number
+  /** 1318, 1320 and 1334: shares of young companies */
+  startupShares?: number
+  smallStartupShares?: number
+  growthShares?: number
+  /** 3384 to 3388: average balance of "coup de pouce" loans, by rate */
+  businessLoanRecent?: number
+  businessLoanOlder?: number
+  /** 3389 */
+  businessLoanLost?: number
   /** 1254: paid by the employer for commuting. Public transport is fully exempt. */
   commuting?: { publicTransport?: number; other?: number }
   /** 1242 */

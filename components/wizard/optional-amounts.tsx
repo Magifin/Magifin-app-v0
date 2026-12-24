@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { Checkbox } from "@/components/ui/checkbox"
+import { InfoTip } from "@/components/wizard/info-tip"
 import { PersonAmount, type PeopleProps } from "@/components/wizard/person-amounts"
 import type { FieldGroup, PersonFieldId } from "@/lib/wizard/person-fields"
 
@@ -34,20 +35,23 @@ export function OptionalAmounts({ groups, ...people }: PeopleProps & { groups: F
               const open = opened.includes(field.id) || isFilled(field.id)
               return (
                 <div key={field.id} className="p-4">
-                  <label className="flex cursor-pointer items-center gap-3">
-                    <Checkbox checked={open} onCheckedChange={(on) => toggle(field.id, on === true)} />
-                    <span className="flex-1 text-sm text-foreground">{field.label}</span>
-                    {field.codes && (
-                      <span className="text-xs text-muted-foreground">code {field.codes[0]}</span>
-                    )}
-                  </label>
+                  <div className="flex items-center gap-2">
+                    <label className="flex flex-1 cursor-pointer items-center gap-3">
+                      <Checkbox checked={open} onCheckedChange={(on) => toggle(field.id, on === true)} />
+                      <span className="flex-1 text-sm text-foreground">{field.label}</span>
+                      {field.codes && (
+                        <span className="text-xs text-muted-foreground">code {field.codes[0]}</span>
+                      )}
+                    </label>
+                    {field.info && <InfoTip term={field.label} text={field.info} />}
+                  </div>
                   {open && (
                     <div className="mt-3 pl-7">
                       <PersonAmount
                         {...people}
                         onYouChange={keepOpen(people.onYouChange)}
                         onPartnerChange={keepOpen(people.onPartnerChange)}
-                        field={{ ...field, label: field.unit === "%" ? "Taux" : "Montant de l'année" }}
+                        field={{ ...field, info: undefined, label: field.unit === "%" ? "Taux" : "Montant de l'année" }}
                       />
                     </div>
                   )}

@@ -1,83 +1,58 @@
 "use client"
 
-import {
-  CheckCircle2,
-  Clock,
-  AlertCircle,
-  Upload,
-  FileText,
-} from "lucide-react"
-import { Button } from "@/components/ui/button"
+import Link from "next/link"
+import { AlertCircle, CheckCircle2, FileText } from "lucide-react"
 import { DashboardHeader } from "@/components/dashboard/header"
-
-const documents = [
-  {
-    name: "Attestation garde enfants (281.86)",
-    category: "Frais de garde",
-    status: "received" as const,
-    date: "15 jan 2026",
-  },
-  {
-    name: "Attestation titres-services",
-    category: "Titres-services",
-    status: "pending" as const,
-    date: null,
-  },
-  {
-    name: "Attestation épargne pension (281.60)",
-    category: "Épargne pension",
-    status: "missing" as const,
-    date: null,
-  },
-  {
-    name: "Composition de ménage",
-    category: "Situation familiale",
-    status: "received" as const,
-    date: "03 déc 2025",
-  },
-]
-
-const statusConfig = {
-  received: {
-    icon: CheckCircle2,
-    label: "Reçu",
-    className: "text-accent bg-accent/10",
-  },
-  pending: {
-    icon: Clock,
-    label: "En attente",
-    className: "text-muted-foreground bg-muted",
-  },
-  missing: {
-    icon: AlertCircle,
-    label: "Manquant",
-    className: "text-destructive bg-destructive/10",
-  },
-}
+import { Button } from "@/components/ui/button"
+import { getNeededDocuments } from "@/lib/dashboard-items"
+import { formatDeclarationYear } from "@/lib/format-declaration-year"
+import { buildResumeUrl } from "@/lib/resume-url"
+import { useCurrentSimulation } from "@/lib/use-current-simulation"
+import { cn } from "@/lib/utils"
 
 export default function DocumentsPage() {
+  const { simulation, loading, failed } = useCurrentSimulation()
+  const documents = simulation ? getNeededDocuments(simulation.wizard_answers) : []
+
   return (
     <div>
       <DashboardHeader
         title="Documents"
-        description="Gérez vos attestations et justificatifs fiscaux."
-        actions={
-          <Button variant="outline">
-            <Upload className="mr-2 h-4 w-4" />
-            Ajouter un document
-          </Button>
+        description={
+          simulation
+            ? `Les attestations à garder pour « ${simulation.name} », ${formatDeclarationYear(simulation.tax_year - 1)}.`
+            : "Les attestations à garder pour votre déclaration."
         }
       />
 
-      {/* Document list */}
+      {loading && (
+        <div className="flex justify-center py-20">
+          <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+        </div>
+      )}
+      {failed && (
+        <p className="text-sm text-destructive">
+          Vos documents n&apos;ont pas pu être chargés. Rechargez la page pour réessayer.
+        </p>
+      )}
+      {!loading && !failed && !simulation && (
+        <div className="rounded-2xl border border-border bg-card p-8 text-center">
+          <p className="text-sm text-muted-foreground">
+            La liste dépend de vos réponses. Commencez une simulation pour la voir.
+          </p>
+          <Button className="mt-6" asChild>
+            <Link href="/wizard?new=true">Commencer une simulation</Link>
+          </Button>
+        </div>
+      )}
+
       <div className="flex flex-col gap-3">
         {documents.map((doc) => {
-          const config = statusConfig[doc.status]
-          const StatusIcon = config.icon
+          const Icon = doc.filledIn ? CheckCircle2 : AlertCircle
           return (
             <div
-              key={doc.name}
-              className="flex items-center gap-4 rounded-xl border border-border bg-card p-5 shadow-sm"
+              key={doc.id}
+              className="flex flex-wrap items-center gap-4 rounded-xl border border-border bg-card p-5 shadow-sm"
             >
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted">
                 <FileText className="h-5 w-5 text-muted-foreground" />
@@ -86,23 +61,30 @@ export default function DocumentsPage() {
                 <p className="font-medium text-card-foreground">{doc.name}</p>
                 <p className="text-sm text-muted-foreground">{doc.category}</p>
               </div>
-              <div className="flex items-center gap-2">
-                {doc.date && (
-                  <span className="hidden text-xs text-muted-foreground sm:inline">
-                    {doc.date}
-                  </span>
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium",
+                  doc.filledIn ? "bg-accent/10 text-accent" : "bg-destructive/10 text-destructive",
                 )}
-                <span
-                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${config.className}`}
-                >
-                  <StatusIcon className="h-3 w-3" />
-                  {config.label}
-                </span>
-              </div>
+              >
+                <Icon className="h-3 w-3" />
+                {doc.filledIn ? "Montant indiqué" : "Montant à compléter"}
+              </span>
+              {!doc.filledIn && (
+                <Button variant="outline" size="sm" asChild>
+                  <Link href={buildResumeUrl(doc.stepId, simulation?.id)}>Compléter</Link>
+                </Button>
+              )}
             </div>
           )
         })}
       </div>
+      {documents.length > 0 && (
+        <p className="mt-6 text-sm text-muted-foreground">
+          Vous pourrez bientôt ajouter vos documents ici. En attendant, gardez-les chez vous :
+          l&apos;administration peut les demander.
+        </p>
+      )}
     </div>
   )
 }

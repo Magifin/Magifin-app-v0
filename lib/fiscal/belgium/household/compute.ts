@@ -31,6 +31,36 @@ function taxOn(income: number, scale: Bracket[]): number {
   return tax
 }
 
+/** Value of a reduction at the highest rates of a person: each part at its own rate, with a minimum */
+function atHighestRate(amount: number, taxable: number, rule: RuleBook): number {
+  const minimum = rule("old_loan_min_rate")
+  let left = amount
+  let value = 0
+  for (const [from, rate] of brackets(rule, "bracket")
+    .map(([, r], i, all) => [i === 0 ? 0 : all[i - 1][0], r])
+    .reverse()) {
+    const part = Math.min(left, positive(taxable - from) - (amount - left))
+    if (part <= 0) continue
+    value += part * Math.max(rate, minimum)
+    left -= part
+  }
+  return value + left * minimum
+}
+
+/** Part of a loan that counts: only the first part of the amount borrowed gives an advantage */
+function countedPart(
+  loan: { year: number; originalAmount: number; children?: number },
+  rule: RuleBook,
+): number {
+  if (loan.originalAmount <= 0) return 0
+  return Math.min(1, rule(`loan_part_${loan.year}_${Math.min(loan.children ?? 0, 4)}`) / loan.originalAmount)
+}
+
+/** Limits an amount to a share of the professional income */
+function workLimit(work: number, first: number, firstRate: number, nextRate: number, max: number): number {
+  return Math.min(Math.min(work, first) * firstRate + positive(work - first) * nextRate, max)
+}
+
 interface PersonIncome {
   /** Net salary, taxed with the normal scale */
   salary: number
@@ -119,6 +149,14 @@ function businessRent(person: PersonInput, rule: RuleBook): number {
   return rent - Math.min(rent * rule("rent_cost_rate"), maxCosts)
 }
 
+/** Taxable income of property other than the own home */
+function propertyIncome(person: PersonInput, rule: RuleBook): number {
+  return (
+    positive(person.otherCadastralIncome) * rule("cadastral_index") * rule("cadastral_increase") +
+    businessRent(person, rule)
+  )
+}
+
 /** 1 up to `from`, then down to 0 at `to` */
 function decrease(income: number, from: number, to: number): number {
   return Math.min(1, positive((to - income) / (to - from)))
@@ -200,6 +238,24 @@ function lowIncomeFactor(income: number, work: number, rule: RuleBook): number {
 }
 
 function personReductions(person: PersonInput, taxable: number, work: number, input: HouseholdInput, rule: RuleBook) {
+  /** Walloon advantage of a home loan, which also uses up the federal long-term maximum */
+  let homeLoanBase = 0
+  const old = person.oldHomeLoan
+  if (old) {
+    // Art. 145/42: capital and loan insurance
+    homeLoanBase = Math.min(
+      (old.capital + old.insurance) * countedPart(old, rule),
+      workLimit(
+        work,
+        rule("old_loan_first"),
+        rule("old_loan_first_rate"),
+        rule("old_loan_next_rate"),
+        rule("old_loan_max"),
+      ),
+    )
+  }
+  const oldHomeLoan = atHighestRate(homeLoanBase, taxable, rule)
+
   const savings = positive(person.pensionSavings)
   const pension =
     savings <= rule("pension_low_max")
@@ -207,9 +263,11 @@ function personReductions(person: PersonInput, taxable: number, work: number, in
       : Math.min(savings, rule("pension_high_max")) * rule("pension_high_rate")
 
   // Art. 145/6: the maximum also depends on the professional income
-  const longTermMax = Math.min(
-    Math.min(work, rule("long_term_first")) * rule("long_term_first_rate") +
-      positive(work - rule("long_term_first")) * rule("long_term_next_rate"),
+  const longTermMax = workLimit(
+    work,
+    rule("long_term_first"),
+    rule("long_term_first_rate"),
+    rule("long_term_next_rate"),
     rule("long_term_max"),
   )
 
@@ -221,23 +279,99 @@ function personReductions(person: PersonInput, taxable: number, work: number, in
       rule("housing_bonus_base") +
       (firstTenYears ? rule("housing_bonus_first_10_years") : 0) +
       (firstTenYears && threeChildren ? rule("housing_bonus_3_children") : 0)
-    const marginalRate = brackets(rule, "bracket").find(([upTo]) => taxable <= upTo)![1]
-    const rate = loanYear >= 2015 ? rule("housing_bonus_2015_rate") : marginalRate
-    housingBonus = Math.min(positive(paid), max) * rate
+    const counted = Math.min(positive(paid), max)
+    housingBonus =
+      loanYear >= 2015
+        ? counted * rule("housing_bonus_2015_rate")
+        : atHighestRate(counted, taxable, rule)
+    homeLoanBase += Math.min(counted, rule("housing_bonus_base"))
   }
+
+  const other = person.otherHomeLoan
+  const longTerm =
+    positive(person.longTermSavings) +
+    (other ? (other.capital + other.insurance) * countedPart(other, rule) : 0)
+
+  // The vouchers and ALE cheques share one maximum
+  const vouchers = Math.min(Math.floor(positive(person.serviceVouchers)), rule("vouchers_max"))
+  const aleCheques = Math.min(
+    positive(person.aleCheques),
+    positive(rule("ale_vouchers_max") - vouchers * rule("voucher_price")),
+  )
+
+  const employerShares =
+    Math.min(positive(person.employerShares), rule("employer_shares_max")) * rule("employer_shares_rate")
+
+  // The three kinds of shares have one maximum together: the highest rate is counted first
+  let sharesLeft = rule("startup_max")
+  const youngCompanies = sum(
+    (
+      [
+        [person.smallStartupShares, "startup_small_rate"],
+        [person.startupShares, "startup_rate"],
+        [person.growthShares, "growth_rate"],
+      ] as const
+    ).map(([amount, rate]) => {
+      const counted = Math.min(positive(amount), sharesLeft)
+      sharesLeft -= counted
+      return counted * rule(rate)
+    }),
+  )
 
   return {
     pension,
-    longTermSavings:
-      Math.min(positive(person.longTermSavings), longTermMax) * rule("long_term_rate"),
-    serviceVouchers:
-      Math.min(Math.floor(positive(person.serviceVouchers)), rule("vouchers_max")) *
-      rule("vouchers_per_unit"),
+    // Not together with pension savings: the higher of the two counts
+    employerShares: positive(employerShares - pension),
+    youngCompanies,
+    longTermSavings: Math.min(longTerm, positive(longTermMax - homeLoanBase)) * rule("long_term_rate"),
+    serviceVouchers: vouchers * rule("vouchers_per_unit"),
+    aleCheques: aleCheques * rule("ale_rate"),
+    listedBuilding:
+      Math.min(
+        positive(person.listedBuilding) * rule("listed_building_share"),
+        rule("listed_building_max"),
+      ) * rule("listed_building_rate"),
+    oldHomeLoan,
     overtime:
       positive(person.overtimeBaseA) * rule("overtime_rate_a") +
       positive(person.overtimeBaseB) * rule("overtime_rate_b"),
     housingBonus,
   }
+}
+
+/** Art. 145/43 and 145/44: interest on loans from before 2005, for the household */
+function oldLoanInterest(people: PersonInput[], taxable: number[], weight: number[], rule: RuleBook): number[] {
+  const interest = sum(people.map((p) => p.oldHomeLoan?.interest ?? 0))
+  if (interest <= 0) return people.map(() => 0)
+  const property = sum(people.map((p) => propertyIncome(p, rule)))
+  const againstProperty = Math.min(interest, property)
+  const againstOwnHome = Math.min(
+    interest - againstProperty,
+    sum(people.map((p) => p.oldHomeLoan?.cadastralIncome ?? 0)) * rule("cadastral_index"),
+  )
+  return people.map(
+    (_, i) =>
+      atHighestRate(againstProperty * weight[i], taxable[i], rule) +
+      againstOwnHome * weight[i] * rule("old_loan_interest_rate"),
+  )
+}
+
+/** A maximum per home, shared by the partners in proportion to what each one paid */
+function perHome(amounts: number[], rate: number, max: number): number[] {
+  const total = sum(amounts) * rate
+  return amounts.map((amount) => amount * rate * (total > max ? max / total : 1))
+}
+
+/** Walloon loan to a small company ("coup de pouce"), refundable */
+function businessLoan(person: PersonInput, rule: RuleBook): number {
+  const max = rule("business_loan_max")
+  const recent = Math.min(positive(person.businessLoanRecent), max)
+  const older = Math.min(positive(person.businessLoanOlder), max - recent)
+  return (
+    recent * rule("business_loan_rate_first") +
+    older * rule("business_loan_rate_next") +
+    Math.min(positive(person.businessLoanLost), max) * rule("business_loan_loss_rate")
+  )
 }
 
 /** Walloon housing cheque, refundable */
@@ -272,8 +406,7 @@ function computeWithShare(input: HouseholdInput, rule: RuleBook, share: number):
   const netIncome = people.map(
     (p, i) =>
       work[i] +
-      positive(p.otherCadastralIncome) * rule("cadastral_index") * rule("cadastral_increase") +
-      businessRent(p, rule) +
+      propertyIncome(p, rule) +
       positive(p.alimonyReceived) * rule("alimony_received_rate"),
   )
   const taxable = people.map((p, i) =>
@@ -328,6 +461,18 @@ function computeWithShare(input: HouseholdInput, rule: RuleBook, share: number):
       ? Math.min(donated, totalTaxable * rule("donation_income_share")) * rule("donation_rate")
       : 0
 
+  const interest = oldLoanInterest(people, taxable, weight, rule)
+  const roof = perHome(
+    people.map((p) => positive(p.roofInsulation)),
+    rule("roof_insulation_rate"),
+    rule("roof_insulation_max"),
+  )
+  const socialRental = perHome(
+    people.map((p) => positive(p.socialRentalWorks)),
+    rule("social_rental_rate"),
+    rule("social_rental_max"),
+  )
+
   let municipalBase = 0
   const results: PersonResult[] = people.map((person, i) => {
     const basicTax = taxOn(taxable[i], brackets(rule, "bracket"))
@@ -354,6 +499,9 @@ function computeWithShare(input: HouseholdInput, rule: RuleBook, share: number):
       ...personReductions(person, taxable[i], work[i], input, rule),
       childcare: childcare * weight[i],
       donations: donations * weight[i],
+      oldLoanInterest: interest[i],
+      roofInsulation: roof[i],
+      socialRentalWorks: socialRental[i],
     }
     // Art. 171, 5 and 6
     const averageRate = taxable[i] > 0 ? due / taxable[i] : 0
@@ -407,6 +555,7 @@ function computeWithShare(input: HouseholdInput, rule: RuleBook, share: number):
       ),
     ),
     housingCheque: housingCheques(people, taxable, input, rule),
+    businessLoan: sum(people.map((p) => businessLoan(p, rule))),
     dividends: sum(
       people.map((p) =>
         Math.min(

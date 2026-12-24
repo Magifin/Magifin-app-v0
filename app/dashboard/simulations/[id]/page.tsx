@@ -31,6 +31,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { LAST_VIEWED_KEY } from "@/lib/wizard-store"
+import { buildResumeUrl } from "@/lib/resume-url"
 import { useAuth } from "@/lib/auth-context"
 import { cn } from "@/lib/utils"
 import type { Simulation } from "@/lib/supabase/types"
@@ -83,7 +85,7 @@ export default function SimulationDetailPage({
 
         // Track as last viewed so dashboard and optimisation default to this simulation
         if (typeof window !== "undefined") {
-          localStorage.setItem("magifin_last_viewed_simulation_id", id)
+          localStorage.setItem(LAST_VIEWED_KEY, id)
         }
       } catch (err) {
         setError("Erreur de connexion")
@@ -94,19 +96,6 @@ export default function SimulationDetailPage({
 
     fetchSimulation()
   }, [id, user, authLoading, router])
-
-  // Timeout fallback: if still loading after 2 seconds, force resolution to prevent infinite spinner
-  useEffect(() => {
-    if (isLoading) {
-      const timeout = setTimeout(() => {
-        setIsLoading(false)
-        if (!simulation && !error) {
-          setError("Délai d'attente dépassé")
-        }
-      }, 2000)
-      return () => clearTimeout(timeout)
-    }
-  }, [isLoading, simulation, error])
 
   const handleDelete = async () => {
     try {
@@ -425,7 +414,7 @@ export default function SimulationDetailPage({
           {/* Group 1: Navigation actions */}
           <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
             <Button variant="outline" asChild>
-              <Link href={`/wizard?resume=${encodeURIComponent(btoa(JSON.stringify(simulation.wizard_answers)))}&simulationId=${id}`}>
+              <Link href={buildResumeUrl(undefined, id)}>
                 <Calculator className="mr-2 h-4 w-4" />
                 Modifier
               </Link>

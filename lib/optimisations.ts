@@ -1,6 +1,13 @@
 import type { TaxResult } from "@/lib/fiscal/belgium/types"
 import { firstPerson } from "@/lib/wizard/people"
-import { bothHaveSalary, isCouple, withDefaultAnswers, type WizardAnswers } from "@/lib/wizard-store"
+import {
+  bothHaveSalary,
+  isCouple,
+  needsLoanAmount,
+  needsOldLoanDetails,
+  withDefaultAnswers,
+  type WizardAnswers,
+} from "@/lib/wizard/answers"
 
 export interface SavingItem {
   id: string
@@ -21,14 +28,26 @@ const SAVINGS: Record<string, { title: string; reason: string }> = {
   childcare: { title: "Frais de garde d'enfants", reason: "Réduction d'impôt sur les frais de garde." },
   housing: {
     title: "Prêt hypothécaire",
-    reason: "Avantage fiscal wallon pour l'achat de votre habitation propre et unique.",
+    reason: "Avantage fiscal pour les montants payés sur votre prêt.",
   },
   pensionSavings: { title: "Épargne pension", reason: "Réduction d'impôt sur les montants versés." },
   longTermSavings: {
     title: "Épargne à long terme",
     reason: "Réduction d'impôt sur les montants versés.",
   },
-  serviceVouchers: { title: "Titres-services", reason: "Réduction d'impôt par titre acheté." },
+  serviceVouchers: {
+    title: "Titres-services et chèques ALE",
+    reason: "Réduction d'impôt sur les titres et chèques achetés.",
+  },
+  homeWorks: { title: "Travaux dans une habitation", reason: "Réduction d'impôt sur le coût des travaux." },
+  companyShares: {
+    title: "Actions de votre employeur ou de jeunes entreprises",
+    reason: "Réduction d'impôt sur les montants investis.",
+  },
+  businessLoan: {
+    title: "Prêt Coup de pouce",
+    reason: "Crédit d'impôt wallon pour un prêt à une petite entreprise.",
+  },
   dividends: {
     title: "Précompte sur dividendes",
     reason: "L'impôt retenu sur une première partie de vos dividendes vous est remboursé.",
@@ -50,7 +69,7 @@ const MISSING: Record<string, string> = {
   foreignIncome: "Vos autres revenus de l'étranger",
   foreignSalaryOfCouple: "L'effet exact du quotient conjugal sur votre salaire étranger",
   investmentIncome: "Vos autres revenus de placements",
-  oldHousingLoan: "L'avantage de votre prêt (conclu avant 2005, ou pour un autre bien que votre logement)",
+  oldHousingLoan: "L'avantage de votre prêt : son montant de départ manque, ou il est trop ancien pour ce calcul",
   previousAverageRate:
     "Le taux moyen de votre dernière année normale, pour vos arriérés ou votre indemnité de licenciement",
   unemploymentSupplement: "La réduction supplémentaire pour le chômage",
@@ -121,6 +140,20 @@ export function getIncompleteItems(saved: WizardAnswers): IncompleteItem[] {
         id: "mortgage",
         label: "Prêt hypothécaire",
         reason: "Indiquez l'année du prêt et les montants payés.",
+        stepId: "mortgage",
+      },
+    needsLoanAmount(answers) &&
+      !answers.mortgageAmount && {
+        id: "mortgage_amount",
+        label: "Montant emprunté au départ",
+        reason: "Pour ce prêt, l'avantage dépend du montant emprunté.",
+        stepId: "mortgage",
+      },
+    needsOldLoanDetails(answers) &&
+      answers.ownCadastralIncome === null && {
+        id: "own_cadastral_income",
+        label: "Revenu cadastral de votre logement (code 3100)",
+        reason: "Les intérêts de votre prêt peuvent donner un avantage dans cette limite.",
         stepId: "mortgage",
       },
     answers.housingStatus === "ProprietaireAvecPret" &&

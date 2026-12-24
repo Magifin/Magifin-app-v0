@@ -1,6 +1,7 @@
 "use client"
 
 import { AmountInput } from "@/components/wizard/amount-input"
+import { InfoTip } from "@/components/wizard/info-tip"
 import type { PersonDetails, PersonField, PersonFieldId } from "@/lib/wizard/person-fields"
 
 export interface PeopleProps {
@@ -21,7 +22,10 @@ export function PersonAmount({ field, ...people }: PeopleProps & { field: Person
   ]
   return (
     <div>
-      <p className="text-sm font-semibold text-foreground">{field.label}</p>
+      <div className="flex items-center gap-1">
+        <p className="text-sm font-semibold text-foreground">{field.label}</p>
+        {field.info && <InfoTip term={field.label} text={field.info} />}
+      </div>
       {field.help && <p className="mt-0.5 text-xs text-muted-foreground">{field.help}</p>}
       <div className="mt-2 flex flex-wrap gap-x-6 gap-y-3">
         {columns.map(({ name, details, onChange }, i) => (

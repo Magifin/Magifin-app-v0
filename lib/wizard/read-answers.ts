@@ -1,0 +1,92 @@
+import {
+  EXPENSE_FIELDS,
+  OTHER_EXPENSE_FIELDS,
+  OTHER_INCOME_GROUPS,
+  PENSION_FIELD,
+  PROPERTY_FIELDS,
+  SALARY_FIELDS,
+  VOUCHERS_FIELD,
+  type PersonDetails,
+} from "@/lib/wizard/person-fields"
+import { defaultAnswers, type WizardAnswers } from "@/lib/wizard/answers"
+
+const AMOUNTS = [
+  ...SALARY_FIELDS,
+  ...OTHER_INCOME_GROUPS.flatMap((group) => group.fields),
+  ...PROPERTY_FIELDS,
+  PENSION_FIELD,
+  VOUCHERS_FIELD,
+  ...EXPENSE_FIELDS,
+  ...OTHER_EXPENSE_FIELDS,
+].map((field) => field.id)
+
+/** Answers that are a choice. All other answers are amounts, counts, or yes/no. */
+const YES_NO = ["Oui", "Non"]
+const CHOICES: Partial<Record<keyof WizardAnswers, readonly string[]>> = {
+  region: ["Wallonie", "Bruxelles", "Flandre"],
+  status: ["Salarie", "Independant", "Retraite", "Etudiant"],
+  householdSituation: ["Isole", "Couple", "CoupleDeuxRevenus", "Cohabitant"],
+  incomeBracket: ["0-20000", "20000-35000", "35000-50000", "50000-80000", "80000+"],
+  housingStatus: ["Locataire", "ProprietaireAvecPret", "ProprietaireSansPret"],
+  propertyUse: ["HabitationPropreUnique", "Autre"],
+  mortgageInsuranceCategory: ["solde_restant_du", "other"],
+  mortgageBorrowers: ["both", "you", "partner"],
+  childcare: YES_NO,
+  serviceVouchers: YES_NO,
+  pensionSaving: YES_NO,
+  hasMortgagePayments: YES_NO,
+  mortgageInsuranceYesNo: YES_NO,
+  hasOtherProperty: YES_NO,
+}
+const FLAGS: (keyof WizardAnswers)[] = ["mortgageInsuranceLinkedToLoan", "bothAged66", "marriedThisYear"]
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+const isAmount = (value: unknown) =>
+  typeof value === "number" && Number.isFinite(value) && value >= 0 && value < 1e9
+
+function readPerson(value: unknown): PersonDetails | null {
+  if (!isObject(value)) return null
+  const person: PersonDetails = {}
+  if (value.severeDisability !== undefined && value.severeDisability !== null) {
+    if (typeof value.severeDisability !== "boolean") return null
+    person.severeDisability = value.severeDisability
+  }
+  for (const id of AMOUNTS) {
+    const amount = value[id]
+    if (amount === undefined || amount === null) continue
+    if (!isAmount(amount)) return null
+    person[id] = amount as number
+  }
+  return person
+}
+
+/** Answers received from a browser. Null when one of them is not valid. Unknown keys are left out. */
+export function readAnswers(value: unknown): WizardAnswers | null {
+  if (!isObject(value)) return null
+  const answers: Record<string, unknown> = { ...defaultAnswers }
+  for (const key of Object.keys(defaultAnswers) as (keyof WizardAnswers)[]) {
+    const answer = value[key]
+    if (answer === undefined) continue
+    if (answer === null) {
+      if (defaultAnswers[key] !== null) return null
+      continue
+    }
+    if (key === "you" || key === "partner") {
+      const person = readPerson(answer)
+      if (!person) return null
+      answers[key] = person
+      continue
+    }
+    const valid = CHOICES[key]
+      ? CHOICES[key].includes(answer as string)
+      : key === "municipality"
+        ? typeof answer === "string" && /^\d{5}$/.test(answer)
+        : FLAGS.includes(key)
+          ? typeof answer === "boolean"
+          : isAmount(answer)
+    if (!valid) return null
+    answers[key] = answer
+  }
+  return answers as unknown as WizardAnswers
+}

@@ -5,95 +5,33 @@ import {
   CheckCircle2,
   FileText,
   ArrowRight,
-  Clock,
   AlertCircle,
   Plus,
   Zap,
 } from "lucide-react"
 import Link from "next/link"
-import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/lib/auth-context"
 import { useTaxResult } from "@/lib/use-tax-result"
+import { getChecklist, getNeededDocuments } from "@/lib/dashboard-items"
+import { getSavings } from "@/lib/optimisations"
+import { buildResumeUrl } from "@/lib/resume-url"
+import { useCurrentSimulation } from "@/lib/use-current-simulation"
 import { useWizard } from "@/lib/wizard-store"
 import { formatMoney } from "@/lib/formatMoney"
-import type { Simulation } from "@/lib/supabase/types"
 import { UnsavedSimulationBanner } from "@/components/unsaved-simulation-banner"
 import { DashboardHeader } from "@/components/dashboard/header"
-
-const checklistItems = [
-  { label: "Compléter le questionnaire fiscal", done: true },
-  { label: "Vérifier les frais de garde", done: true },
-  { label: "Ajouter les attestations titres-services", done: false },
-  { label: "Confirmer l'épargne pension", done: false },
-  { label: "Télécharger le rapport fiscal", done: false },
-]
-
-const documents = [
-  { name: "Attestation garde enfants", status: "received" as const },
-  { name: "Attestation titres-services", status: "pending" as const },
-  { name: "Attestation épargne pension (281.60)", status: "missing" as const },
-]
-
-const nextActions = [
-  {
-    title: "Compléter vos documents",
-    description: "2 documents restent à fournir pour finaliser votre dossier.",
-    href: "/dashboard/documents",
-  },
-  {
-    title: "Consulter l'assistant IA",
-    description: "Posez vos questions sur votre situation fiscale à Magi.",
-    href: "/dashboard/assistant",
-  },
-]
 
 export default function DashboardPage() {
   const { profile } = useAuth()
   const { state } = useWizard()
   const hasWizardData = state.completedStepIds.length > 0
-  const [latestSimulation, setLatestSimulation] = useState<Simulation | null>(null)
-  const [isLoadingSimulation, setIsLoadingSimulation] = useState(true)
-  const [simulationCount, setSimulationCount] = useState(0)
-
-  // Fetch latest saved simulation and count
-  useEffect(() => {
-    const fetchLatestSimulation = async () => {
-      try {
-        // First try to use lastViewedSimulationId if available
-        let lastViewedId = ""
-        if (typeof window !== "undefined") {
-          lastViewedId = localStorage.getItem("magifin_last_viewed_simulation_id") || ""
-        }
-        
-        // Fetch all simulations
-        const res = await fetch("/api/simulations/list")
-        const data = await res.json()
-        
-        if (res.ok && data.simulations && data.simulations.length > 0) {
-          setSimulationCount(data.simulations.length)
-          
-          // Try to use lastViewedSimulationId if it exists in the list
-          if (lastViewedId) {
-            const lastViewed = data.simulations.find((s: Simulation) => s.id === lastViewedId)
-            if (lastViewed) {
-              setLatestSimulation(lastViewed)
-              return
-            }
-          }
-          
-          // Fallback to latest
-          setLatestSimulation(data.simulations[0])
-        }
-      } catch (error) {
-        console.error("Error fetching latest simulation:", error)
-      } finally {
-        setIsLoadingSimulation(false)
-      }
-    }
-
-    fetchLatestSimulation()
-  }, [])
+  const {
+    simulation: latestSimulation,
+    count: simulationCount,
+    loading: isLoadingSimulation,
+    failed,
+  } = useCurrentSimulation()
 
   // Determine what to show: latest saved simulation or wizard data
   const hasData = latestSimulation || hasWizardData
@@ -105,6 +43,33 @@ export default function DashboardPage() {
   )
   const balance = taxResult?.refundOrBalance
 
+  const simulationId = latestSimulation?.id
+  const activeAnswers =
+    latestSimulation?.wizard_answers ?? (hasWizardData && !isLoadingSimulation ? state.answers : null)
+  const documents = activeAnswers ? getNeededDocuments(activeAnswers) : []
+  const checklist = activeAnswers
+    ? getChecklist(activeAnswers)
+    : { items: [{ label: "Répondre au questionnaire fiscal", done: false }], open: [] }
+  const optimisationCount = getSavings(taxResult).length + (taxResult?.suggestions?.length ?? 0)
+  const nextActions = [
+    ...checklist.open.slice(0, 2).map((item) => ({
+      title: item.label,
+      description: item.reason,
+      href: buildResumeUrl(item.stepId, simulationId),
+    })),
+    !activeAnswers
+      ? {
+          title: "Commencer votre simulation",
+          description: "Répondez au questionnaire pour voir votre estimation.",
+          href: "/wizard?new=true",
+        }
+      : {
+          title: "Voir vos optimisations",
+          description: "Les avantages déjà comptés et ceux que vous pouvez encore utiliser.",
+          href: simulationId ? `/dashboard/optimisation?simulationId=${simulationId}` : "/dashboard/optimisation",
+        },
+  ]
+
   const greeting = profile?.first_name ? `Bonjour, ${profile.first_name}` : "Bonjour"
 
   return (
@@ -115,6 +80,12 @@ export default function DashboardPage() {
         title={greeting}
         description="Voici un aperçu de votre optimisation fiscale."
       />
+
+      {failed && (
+        <p className="mb-6 rounded-lg border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive">
+          Vos simulations n&apos;ont pas pu être chargées. Rechargez la page pour réessayer.
+        </p>
+      )}
 
       {/* Estimated gain card */}
       <div className="mb-8 rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
@@ -139,7 +110,7 @@ export default function DashboardPage() {
           </div>
           <div className="flex flex-col gap-2">
             <Button asChild>
-              <Link href={latestSimulation ? `/wizard?resume=${encodeURIComponent(btoa(JSON.stringify(latestSimulation.wizard_answers)))}&simulationId=${latestSimulation.id}` : "/wizard?new=true"}>
+              <Link href={latestSimulation ? buildResumeUrl(undefined, latestSimulation.id) : "/wizard?new=true"}>
                 {hasData ? "Mettre à jour" : "Commencer"}
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Link>
@@ -207,7 +178,9 @@ export default function DashboardPage() {
               <Zap className="h-4 w-4 text-accent" />
               <div className="flex-1">
                 <p className="text-xs text-muted-foreground">Optimisations</p>
-                <p className="text-sm font-medium text-foreground">Détectées</p>
+                <p className="text-sm font-medium text-foreground">
+                  {activeAnswers ? `${optimisationCount} dans cette simulation` : "Aucune simulation"}
+                </p>
               </div>
             </div>
           </div>
@@ -218,7 +191,7 @@ export default function DashboardPage() {
             Checklist optimisation
           </h2>
           <ul className="flex flex-col gap-3">
-            {checklistItems.map((item) => (
+            {checklist.items.map((item) => (
               <li key={item.label} className="flex items-start gap-2.5">
                 <CheckCircle2
                   className={`mt-0.5 h-4 w-4 shrink-0 ${
@@ -245,23 +218,22 @@ export default function DashboardPage() {
             Statut des documents
           </h2>
           <ul className="flex flex-col gap-3">
+            {documents.length === 0 && (
+              <li className="text-sm text-muted-foreground">
+                La liste dépend de vos réponses. Commencez une simulation pour la voir.
+              </li>
+            )}
             {documents.map((doc) => (
-              <li key={doc.name} className="flex items-start gap-2.5">
-                {doc.status === "received" ? (
+              <li key={doc.id} className="flex items-start gap-2.5">
+                {doc.filledIn ? (
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-                ) : doc.status === "pending" ? (
-                  <Clock className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                 ) : (
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
                 )}
                 <div>
                   <p className="text-sm text-card-foreground">{doc.name}</p>
                   <p className="text-xs text-muted-foreground">
-                    {doc.status === "received"
-                      ? "Reçu"
-                      : doc.status === "pending"
-                        ? "En attente"
-                        : "Manquant"}
+                    {doc.filledIn ? "Montant indiqué" : "Montant à compléter"}
                   </p>
                 </div>
               </li>
@@ -270,7 +242,7 @@ export default function DashboardPage() {
           <Button variant="outline" size="sm" className="mt-4 w-full" asChild>
             <Link href="/dashboard/documents">
               <FileText className="mr-2 h-3.5 w-3.5" />
-              {"Gérer les documents"}
+              {"Voir les documents"}
             </Link>
           </Button>
         </div>

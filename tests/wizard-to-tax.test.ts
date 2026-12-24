@@ -90,7 +90,12 @@ describe("from the wizard to the tax engine", () => {
     expect(paid(2020).map((p) => p.housingCheque?.paid)).toEqual([4_000, 4_000])
     expect(paid(2010).map((p) => p.housingBonus?.paid)).toEqual([4_000, 4_000])
     expect(paid(2025).some((p) => p.housingCheque || p.housingBonus)).toBe(false)
+    // Without the amount borrowed, the old system cannot be calculated
     expect(result({ ...loan, mortgageYear: 2003 }).missing).toContain("oldHousingLoan")
+    expect(result({ ...loan, mortgageYear: 1985, mortgageAmount: 50_000 }).missing).toContain("oldHousingLoan")
+    const old = result({ ...loan, mortgageYear: 2003, mortgageAmount: 100_000, ownCadastralIncome: 800 })
+    expect(old.missing).toEqual([])
+    expect(old.savings?.find((s) => s.id === "housing")?.amount).toBeGreaterThan(0)
   })
 })
 

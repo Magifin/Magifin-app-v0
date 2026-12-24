@@ -1,0 +1,283 @@
+import type { PersonDetails } from "@/lib/wizard/person-fields"
+
+// The answers and the order of the questions. No browser code here: the server uses it too.
+
+// === Types ===
+export type Region = "Wallonie" | "Bruxelles" | "Flandre" | null
+export type Status = "Salarie" | "Independant" | "Retraite" | "Etudiant" | null
+export type HouseholdSituation =
+  | "Isole"
+  | "Couple"
+  | "CoupleDeuxRevenus"
+  | "Cohabitant"
+  | null
+export type IncomeBracket =
+  | "0-20000"
+  | "20000-35000"
+  | "35000-50000"
+  | "50000-80000"
+  | "80000+"
+  | null
+
+// New fields for exact income input
+export type AnnualGrossIncome = number
+export type TaxesAlreadyPaid = number
+export type HousingStatus =
+  | "Locataire"
+  | "ProprietaireAvecPret"
+  | "ProprietaireSansPret"
+  | null
+export type PropertyUse = "HabitationPropreUnique" | "Autre" | null
+export type YesNo = "Oui" | "Non" | null
+
+export type MortgageBorrowers = "both" | "you" | "partner" | null
+
+export interface WizardAnswers {
+  taxYear: number | null
+  region: Region
+  /** INS code of the municipality, for example "92094" */
+  municipality: string | null
+  status: Status
+  householdSituation: HouseholdSituation
+  incomeBracket: IncomeBracket
+  annualGrossIncome: AnnualGrossIncome
+  taxesAlreadyPaid: TaxesAlreadyPaid
+  children: number
+  childcare: YesNo
+  childcareCost: number
+  serviceVouchers: YesNo
+  serviceVouchersAmount: number
+  pensionSaving: YesNo
+  pensionSavingAmount: number
+  housingStatus: HousingStatus
+  propertyUse: PropertyUse
+  mortgageInterest: number | null
+  mortgageCapital: number | null
+  hasMortgagePayments: YesNo
+  mortgageInsuranceYesNo: YesNo
+  mortgageInsuranceCategory: MortgageInsuranceCategory
+  mortgageInsuranceAnnualPremium: number | null
+  mortgageInsuranceLinkedToLoan: boolean | null
+  /** Amounts of each person. Salary, tax withheld, pension savings and vouchers of the first person have their own keys above. */
+  you: PersonDetails
+  partner: PersonDetails
+  bothAged66: boolean
+  /** Code 1003: married or registered as legal cohabitants during the income year */
+  marriedThisYear: boolean
+  childrenDisabled: number
+  childrenUnderThree: number
+  /** Children in equal shared custody, not included in `children` */
+  sharedChildren: number
+  sharedChildrenDisabled: number
+  sharedChildrenUnderThree: number
+  dependants66: number
+  otherDependants: number
+  childcareDays: number
+  hasOtherProperty: YesNo
+  mortgageYear: number | null
+  mortgageBorrowers: MortgageBorrowers
+  /** The whole amount borrowed. Asked for loans from before 2005 and for other homes. */
+  mortgageAmount: number | null
+  /** Dependent children on 1 January after a loan from before 2005 */
+  mortgageChildren: number
+  /** Code 3100: cadastral income of the own home, not indexed */
+  ownCadastralIncome: number | null
+  donations: number
+}
+
+/** Married or legal cohabitants */
+export function hasLegalPartner(answers: WizardAnswers): boolean {
+  return answers.householdSituation === "Couple" || answers.householdSituation === "CoupleDeuxRevenus"
+}
+
+/** Two people on one declaration. In the year of the marriage each partner files alone. */
+export function isCouple(answers: WizardAnswers): boolean {
+  return hasLegalPartner(answers) && !answers.marriedThisYear
+}
+
+export function bothHaveSalary(answers: WizardAnswers): boolean {
+  return isCouple(answers) && answers.householdSituation === "CoupleDeuxRevenus"
+}
+
+export function hasChildren(answers: WizardAnswers): boolean {
+  return answers.children + answers.sharedChildren > 0
+}
+
+const paysLoan = (answers: WizardAnswers) =>
+  answers.housingStatus === "ProprietaireAvecPret" && answers.hasMortgagePayments === "Oui"
+
+/** Loan from 1989 to 2004 for the own home, which still has its own rules */
+export function needsOldLoanDetails(answers: WizardAnswers): boolean {
+  const year = answers.mortgageYear ?? 0
+  return paysLoan(answers) && answers.propertyUse === "HabitationPropreUnique" && year >= 1989 && year < 2005
+}
+
+/** Only the first part of the amount borrowed gives an advantage */
+export function needsLoanAmount(answers: WizardAnswers): boolean {
+  const year = answers.mortgageYear ?? 0
+  return (
+    needsOldLoanDetails(answers) ||
+    (paysLoan(answers) && answers.propertyUse === "Autre" && year >= 1993 && year <= 2023)
+  )
+}
+
+export type MortgageInsuranceCategory = "solde_restant_du" | "other" | null
+
+// === Step definitions ===
+export interface WizardStep {
+  id: string
+  title: string
+  shortTitle: string
+  condition?: (answers: WizardAnswers) => boolean
+}
+
+export const WIZARD_STEPS: WizardStep[] = [
+  { id: "taxYear", title: "Déclaration fiscale", shortTitle: "Déclaration" },
+  { id: "region", title: "Votre région", shortTitle: "Région" },
+  {
+    id: "municipality",
+    title: "Votre commune",
+    shortTitle: "Commune",
+    condition: (a) => a.region === "Wallonie",
+  },
+  { id: "status", title: "Statut professionnel", shortTitle: "Statut" },
+  { id: "situation", title: "Situation du ménage", shortTitle: "Ménage" },
+  { id: "revenu", title: "Salaire et impôts retenus", shortTitle: "Salaire" },
+  { id: "otherIncome", title: "Autres revenus", shortTitle: "Autres revenus" },
+  { id: "children", title: "Personnes à charge", shortTitle: "À charge" },
+  {
+    id: "childcare",
+    title: "Frais de garde",
+    shortTitle: "Garde",
+    condition: hasChildren,
+  },
+  { id: "services", title: "Titres-services", shortTitle: "Titres-services" },
+  { id: "pension", title: "Épargne pension", shortTitle: "Pension" },
+  { id: "housing", title: "Logement", shortTitle: "Logement" },
+  {
+    id: "propertyUse",
+    title: "Usage du bien",
+    shortTitle: "Usage bien",
+    condition: (a) => a.housingStatus === "ProprietaireAvecPret",
+  },
+  {
+    id: "mortgage",
+    title: "Crédit hypothécaire",
+    shortTitle: "Crédit",
+    condition: (a) => a.housingStatus === "ProprietaireAvecPret",
+  },
+  {
+    id: "mortgageInsurance",
+    title: "Assurance liée au prêt",
+    shortTitle: "Assurance prêt",
+    condition: (a) => a.housingStatus === "ProprietaireAvecPret",
+  },
+  { id: "otherProperty", title: "Autres biens immobiliers", shortTitle: "Autres biens" },
+  { id: "expenses", title: "Autres dépenses", shortTitle: "Dépenses" },
+]
+
+// === Default state ===
+export const defaultAnswers: WizardAnswers = {
+  taxYear: null,
+  region: null,
+  municipality: null,
+  status: null,
+  householdSituation: null,
+  incomeBracket: null,
+  annualGrossIncome: 0,
+  taxesAlreadyPaid: 0,
+  children: 0,
+  childcare: null,
+  childcareCost: 0,
+  serviceVouchers: null,
+  serviceVouchersAmount: 0,
+  pensionSaving: null,
+  pensionSavingAmount: 0,
+  housingStatus: null,
+  propertyUse: null,
+  mortgageInterest: null,
+  mortgageCapital: null,
+  hasMortgagePayments: null,
+  mortgageInsuranceYesNo: null,
+  mortgageInsuranceCategory: null,
+  mortgageInsuranceAnnualPremium: null,
+  mortgageInsuranceLinkedToLoan: null,
+  you: {},
+  partner: {},
+  bothAged66: false,
+  marriedThisYear: false,
+  childrenDisabled: 0,
+  childrenUnderThree: 0,
+  sharedChildren: 0,
+  sharedChildrenDisabled: 0,
+  sharedChildrenUnderThree: 0,
+  dependants66: 0,
+  otherDependants: 0,
+  childcareDays: 0,
+  hasOtherProperty: null,
+  mortgageYear: null,
+  mortgageBorrowers: null,
+  mortgageAmount: null,
+  mortgageChildren: 0,
+  ownCadastralIncome: null,
+  donations: 0,
+}
+
+/** Simulations saved before a question existed do not have its answer */
+export function withDefaultAnswers(answers: Partial<WizardAnswers>): WizardAnswers {
+  return { ...defaultAnswers, ...answers }
+}
+
+// === Helper functions ===
+export function getAvailableSteps(answers: WizardAnswers): WizardStep[] {
+  return WIZARD_STEPS.filter((step) => !step.condition || step.condition(answers))
+}
+
+export function getStepIndex(stepId: string, answers: WizardAnswers): number {
+  const available = getAvailableSteps(answers)
+  return available.findIndex((s) => s.id === stepId)
+}
+
+export function getNextStepId(
+  currentStepId: string,
+  answers: WizardAnswers
+): string | null {
+  const available = getAvailableSteps(answers)
+  const currentIndex = available.findIndex((s) => s.id === currentStepId)
+  if (currentIndex === -1 || currentIndex >= available.length - 1) return null
+  return available[currentIndex + 1].id
+}
+
+export function getPreviousStepId(
+  currentStepId: string,
+  answers: WizardAnswers
+): string | null {
+  const available = getAvailableSteps(answers)
+  const currentIndex = available.findIndex((s) => s.id === currentStepId)
+  if (currentIndex <= 0) return null
+  return available[currentIndex - 1].id
+}
+
+export function isStepAccessible(
+  stepId: string,
+  currentStepId: string,
+  completedStepIds: string[],
+  answers: WizardAnswers
+): boolean {
+  if (stepId === currentStepId) return true
+  if (completedStepIds.includes(stepId)) return true
+  return false
+}
+
+export function getLastCompletedStepId(
+  completedStepIds: string[],
+  answers: WizardAnswers
+): string | null {
+  const available = getAvailableSteps(answers)
+  for (let i = available.length - 1; i >= 0; i--) {
+    if (completedStepIds.includes(available[i].id)) {
+      return available[i].id
+    }
+  }
+  return null
+}

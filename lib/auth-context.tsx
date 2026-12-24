@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useState, useCallback, useRef } from "react"
 import { createClient } from "@/lib/supabase/client"
 import type { AuthChangeEvent, User, Session } from "@supabase/supabase-js"
+import { wizardStore } from "@/lib/wizard-store"
 import type { Profile } from "@/lib/supabase/types"
 
 const SIGN_OUT_ERROR_MESSAGE = "La déconnexion a échoué. Veuillez réessayer."
@@ -81,6 +82,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     currentUserIdRef.current = null
+    wizardStore.setUser(null)
     setUser(null)
     setProfile(null)
     setSession(null)
@@ -96,6 +98,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const applySession = (newSession: Session | null) => {
       const nextUserId = newSession?.user?.id ?? null
       currentUserIdRef.current = nextUserId
+      wizardStore.setUser(nextUserId)
       setSession(newSession)
       setUser(newSession?.user ?? null)
       if (!nextUserId) setProfile(null)
@@ -109,7 +112,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         if (!error) {
           const userId = applySession(initialSession)
-          if (userId) await fetchProfile(userId)
+          // Not awaited: a slow profile must not delay knowing who is signed in
+          if (userId) void fetchProfile(userId)
         }
       } catch {
         // Treat a failed session lookup as signed out; the UI falls back to public state.

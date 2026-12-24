@@ -1,120 +1,80 @@
-import { NextRequest, NextResponse } from "next/server"
+import { NextResponse } from "next/server"
+import { UnknownMunicipalityError, calculateHousehold } from "@/lib/fiscal/belgium/household/calculate"
+import { mapWizardAnswers } from "@/lib/fiscal/belgium/household/from-wizard"
+import { UnsupportedFiscalYearError } from "@/lib/fiscal/belgium/household/rule-book"
+import type { TaxResult } from "@/lib/fiscal/belgium/types"
 import { createClient } from "@/lib/supabase/server"
-import type { SimulationInsert } from "@/lib/supabase/types"
+import { readAnswers } from "@/lib/wizard/read-answers"
 
-export async function POST(request: NextRequest) {
+const error = (message: string, status: number) => NextResponse.json({ error: message }, { status })
+
+const readText = (value: unknown, max: number) =>
+  typeof value === "string" && value.trim() ? value.trim().slice(0, max) : null
+
+/**
+ * Body: { simulation_id, name, description, wizard_answers }. Creates a simulation without an id.
+ * The tax is calculated here: a result sent by the browser is never saved.
+ */
+export async function POST(request: Request) {
   const supabase = await createClient()
-
-  // Check authentication
   const {
     data: { user },
-    error: authError,
   } = await supabase.auth.getUser()
+  if (!user) return error("Non authentifié. Veuillez vous connecter.", 401)
 
-  if (authError || !user) {
-    return NextResponse.json(
-      { error: "Non authentifié. Veuillez vous connecter." },
-      { status: 401 }
-    )
-  }
+  const body = await request.json().catch(() => null)
+  const answers = readAnswers(body?.wizard_answers)
+  if (!answers) return error("Une des réponses n'est pas valable.", 400)
+  const mapping = mapWizardAnswers(answers)
+  if (mapping.status !== "ready") return error(mapping.message, 422)
 
-  // Parse body
-  let body: {
-    simulation_id?: string | null
-    tax_year: number
-    name: string
-    description?: string
-    wizard_answers: unknown
-    tax_result: unknown
-    optimisations?: unknown
-  }
-
+  let taxResult: TaxResult
   try {
-    body = await request.json()
-  } catch {
-    return NextResponse.json(
-      { error: "Corps de requête invalide." },
-      { status: 400 }
-    )
+    taxResult = (await calculateHousehold(mapping.request)).result
+  } catch (e) {
+    if (e instanceof UnknownMunicipalityError) return error("Cette commune n'est pas reconnue.", 400)
+    if (e instanceof UnsupportedFiscalYearError) {
+      return error("Cette année de déclaration n'est pas encore disponible.", 422)
+    }
+    console.error("Tax of a saved simulation failed", e)
+    return error("Le calcul n'a pas pu être effectué.", 500)
   }
 
-  // Validate required fields
-  if (!body.tax_year || !body.wizard_answers) {
-    return NextResponse.json(
-      { error: "Champs requis manquants: tax_year, wizard_answers" },
-      { status: 400 }
-    )
+  const name = readText(body.name, 120)
+  const saved = {
+    tax_year: mapping.request.input.filingYear,
+    wizard_answers: answers,
+    tax_result: taxResult,
   }
 
-  // Validate tax_year range
-  if (body.tax_year < 2020 || body.tax_year > 2030) {
-    return NextResponse.json(
-      { error: "Année fiscale invalide (2020-2030)" },
-      { status: 400 }
-    )
-  }
-
-  // Check if this is an update (simulation_id provided)
   if (body.simulation_id) {
-    // UPDATE existing simulation
-    const updatePayload: Record<string, unknown> = {
-      wizard_answers: body.wizard_answers as any,
-      updated_at: new Date().toISOString(),
-    }
-
-    // Only set name if provided, otherwise preserve existing name
-    if (body.name) {
-      updatePayload.name = body.name
-    }
-
-    // Use provided tax_result as-is (no server-side fallback compute)
-    if (body.tax_result !== null && body.tax_result !== undefined) {
-      updatePayload.tax_result = body.tax_result as any
-    }
-    // If tax_result is null/undefined: don't include in payload, preserve DB value
-
-    const { data: updateData, error: updateError } = await supabase
+    const { data, error: failure } = await supabase
       .from("simulations")
-      .update(updatePayload)
-      .eq("id", body.simulation_id)
+      .update({ ...saved, ...(name && { name }), updated_at: new Date().toISOString() })
+      .eq("id", String(body.simulation_id))
       .eq("user_id", user.id)
       .select()
-      .single()
-
-    if (updateError) {
-      console.error("Error updating simulation:", updateError)
-      return NextResponse.json(
-        { error: "Erreur lors de la mise à jour de la simulation." },
-        { status: 500 }
-      )
+      .maybeSingle()
+    if (failure) {
+      console.error("Error updating simulation:", failure)
+      return error("Erreur lors de la mise à jour de la simulation.", 500)
     }
-
-    return NextResponse.json({ simulation: updateData }, { status: 200 })
-  } else {
-    // CREATE new simulation
-    const simulation: SimulationInsert = {
-      user_id: user.id,
-      tax_year: body.tax_year,
-      name: body.name || "Ma simulation",
-      description: body.description || null,
-      wizard_answers: body.wizard_answers as SimulationInsert["wizard_answers"],
-      tax_result: body.tax_result as SimulationInsert["tax_result"],
-    }
-
-    const { data: createData, error: createError } = await supabase
-      .from("simulations")
-      .insert(simulation)
-      .select()
-      .single()
-
-    if (createError) {
-      console.error("Error saving simulation:", createError)
-      return NextResponse.json(
-        { error: "Erreur lors de la sauvegarde de la simulation." },
-        { status: 500 }
-      )
-    }
-
-    return NextResponse.json({ simulation: createData }, { status: 201 })
+    return data ? NextResponse.json({ simulation: data }) : error("Simulation non trouvée.", 404)
   }
+
+  const { data, error: failure } = await supabase
+    .from("simulations")
+    .insert({
+      ...saved,
+      user_id: user.id,
+      name: name ?? "Ma simulation",
+      description: readText(body.description, 1000),
+    })
+    .select()
+    .single()
+  if (failure) {
+    console.error("Error saving simulation:", failure)
+    return error("Erreur lors de la sauvegarde de la simulation.", 500)
+  }
+  return NextResponse.json({ simulation: data }, { status: 201 })
 }
