@@ -37,6 +37,26 @@ describe("same result as Tax-Calc", () => {
     expect(result.socialContribution).toBeCloseTo(266.94, 1)
     expect(Math.abs(result.balance - 2_040.68)).toBeLessThan(0.05)
   })
+
+  it("married couple without children, filed in 2026 (version IPP_EX_2026 V_1.8.0)", () => {
+    const result = computeHouseholdTax({
+      filingYear: 2026,
+      people: [
+        { salary: 45_000, taxWithheld: 12_000, socialContributionWithheld: 400 },
+        { salary: 30_000, taxWithheld: 5_000, socialContributionWithheld: 200 },
+      ],
+      municipalRate: 0.08,
+    })
+    const [older, younger] = result.people
+    expect(older.taxableIncome).toBeCloseTo(39_070, 2)
+    expect(younger.taxableIncome).toBeCloseTo(24_070, 2)
+    expect(older.basicTax).toBeCloseTo(13_693.5, 2)
+    expect(younger.basicTax).toBeCloseTo(7_180, 2)
+    expect(result.incomeTax).toBeCloseTo(15_418.5, 2)
+    expect(result.municipalTax).toBeCloseTo(1_233.48, 2)
+    expect(result.socialContribution).toBeCloseTo(632.39, 2)
+    expect(Math.abs(result.balance - 315.62)).toBeLessThan(0.05)
+  })
 })
 
 describe("special social security contribution", () => {
