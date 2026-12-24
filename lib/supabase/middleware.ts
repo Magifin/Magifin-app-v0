@@ -1,6 +1,12 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
+const DASHBOARD_CACHE_CONTROL = 'private, no-store'
+
+function isDashboardPath(pathname: string) {
+  return pathname === '/dashboard' || pathname.startsWith('/dashboard/')
+}
+
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
     request,
@@ -41,17 +47,26 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser()
 
-  console.log("[v0] Middleware - Session check for:", request.nextUrl.pathname, "User:", !!user ? user.id : "none")
+  const { pathname, search } = request.nextUrl
+  const isDashboard = isDashboardPath(pathname)
 
-  if (
-    // if the user is not logged in and the app path, in this case, /protected, is accessed, redirect to the login page
-    request.nextUrl.pathname.startsWith('/protected') &&
-    !user
-  ) {
-    // no user, potentially respond by redirecting the user to the login page
-    const url = request.nextUrl.clone()
-    url.pathname = '/auth/login'
-    return NextResponse.redirect(url)
+  if (isDashboard && !user) {
+    const loginUrl = request.nextUrl.clone()
+    loginUrl.pathname = '/auth/login'
+    loginUrl.search = ''
+    loginUrl.searchParams.set('redirect', `${pathname}${search}`)
+
+    const redirectResponse = NextResponse.redirect(loginUrl)
+    // Keep any refreshed or cleared auth cookies so browser and server stay in sync.
+    supabaseResponse.cookies.getAll().forEach((cookie) =>
+      redirectResponse.cookies.set(cookie),
+    )
+    redirectResponse.headers.set('Cache-Control', DASHBOARD_CACHE_CONTROL)
+    return redirectResponse
+  }
+
+  if (isDashboard) {
+    supabaseResponse.headers.set('Cache-Control', DASHBOARD_CACHE_CONTROL)
   }
 
   // IMPORTANT: You *must* return the supabaseResponse object as it is.

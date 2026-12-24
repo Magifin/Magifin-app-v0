@@ -9,7 +9,6 @@ export function createClient() {
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     )
-    console.log("[v0] Supabase client created (singleton)")
   }
   return supabaseInstance
 }
