@@ -31,21 +31,129 @@ function taxOn(income: number, scale: Bracket[]): number {
   return tax
 }
 
-/** Art. 51: the higher of the standard amount and the actual expenses */
-function workIncome(person: PersonInput, rule: RuleBook): number {
-  const salary = positive(person.salary)
-  const standard = Math.min(salary * rule("work_expenses_rate"), rule("work_expenses_max"))
-  return positive(salary - Math.max(standard, positive(person.actualWorkExpenses)))
+interface PersonIncome {
+  /** Net salary, taxed with the normal scale */
+  salary: number
+  /** Net income taxed at the average rate of this year, or of the last normal year */
+  holidayPay: number
+  arrears: number
+  /** Income that gives a tax reduction (art. 147) */
+  pension: number
+  unemployment: number
+  sickness: number
+  replacement: number
+}
+
+/** Art. 51: the higher of the standard amount and the actual expenses, spread over all pay */
+function personIncome(person: PersonInput, rule: RuleBook): PersonIncome {
+  const actual = positive(person.actualWorkExpenses)
+  const commuting = person.commuting
+  const salaryBeforeCommuting =
+    positive(person.salary) +
+    positive(positive(person.resultBonus) - rule("result_bonus_exempt_max"))
+  const holidayPay = positive(person.holidayPay)
+  const arrears = positive(person.arrears) + positive(person.severancePay)
+
+  const net = (useActual: boolean) => {
+    const paid = positive(commuting?.paid)
+    // The commuting exemption is lost with actual expenses
+    const exempt = useActual
+      ? 0
+      : commuting?.publicTransport
+        ? paid
+        : Math.min(paid, rule("commuting_exempt_max"))
+    const salary = salaryBeforeCommuting + paid - exempt
+    const total = salary + holidayPay + arrears
+    const expenses = useActual
+      ? actual
+      : Math.min(total * rule("work_expenses_rate"), rule("work_expenses_max"))
+    const kept = total > 0 ? positive(1 - expenses / total) : 0
+    return { salary: salary * kept, holidayPay: holidayPay * kept, arrears: arrears * kept }
+  }
+  const standard = net(false)
+  const withActual = net(true)
+  const sumOf = (pay: typeof standard) => pay.salary + pay.holidayPay + pay.arrears
+
+  return {
+    ...(actual > 0 && sumOf(withActual) < sumOf(standard) ? withActual : standard),
+    pension: positive(person.pension),
+    unemployment: positive(person.unemployment),
+    sickness: positive(person.sickness),
+    replacement: positive(person.otherReplacement),
+  }
+}
+
+/** Professional income taxed with the normal scale */
+function workIncome(income: PersonIncome): number {
+  return income.salary + income.pension + income.unemployment + income.sickness + income.replacement
+}
+
+/** Art. 7 and 13: rent minus standard costs */
+function businessRent(person: PersonInput, rule: RuleBook): number {
+  if (!person.businessRent) return 0
+  const rent = positive(person.businessRent.rent)
+  const maxCosts = (positive(person.businessRent.cadastralIncome) * rule("rent_cost_factor") * 2) / 3
+  return rent - Math.min(rent * rule("rent_cost_rate"), maxCosts)
+}
+
+/** 1 up to `from`, then down to 0 at `to` */
+function decrease(income: number, from: number, to: number): number {
+  return Math.min(1, positive((to - income) / (to - from)))
+}
+
+/** Art. 146 to 153: reductions for pensions and replacement income */
+function replacementReduction(
+  income: PersonIncome,
+  net: number,
+  taxable: number,
+  due: number,
+  singleParent: boolean,
+  rule: RuleBook,
+): number {
+  if (net <= 0) return 0
+  const part = (amount: number) => Math.min(1, amount / net)
+  const extra = decrease(taxable, rule("pension_extra_full"), rule("pension_extra_limit"))
+  const third = 1 / 3 + (2 / 3) * decrease(taxable, rule("reduction_full"), rule("reduction_third"))
+  const pensionLimit = decrease(taxable, rule("pension_decrease_start"), rule("pension_decrease_end"))
+  const unemployment = singleParent
+    ? rule("unemployment_single_parent")
+    : rule("unemployment_reduction")
+
+  const full = {
+    pension: (rule("pension_reduction") * third + rule("pension_extra") * extra) * pensionLimit,
+    replacement: rule("replacement_reduction") * third + rule("replacement_extra") * extra,
+    sickness: rule("sickness_reduction") * third,
+    unemployment:
+      unemployment * decrease(taxable, rule("unemployment_full"), rule("unemployment_limit")) +
+      rule("unemployment_extra") * extra,
+  }
+  return sum(
+    (Object.keys(full) as (keyof typeof full)[]).map((type) =>
+      // Art. 153: never more than the tax on that income
+      Math.min(full[type] * part(income[type]), due * part(income[type])),
+    ),
+  )
+}
+
+/** Special social security contribution, on the income of the household */
+function socialContribution(taxable: number, rule: RuleBook): number {
+  const from = rule("social_contribution_from")
+  const middle = rule("social_contribution_middle")
+  const first = positive(Math.min(taxable, middle) - from) * rule("social_contribution_rate_1")
+  const second =
+    positive(Math.min(taxable, rule("social_contribution_to")) - middle) *
+    rule("social_contribution_rate_2")
+  return Math.min(first + second, rule("social_contribution_max"))
 }
 
 /**
  * Art. 87 and 88: the partner with the lower income receives part of the other's income,
- * up to 30% of the total. The maximum includes the income that partner already has.
+ * up to 30% of the total. The maximum applies to the part received.
  */
 function maritalShare(incomes: number[], input: HouseholdInput, rule: RuleBook): number {
   if (incomes.length < 2) return 0
   const max = rule(input.bothAged66 ? "marital_max_66" : "marital_max")
-  return positive(Math.min(sum(incomes) * rule("marital_rate"), max) - Math.min(...incomes))
+  return Math.min(positive(sum(incomes) * rule("marital_rate") - Math.min(...incomes)), max)
 }
 
 /** Art. 132: extra tax-free amount for one group of children */
@@ -68,12 +176,19 @@ function lowIncomeFactor(income: number, work: number, rule: RuleBook): number {
   return Math.min(1, positive((limit - income) / (limit - full)))
 }
 
-function personReductions(person: PersonInput, taxable: number, input: HouseholdInput, rule: RuleBook) {
+function personReductions(person: PersonInput, taxable: number, work: number, input: HouseholdInput, rule: RuleBook) {
   const savings = positive(person.pensionSavings)
   const pension =
     savings <= rule("pension_low_max")
       ? savings * rule("pension_low_rate")
       : Math.min(savings, rule("pension_high_max")) * rule("pension_high_rate")
+
+  // Art. 145/6: the maximum also depends on the professional income
+  const longTermMax = Math.min(
+    Math.min(work, rule("long_term_first")) * rule("long_term_first_rate") +
+      positive(work - rule("long_term_first")) * rule("long_term_next_rate"),
+    rule("long_term_max"),
+  )
 
   let housingBonus = 0
   if (person.housingBonus) {
@@ -91,7 +206,7 @@ function personReductions(person: PersonInput, taxable: number, input: Household
   return {
     pension,
     longTermSavings:
-      Math.min(positive(person.longTermSavings), rule("long_term_max")) * rule("long_term_rate"),
+      Math.min(positive(person.longTermSavings), longTermMax) * rule("long_term_rate"),
     serviceVouchers:
       Math.min(Math.floor(positive(person.serviceVouchers)), rule("vouchers_max")) *
       rule("vouchers_per_unit"),
@@ -117,17 +232,20 @@ function housingCheque(person: PersonInput, taxable: number, input: HouseholdInp
 function computeWithShare(input: HouseholdInput, rule: RuleBook, share: number): HouseholdResult {
   const single = input.people.length === 1
   const people: PersonInput[] = [...input.people]
-  const ownWork = people.map((p) => workIncome(p, rule))
+  const incomes = people.map((p) => personIncome(p, rule))
+  const ownWork = incomes.map(workIncome)
   const lower = ownWork[1] < ownWork[0] ? 1 : 0
   const work = ownWork.map((w, i) => (share === 0 ? w : i === lower ? w + share : w - share))
 
-  const taxable = people.map((p, i) =>
-    positive(
+  const netIncome = people.map(
+    (p, i) =>
       work[i] +
-        positive(p.otherCadastralIncome) * rule("cadastral_index") * rule("cadastral_increase") +
-        positive(p.alimonyReceived) * rule("alimony_received_rate") -
-        positive(p.alimonyPaid) * rule("alimony_paid_rate"),
-    ),
+      positive(p.otherCadastralIncome) * rule("cadastral_index") * rule("cadastral_increase") +
+      businessRent(p, rule) +
+      positive(p.alimonyReceived) * rule("alimony_received_rate"),
+  )
+  const taxable = people.map((p, i) =>
+    positive(netIncome[i] - positive(p.alimonyPaid) * rule("alimony_paid_rate")),
   )
 
   // Tax-free amount. Dependants go to the partner with the higher taxable income.
@@ -181,11 +299,26 @@ function computeWithShare(input: HouseholdInput, rule: RuleBook, share: number):
     const basicTax = taxOn(taxable[i], brackets(rule, "bracket"))
     const taxFreeCredit = taxOn(Math.min(taxFree[i], taxable[i]), brackets(rule, "exempt_bracket"))
     const due = positive(basicTax - taxFreeCredit)
+    const income = incomes[i]
     const reductions = {
-      ...personReductions(person, taxable[i], input, rule),
+      replacementIncome: replacementReduction(
+        income,
+        netIncome[i],
+        taxable[i],
+        due,
+        single && hasChildren,
+        rule,
+      ),
+      ...personReductions(person, taxable[i], work[i], input, rule),
       childcare: childcare * weight[i],
       donations: donations * weight[i],
     }
+    // Art. 171, 5 and 6
+    const averageRate = taxable[i] > 0 ? due / taxable[i] : 0
+    const separateTax =
+      income.holidayPay * averageRate +
+      income.arrears * (person.previousAverageRate ?? averageRate) +
+      positive(person.casualWork) * rule("casual_work_rate")
     return {
       workIncome: work[i],
       taxableIncome: taxable[i],
@@ -193,7 +326,8 @@ function computeWithShare(input: HouseholdInput, rule: RuleBook, share: number):
       taxFreeAmount: taxFree[i],
       taxFreeCredit,
       reductions,
-      tax: positive(due - sum(Object.values(reductions))),
+      separateTax,
+      tax: positive(due - sum(Object.values(reductions))) + separateTax,
     }
   })
 
@@ -223,15 +357,28 @@ function computeWithShare(input: HouseholdInput, rule: RuleBook, share: number):
 
   const totalTax = incomeTax + municipalTax - sum(Object.values(refundableCredits))
   const taxWithheld = sum(people.map((p) => positive(p.taxWithheld)))
-  const missing = [
-    ...new Set(
-      people.flatMap((p) =>
-        Object.entries(p.unsupportedIncome ?? {})
-          .filter(([, amount]) => (amount ?? 0) > 0)
-          .map(([name]) => name),
-      ),
+  const contribution = people.some((p) => p.salary > 0) ? socialContribution(totalTaxable, rule) : 0
+  const contributionWithheld = sum(people.map((p) => positive(p.socialContributionWithheld)))
+
+  const hasReplacement = incomes.some(
+    (income) => income.pension + income.unemployment + income.sickness + income.replacement > 0,
+  )
+  const missing = new Set(
+    people.flatMap((p) =>
+      Object.entries(p.unsupportedIncome ?? {})
+        .filter(([, amount]) => (amount ?? 0) > 0)
+        .map(([name]) => name),
     ),
-  ]
+  )
+  if (people.some((p, i) => incomes[i].arrears > 0 && p.previousAverageRate === undefined)) {
+    missing.add("previousAverageRate")
+  }
+  // The extra reduction of 2026 depends on the maximum benefit, which is not in the rules yet
+  if (rule("unemployment_supplement_rate") > 0 && incomes.some((i) => i.unemployment > 0)) {
+    missing.add("unemploymentSupplement")
+  }
+  // The law on how the share changes these reductions still has to be checked
+  if (share > 0 && hasReplacement) missing.add("replacementIncomeOfCouple")
 
   return {
     people: results,
@@ -240,11 +387,24 @@ function computeWithShare(input: HouseholdInput, rule: RuleBook, share: number):
     municipalTax,
     refundableCredits,
     totalTax,
+    socialContribution: contribution,
     taxWithheld,
-    balance: taxWithheld - totalTax,
-    complete: missing.length === 0,
-    missing,
+    balance: taxWithheld + contributionWithheld - totalTax - contribution,
+    complete: missing.size === 0,
+    missing: [...missing],
   }
+}
+
+/** Art. 171: income with its own rate is taxed normally when that costs less */
+function withNormalTaxation(input: HouseholdInput): HouseholdInput {
+  const people = input.people.map((p) => ({
+    ...p,
+    salary: p.salary + positive(p.holidayPay) + positive(p.arrears) + positive(p.severancePay),
+    holidayPay: 0,
+    arrears: 0,
+    severancePay: 0,
+  })) as HouseholdInput["people"]
+  return { ...input, people }
 }
 
 /** Tax of an employee household in Wallonia. The rules come from `rule`, never from this file. */
@@ -252,10 +412,19 @@ export function computeHouseholdTax(
   input: HouseholdInput,
   rule: RuleBook = loadRuleBook(input.filingYear),
 ): HouseholdResult {
-  const share = maritalShare(input.people.map((p) => workIncome(p, rule)), input, rule)
-  const without = computeWithShare(input, rule, 0)
-  if (share === 0) return without
-  // The marital quotient is not applied when it raises the tax
-  const withShare = computeWithShare(input, rule, share)
-  return withShare.totalTax <= without.totalTax ? withShare : without
+  const results = [input, withNormalTaxation(input)].flatMap((option) => {
+    const share = maritalShare(
+      option.people.map((p) => workIncome(personIncome(p, rule))),
+      option,
+      rule,
+    )
+    // The marital quotient is not applied when it raises the tax
+    return share > 0
+      ? [computeWithShare(option, rule, share), computeWithShare(option, rule, 0)]
+      : [computeWithShare(option, rule, 0)]
+  })
+  const best = results.reduce((a, b) => (b.totalTax < a.totalTax ? b : a))
+  // A rate that is still unknown must stay visible, whichever option is the cheapest
+  const missing = [...new Set([...best.missing, ...results[0].missing])]
+  return { ...best, missing, complete: missing.length === 0 }
 }

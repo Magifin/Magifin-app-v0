@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { computeHouseholdTax } from "@/lib/fiscal/belgium/household/compute"
 import { createRuleBook, loadRuleBook } from "@/lib/fiscal/belgium/household/rule-book"
+import { municipalities } from "@/lib/fiscal/belgium/data/municipalities-wallonia.json"
 import type { HouseholdInput } from "@/lib/fiscal/belgium/household/types"
 
 // Salaries are chosen so that 40,000 is left after work expenses. Expected values worked out by hand.
@@ -81,10 +82,90 @@ describe("Walloon housing", () => {
   })
 })
 
+describe("pensions and replacement income", () => {
+  const taxOf = (person: Partial<HouseholdInput["people"][0]>, filingYear = 2027, rest = {}) =>
+    computeHouseholdTax({ filingYear, people: [{ salary: 0, ...person }], municipalRate: 0.07, ...rest })
+
+  // Published on indexo.be for a single pensioner, income of 2026, municipal tax of 7%
+  it.each([
+    [18_000, 0],
+    [20_110, 0],
+    [22_000, 909.47],
+    [25_000, 2_353.06],
+    [30_000, 4_785.06],
+    [40_000, 10_127.85],
+    [60_000, 21_237.52],
+  ])("pension of %i: same tax as the published example", (pension, expected) => {
+    expect(Math.abs(taxOf({ pension }).totalTax - expected)).toBeLessThan(2)
+  })
+  it("a pensioner with 19,630 pays nothing in 2026", () => {
+    expect(taxOf({ pension: 19_630 }, 2026).totalTax).toBeCloseTo(0, 2)
+  })
+  it("reduces the advantage when there is also a salary", () => {
+    // 20,000 net salary and 20,000 sickness benefit, taxable 40,000
+    const { people } = taxOf({ salary: 25_930, sickness: 20_000 }, 2026)
+    const limit = 1 / 3 + ((2 / 3) * (57_560 - 40_000)) / 28_780
+    expect(people[0].reductions.replacementIncome).toBeCloseTo((2_977.93 * limit) / 2, 2)
+  })
+  it("cuts the unemployment reduction from 2027, except for single parents", () => {
+    const reduction = (filingYear: number, rest = {}) =>
+      taxOf({ unemployment: 18_000 }, filingYear, rest).people[0].reductions.replacementIncome
+    expect(reduction(2027)).toBeCloseTo(545.51, 2)
+    expect(reduction(2026)).toBeGreaterThan(2_000)
+    const singleParent = { children: { count: 1 } }
+    expect(taxOf({ unemployment: 21_000 }, 2027, singleParent).people[0].reductions.replacementIncome)
+      .toBeGreaterThan(545.51)
+  })
+})
+
+describe("income with its own tax rate", () => {
+  const alone = (person: Partial<HouseholdInput["people"][0]>) =>
+    computeHouseholdTax({ filingYear: 2026, people: [{ salary: 45_930, ...person }], municipalRate: 0 })
+
+  it("taxes holiday pay at the average rate", () => {
+    const result = alone({ holidayPay: 2_000 })
+    const [person] = result.people
+    const kept = 1 - 5_930 / 47_930
+    const rate = (person.basicTax - person.taxFreeCredit) / person.taxableIncome
+    expect(person.separateTax).toBeCloseTo(2_000 * kept * rate, 2)
+    expect(result.complete).toBe(true)
+  })
+  it("needs the rate of the last normal year for severance pay", () => {
+    expect(alone({ severancePay: 10_000 }).missing).toEqual(["previousAverageRate"])
+    const result = alone({ severancePay: 10_000, previousAverageRate: 0.25 })
+    expect(result.people[0].separateTax).toBeCloseTo(10_000 * (1 - 5_930 / 55_930) * 0.25, 2)
+    expect(result.complete).toBe(true)
+  })
+  it("exempts commuting: public transport fully, other transport up to 490", () => {
+    const base = alone({}).totalTax
+    expect(alone({ commuting: { paid: 900, publicTransport: true } }).totalTax).toBe(base)
+    expect(alone({ commuting: { paid: 900, publicTransport: false } }).people[0].taxableIncome).toBeCloseTo(40_410, 2)
+  })
+  it("taxes rent from a business after standard costs", () => {
+    // Costs: 40% of 12,000 = 4,800, limited to 2/3 x 1,000 x 5.63 = 3,753.33
+    const { people } = alone({ businessRent: { cadastralIncome: 1_000, rent: 12_000 } })
+    expect(people[0].taxableIncome).toBeCloseTo(40_000 + 12_000 - 3_753.33, 1)
+  })
+  it("adds the special social security contribution to the balance", () => {
+    const { socialContribution, balance, totalTax } = alone({})
+    expect(socialContribution).toBeCloseTo(223.1 + (40_000 - 21_070.96) * 0.013, 1)
+    expect(balance).toBeCloseTo(-totalTax - socialContribution, 6)
+  })
+})
+
+describe("municipal rates", () => {
+  it("has one rate per Walloon municipality", () => {
+    expect(municipalities).toHaveLength(262)
+    expect(new Set(municipalities.map((m) => m.ins)).size).toBe(262)
+    expect(municipalities.find((m) => m.name === "Namur")?.rate).toBe(0.085)
+    expect(municipalities.every((m) => m.rate >= 0.05 && m.rate <= 0.09)).toBe(true)
+  })
+})
+
 describe("safety", () => {
   it("marks a result with unsupported income as incomplete", () => {
-    const input: HouseholdInput = { ...single, people: [{ salary: 40_000, unsupportedIncome: { holidayPay: 500 } }] }
-    expect(computeHouseholdTax(input)).toMatchObject({ complete: false, missing: ["holidayPay"] })
+    const input: HouseholdInput = { ...single, people: [{ salary: 40_000, unsupportedIncome: { foreignIncome: 500 } }] }
+    expect(computeHouseholdTax(input)).toMatchObject({ complete: false, missing: ["foreignIncome"] })
   })
   it("refuses a year without rules and a missing rule", () => {
     expect(() => total({ ...single, filingYear: 2030 })).toThrow()

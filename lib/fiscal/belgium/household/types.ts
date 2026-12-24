@@ -30,14 +30,37 @@ export interface PersonInput {
   housingCheque?: { paid: number; firstTenYears: boolean }
   /** 3360, 3361, 3370, 3371: Walloon housing bonus */
   housingBonus?: { paid: number; loanYear: number; firstTenYears: boolean }
+  /** 1254: paid by the employer for commuting. Public transport is fully exempt. */
+  commuting?: { paid: number; publicTransport: boolean }
+  /** 1242 */
+  resultBonus?: number
+  /** 1263: casual work in hotels and restaurants, taxed at a fixed rate */
+  casualWork?: number
+  /** 1251: holiday pay received when leaving an employer */
+  holidayPay?: number
+  /** 1252 */
+  arrears?: number
+  /** 1308 */
+  severancePay?: number
+  /** Average tax rate of the last normal working year, for arrears and severance pay */
+  previousAverageRate?: number
+  /** 1260 */
+  unemployment?: number
+  /** 1266 */
+  sickness?: number
+  /** 1269 to 1271, and the company supplement scheme (1281, 1235, 1327) */
+  otherReplacement?: number
+  /** 1211, 1228 and similar pensions taxed at the normal rates */
+  pension?: number
+  /** 1109 and 1110: buildings rented to a business */
+  businessRent?: { cadastralIncome: number; rent: number }
+  /** 1287: special social security contribution already withheld */
+  socialContributionWithheld?: number
   /** Income the engine cannot calculate yet. Any amount marks the result as incomplete. */
   unsupportedIncome?: {
-    /** 1251 */ holidayPay?: number
-    /** 1252 */ arrears?: number
-    /** 1308 */ severancePay?: number
-    /** 1260 to 1282 */ replacementIncome?: number
-    /** 1211 to 1231 */ pensions?: number
-    /** 1109 and 1110 */ professionalRent?: number
+    foreignIncome?: number
+    investmentIncome?: number
+    oldHousingLoan?: number
   }
 }
 
@@ -73,11 +96,14 @@ export interface HouseholdInput {
 
 export interface PersonResult {
   workIncome: number
+  /** Taxed with the normal scale */
   taxableIncome: number
   basicTax: number
   taxFreeAmount: number
   taxFreeCredit: number
   reductions: Record<string, number>
+  /** Holiday pay, arrears, severance pay and casual work, taxed at their own rate */
+  separateTax: number
   tax: number
 }
 
@@ -89,6 +115,8 @@ export interface HouseholdResult {
   refundableCredits: Record<string, number>
   /** Negative when the refundable credits exceed the tax */
   totalTax: number
+  /** Special contribution for social security, for the household */
+  socialContribution: number
   taxWithheld: number
   /** Positive: refund. Negative: amount to pay. */
   balance: number
