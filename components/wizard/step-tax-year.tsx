@@ -11,12 +11,11 @@ interface StepTaxYearProps {
 }
 
 export function StepTaxYear({ value, onChange }: StepTaxYearProps) {
-  const currentYear = new Date().getFullYear()
-  const years = [...getAvailableTaxYears()].reverse()
+  const years = getAvailableTaxYears()
 
   return (
     <div>
-      <MagiHint message="En Belgique, l'impôt est calculé sur les revenus de l'année précédente. La déclaration 2026 concerne les revenus de 2025." />
+      <MagiHint message="En Belgique, l'impôt est calculé sur les revenus de l'année précédente. La déclaration 2027 concerne les revenus de 2026." />
       <h2 className="font-[family-name:var(--font-heading)] text-2xl font-bold text-foreground sm:text-3xl">
         Pour quelle déclaration fiscale ?
       </h2>
@@ -27,7 +26,6 @@ export function StepTaxYear({ value, onChange }: StepTaxYearProps) {
       <div className="mt-8 flex flex-col gap-3">
         {years.map((year) => {
           const isSelected = value === year
-          const isCurrent = year === currentYear
           return (
             <button
               key={year}
@@ -48,16 +46,7 @@ export function StepTaxYear({ value, onChange }: StepTaxYearProps) {
                 <Calendar className="h-5 w-5" />
               </div>
               <div className="flex-1">
-                <div className="flex items-center gap-2">
-                  <p className="font-semibold text-foreground">
-                    Déclaration {year}
-                  </p>
-                  {isCurrent && (
-                    <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-                      Année en cours
-                    </span>
-                  )}
-                </div>
+                <p className="font-semibold text-foreground">Déclaration {year}</p>
                 <p className="text-sm text-muted-foreground">
                   Revenus de {year - 1}
                 </p>

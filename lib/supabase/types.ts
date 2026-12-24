@@ -1,6 +1,5 @@
 import type { WizardAnswers } from "@/lib/wizard-store"
 import type { TaxResult } from "@/lib/fiscal/belgium/types"
-import type { OptimizationResult } from "@/lib/computeOptimizationsFromAnswers"
 
 /**
  * Database types for Supabase tables
@@ -23,7 +22,8 @@ export interface Simulation {
   description: string | null
   wizard_answers: WizardAnswers
   tax_result: TaxResult
-  optimisations: OptimizationResult | null
+  /** Not used any more: the advantages come from the tax result */
+  optimisations: unknown
   created_at: string
   updated_at: string
 }
@@ -35,7 +35,6 @@ export interface SimulationInsert {
   description?: string | null
   wizard_answers: WizardAnswers
   tax_result: TaxResult
-  optimisations?: OptimizationResult | null
 }
 
 export interface SimulationUpdate {
@@ -43,7 +42,6 @@ export interface SimulationUpdate {
   description?: string | null
   wizard_answers?: WizardAnswers
   tax_result?: TaxResult
-  optimisations?: OptimizationResult | null
   updated_at?: string
 }
 

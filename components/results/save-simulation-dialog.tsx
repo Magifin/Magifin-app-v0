@@ -18,11 +18,13 @@ import { getDefaultTaxYear } from "@/lib/fiscal/tax-year"
 import { generateDefaultSimulationName } from "@/lib/generateDefaultSimulationName"
 import { useWizard } from "@/lib/wizard-store"
 import type { WizardAnswers } from "@/lib/wizard-store"
+import { calculateTax } from "@/lib/use-tax-result"
 import type { TaxResult } from "@/lib/fiscal/belgium/types"
 
 interface SaveSimulationDialogProps {
   wizardAnswers: WizardAnswers
-  taxResult: TaxResult | null
+  /** Calculated when saving if it is not known yet */
+  taxResult?: TaxResult | null
   editingSimulationId?: string | null
   onSaved?: () => void
   trigger?: React.ReactNode
@@ -65,6 +67,12 @@ export function SaveSimulationDialog({
     setIsSaving(true)
 
     try {
+      const result = taxResult ?? (await calculateTax(wizardAnswers))
+      if (!result) {
+        setError("Il manque une réponse pour calculer l'impôt. Complétez le questionnaire, puis sauvegardez.")
+        return
+      }
+
       const response = await fetch("/api/simulations/save", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -72,9 +80,9 @@ export function SaveSimulationDialog({
           // Pass simulation_id for update, or null for create
           simulation_id: editingSimulationId ?? null,
           tax_year: wizardAnswers.taxYear ?? getDefaultTaxYear(),
-          name: name.trim() || generateDefaultSimulationName(wizardAnswers.taxYear),
+          name: name.trim() || generateDefaultSimulationName(wizardAnswers.taxYear ?? undefined),
           wizard_answers: wizardAnswers,
-          tax_result: taxResult,
+          tax_result: result,
         }),
       })
 
@@ -140,7 +148,7 @@ export function SaveSimulationDialog({
             </Label>
             <Input
               id="simulation-name"
-              placeholder={generateDefaultSimulationName(wizardAnswers.taxYear)}
+              placeholder={generateDefaultSimulationName(wizardAnswers.taxYear ?? undefined)}
               value={name}
               onChange={(e) => setName(e.target.value)}
               disabled={isLoadingName}

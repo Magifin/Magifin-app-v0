@@ -1,117 +1,94 @@
 "use client"
 
-import { Input } from "@/components/ui/input"
-import { cn } from "@/lib/utils"
-import { Baby, XCircle } from "lucide-react"
-import { MagiHint } from "@/components/wizard/magi-hint"
+import { Baby } from "lucide-react"
+import { AmountInput } from "@/components/wizard/amount-input"
+import { StepHeading } from "@/components/wizard/step-heading"
+import { YesNoChoice } from "@/components/wizard/yes-no-choice"
+import { formatAmount } from "@/lib/amount"
 import type { YesNo } from "@/lib/wizard-store"
+import type { FiscalRuleValues } from "@/lib/wizard/use-fiscal-rules"
 
 interface StepChildcareProps {
   hasChildcare: YesNo
   childcareCost: number
+  childcareDays: number
+  rules: FiscalRuleValues | null
   onHasChange: (value: YesNo) => void
   onCostChange: (value: number) => void
+  onDaysChange: (value: number) => void
 }
 
 export function StepChildcare({
   hasChildcare,
   childcareCost,
+  childcareDays,
+  rules,
   onHasChange,
   onCostChange,
+  onDaysChange,
 }: StepChildcareProps) {
+  const eligible = rules && Math.min(childcareCost, childcareDays * rules.childcare_day_max)
+
   return (
     <div>
-      <MagiHint message="Les frais de garde sont souvent oubliés dans la déclaration. Ils peuvent pourtant réduire votre impôt." />
-      <h2 className="font-[family-name:var(--font-heading)] text-2xl font-bold text-foreground sm:text-3xl">
-        {"Avez-vous des frais de garde d'enfants ?"}
-      </h2>
-      <p className="mt-2 text-muted-foreground">
-        {"Les frais de garde d'enfants de moins de 14 ans sont déductibles à hauteur de 16,40\u00A0\u20AC/jour."}
-      </p>
-
-      <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-        <button
-          onClick={() => onHasChange("Oui")}
-          className={cn(
-            "flex flex-1 items-center gap-4 rounded-xl border p-5 transition-all",
-            hasChildcare === "Oui"
-              ? "border-primary bg-primary/5 shadow-sm"
-              : "border-border bg-card hover:border-primary/30"
-          )}
-        >
-          <div
-            className={cn(
-              "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg",
-              hasChildcare === "Oui"
-                ? "bg-primary text-primary-foreground"
-                : "bg-muted text-muted-foreground"
-            )}
-          >
-            <Baby className="h-5 w-5" />
-          </div>
-          <div className="text-left">
-            <p className="font-semibold text-foreground">Oui</p>
-            <p className="text-sm text-muted-foreground">
-              {"J'ai des frais de garde"}
-            </p>
-          </div>
-        </button>
-
-        <button
-          onClick={() => {
-            onHasChange("Non")
+      <StepHeading
+        hint="Les frais de garde sont souvent oubliés dans la déclaration. Ils peuvent pourtant réduire votre impôt."
+        title="Avez-vous des frais de garde d'enfants ?"
+        text={
+          rules
+            ? `Vous récupérez ${formatAmount(rules.childcare_rate * 100)} % des frais, jusqu'à ${formatAmount(rules.childcare_day_max)} € par jour et par enfant de moins de 14 ans.`
+            : undefined
+        }
+      />
+      <YesNoChoice
+        value={hasChildcare}
+        onChange={(answer) => {
+          onHasChange(answer)
+          if (answer === "Non") {
             onCostChange(0)
-          }}
-          className={cn(
-            "flex flex-1 items-center gap-4 rounded-xl border p-5 transition-all",
-            hasChildcare === "Non"
-              ? "border-primary bg-primary/5 shadow-sm"
-              : "border-border bg-card hover:border-primary/30"
-          )}
-        >
-          <div
-            className={cn(
-              "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg",
-              hasChildcare === "Non"
-                ? "bg-primary text-primary-foreground"
-                : "bg-muted text-muted-foreground"
-            )}
-          >
-            <XCircle className="h-5 w-5" />
-          </div>
-          <div className="text-left">
-            <p className="font-semibold text-foreground">Non</p>
-            <p className="text-sm text-muted-foreground">
-              Pas de frais de garde
-            </p>
-          </div>
-        </button>
-      </div>
+            onDaysChange(0)
+          }
+        }}
+        icon={Baby}
+        yes="J'ai des frais de garde"
+        no="Pas de frais de garde"
+      />
 
       {hasChildcare === "Oui" && (
-        <div className="mt-8">
-          <label className="mb-2 block text-sm font-medium text-foreground">
-            Montant annuel des frais de garde
-          </label>
-          <div className="flex items-center gap-2">
-            <Input
-              type="number"
-              min={0}
-              value={childcareCost || ""}
-              onChange={(e) => {
-                const raw = Number(e.target.value || 0)
-                const amount = Math.round(raw)
-                onCostChange(amount)
-              }}
-              onWheel={(e) => e.currentTarget.blur()}
-              placeholder="Ex: 2400"
-              className="w-40"
+        <div className="mt-8 space-y-6">
+          <div>
+            <label htmlFor="childcare-cost" className="mb-2 block text-sm font-medium text-foreground">
+              Total payé dans l&apos;année, pour tous les enfants
+            </label>
+            <AmountInput
+              id="childcare-cost"
+              value={childcareCost || null}
+              onChange={(v) => onCostChange(v ?? 0)}
             />
-            <span className="text-sm text-muted-foreground">{"€ / an"}</span>
+            <p className="mt-2 text-xs text-muted-foreground">
+              Code 1384. Crèche, gardienne, garderie, stages et plaines de vacances.
+            </p>
           </div>
-          <p className="mt-2 text-xs text-muted-foreground">
-            {"Crèches, gardiennes, plaines de vacances, activités extrascolaires..."}
-          </p>
+          <div>
+            <label htmlFor="childcare-days" className="mb-2 block text-sm font-medium text-foreground">
+              Nombre total de jours de garde
+            </label>
+            <AmountInput
+              id="childcare-days"
+              value={childcareDays || null}
+              onChange={(v) => onDaysChange(v ?? 0)}
+              unit="jours"
+              integer
+            />
+            <p className="mt-2 text-xs text-muted-foreground">
+              Additionnez les jours de chaque enfant. Ils figurent sur vos attestations fiscales.
+            </p>
+          </div>
+          {eligible !== null && eligible > 0 && (
+            <p className="rounded-lg border border-accent/20 bg-accent/5 p-4 text-sm text-foreground">
+              Montant pris en compte : {formatAmount(Math.round(eligible * 100) / 100)} €
+            </p>
+          )}
         </div>
       )}
     </div>

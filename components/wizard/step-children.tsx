@@ -1,67 +1,91 @@
 "use client"
 
-import { Button } from "@/components/ui/button"
-import { Minus, Plus } from "lucide-react"
-import { MagiHint } from "@/components/wizard/magi-hint"
+import { Counter } from "@/components/wizard/counter"
+import { StepHeading } from "@/components/wizard/step-heading"
+import type { WizardAnswers } from "@/lib/wizard-store"
+
+type CountKey =
+  | "children"
+  | "childrenDisabled"
+  | "childrenUnderThree"
+  | "sharedChildren"
+  | "sharedChildrenDisabled"
+  | "sharedChildrenUnderThree"
+  | "dependants66"
+  | "otherDependants"
 
 interface StepChildrenProps {
-  value: number
-  onChange: (value: number) => void
+  answers: WizardAnswers
+  onChange: (key: CountKey, value: number) => void
 }
 
-export function StepChildren({ value, onChange }: StepChildrenProps) {
-  const addChild = () => {
-    if (value < 10) {
-      onChange(value + 1)
-    }
+export function StepChildren({ answers, onChange }: StepChildrenProps) {
+  const year = answers.taxYear ?? ""
+  // The details of a group never exceed the number of children in it
+  const changeGroup = (key: CountKey, details: CountKey[], value: number) => {
+    onChange(key, value)
+    for (const detail of details) if (answers[detail] > value) onChange(detail, value)
   }
 
-  const removeChild = () => {
-    if (value > 0) {
-      onChange(value - 1)
-    }
-  }
+  const childDetails = (disabled: CountKey, underThree: CountKey, max: number) => (
+    <div className="bg-muted/30 pl-4">
+      <Counter
+        label="Dont avec un handicap lourd"
+        help="Handicap reconnu d'au moins 66 %"
+        value={answers[disabled]}
+        max={max}
+        onChange={(v) => onChange(disabled, v)}
+      />
+      <Counter
+        label={`Dont moins de 3 ans au 1er janvier ${year}`}
+        help="Seulement si vous ne déclarez pas de frais de garde pour cet enfant"
+        value={answers[underThree]}
+        max={max}
+        onChange={(v) => onChange(underThree, v)}
+      />
+    </div>
+  )
 
   return (
     <div>
-      <MagiHint message="Les enfants à charge ouvrent souvent droit à des avantages fiscaux importants." />
-      <h2 className="font-[family-name:var(--font-heading)] text-2xl font-bold text-foreground sm:text-3xl">
-        {"Combien d'enfants avez-vous à charge ?"}
-      </h2>
-      <p className="mt-2 text-muted-foreground">
-        {"Les enfants à charge ouvrent droit à des déductions fiscales."}
-      </p>
+      <StepHeading
+        hint="Chaque personne à charge augmente la partie de vos revenus qui n'est pas imposée."
+        title="Qui avez-vous à charge ?"
+        text={`Comptez la situation au 1er janvier ${year}.`}
+      />
 
-      <div className="mt-8 flex items-center gap-4">
-        <Button
-          variant="outline"
-          size="icon"
-          onClick={removeChild}
-          disabled={value === 0}
-          aria-label="Retirer un enfant"
-        >
-          <Minus className="h-4 w-4" />
-        </Button>
-        <span className="w-12 text-center font-[family-name:var(--font-heading)] text-3xl font-bold text-foreground">
-          {value}
-        </span>
-        <Button
-          variant="outline"
-          size="icon"
-          onClick={addChild}
-          disabled={value >= 10}
-          aria-label="Ajouter un enfant"
-        >
-          <Plus className="h-4 w-4" />
-        </Button>
-        <span className="text-sm text-muted-foreground">
-          {value <= 1 ? "enfant" : "enfants"} {"à charge"}
-        </span>
+      <div className="mt-8 divide-y divide-border/60 rounded-xl border border-border bg-card">
+        <Counter
+          label="Enfants à charge"
+          help="Code 1030"
+          value={answers.children}
+          onChange={(v) => changeGroup("children", ["childrenDisabled", "childrenUnderThree"], v)}
+        />
+        {answers.children > 0 &&
+          childDetails("childrenDisabled", "childrenUnderThree", answers.children)}
+        <Counter
+          label="Enfants en garde alternée"
+          help="Code 1034 ou 1036. L'avantage est partagé entre les deux parents. Ne les comptez pas ci-dessus."
+          value={answers.sharedChildren}
+          onChange={(v) =>
+            changeGroup("sharedChildren", ["sharedChildrenDisabled", "sharedChildrenUnderThree"], v)
+          }
+        />
+        {answers.sharedChildren > 0 &&
+          childDetails("sharedChildrenDisabled", "sharedChildrenUnderThree", answers.sharedChildren)}
+        <Counter
+          label="Parents de 66 ans ou plus en situation de dépendance"
+          help="Code 1027. Aussi vos grands-parents, frères et sœurs."
+          value={answers.dependants66}
+          onChange={(v) => onChange("dependants66", v)}
+        />
+        <Counter
+          label="Autres personnes à charge"
+          help="Code 1032"
+          value={answers.otherDependants}
+          onChange={(v) => onChange("otherDependants", v)}
+        />
       </div>
-
-      <p className="mt-4 text-xs text-muted-foreground">
-        {"Incluez les enfants de moins de 25 ans fiscalement à votre charge."}
-      </p>
     </div>
   )
 }

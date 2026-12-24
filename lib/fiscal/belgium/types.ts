@@ -1,95 +1,53 @@
-/**
- * Belgium-specific tax types
- * 
- * These types define the API contract for the Belgium fiscal engine.
- * Changes to these types require corresponding API documentation updates.
- */
+/** One tax advantage already included in the result */
+export interface Saving {
+  id: string
+  amount: number
+}
 
-import type { BaseTaxInput, BaseTaxResult } from "@/lib/fiscal/core/types"
-import type { BelgiumRegion } from "./rules/brackets"
-
-/**
- * Tax computation input for Belgium
- * 
- * @example
- * ```ts
- * const input: TaxInput = {
- *   region: "flanders",
- *   salaryIncome: 45000,
- *   dependents: 2,
- *   pensionContribution: 990,
- *   donations: 100,
- *   taxesAlreadyPaid: 8000,
- * }
- * ```
- */
-export interface TaxInput extends BaseTaxInput {
-  /** Belgian region (affects communal tax rate) */
-  region: BelgiumRegion
-  /** Annual salary income (treated as taxable base in MVP) */
-  salaryIncome: number
-  /** Number of dependents (children, etc.) */
-  dependents: number
-  /** Annual pension savings contribution (max €990 for 2024) */
-  pensionContribution?: number
-  /** Annual charitable donations */
-  donations?: number
-  /** Taxes already paid at source (precompte, withholding, etc.) */
-  taxesAlreadyPaid?: number
-  /**
-   * Total annual cost paid for service vouchers (titres-services), in euros.
-   * Mapper caps at SERVICE_VOUCHERS_MAX_UNITS × SERVICE_VOUCHERS_COST_PER_UNIT.
-   * Art. 145/21 CIR 92 — 30% tax credit applied post-brackets.
-   */
-  serviceVouchersCost?: number
-  /**
-   * Total annual childcare expenses (frais de garde), in euros.
-   * Deductible at 45% rate up to yearly max (€4,100 for 2024).
-   * Art. 78 CIR 92 — deductible before tax calculation.
-   */
-  childcareCost?: number
+/** An advantage the household does not use fully */
+export interface Suggestion {
+  id: string
+  label: string
+  reason: string
+  /** Extra amount to pay to reach the ceiling */
+  additionalBase: number
+  maxAmount: number
+  additionalGain: number
 }
 
 /**
- * Breakdown of user-driven tax optimizations applied by the engine.
+ * Breakdown stored with simulations saved before the household engine.
+ * New results use `savings`.
  */
 export interface AppliedOptimizations {
-  /** Pension savings credit */
   pensionCredit: number
-  /** Children credit */
   childrenCredit: number
-  /** Service vouchers credit */
   serviceVouchersCredit: number
-  /** Childcare deduction benefit (45% of eligible cost) */
   childcareDeduction: number
-  /** Total of all applied user-driven optimizations */
   total: number
 }
 
-/**
- * Tax computation result for Belgium
- * 
- * This interface is the public API contract and should remain stable.
- * The `/api/tax/compute` endpoint returns this structure.
- */
-export interface TaxResult extends BaseTaxResult {
-  /** Taxable income after deductions */
+/** Result shown in the app and saved with a simulation */
+export interface TaxResult {
+  /** Taxable income of the household */
   taxableIncome: number
-  /**
-   * Tax before user-driven optimizations (pension, children, titres-services).
-   * Professional expenses and base quotité remain included.
-   */
+  /** Income tax and municipal tax, before the advantages in `savings` */
   baseTax: number
-  /** Final estimated tax after user-driven optimizations */
+  /** Income tax and municipal tax, after all advantages. Negative when tax credits are paid back. */
   estimatedTax: number
-  /** Breakdown of user-driven optimizations already applied in the engine */
   appliedOptimizations: AppliedOptimizations
-  /** Total deductions that were applied */
-  deductionsApplied: number
-  /** Effective tax rate (estimatedTax / taxableIncome) */
+  /** Adds up exactly to baseTax - estimatedTax */
+  savings?: Saving[]
+  suggestions?: Suggestion[]
+  /** Part of estimatedTax that goes to the municipality */
+  municipalTax?: number
+  /** Special social security contribution, on top of estimatedTax */
+  socialContribution?: number
   effectiveTaxRate: number
-  /** Taxes already paid at source */
+  /** Income tax and special contribution already withheld */
   taxesAlreadyPaid: number
-  /** Balance: positive = refund, negative = still owed */
+  /** Positive: refund. Negative: still to pay. */
   refundOrBalance: number
+  /** Parts of the situation left out of the calculation */
+  missing?: string[]
 }

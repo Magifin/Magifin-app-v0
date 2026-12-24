@@ -7,7 +7,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react"
-import { getDefaultTaxYear } from "@/lib/fiscal/tax-year"
+import type { PersonDetails } from "@/lib/wizard/person-fields"
 
 // === Types ===
 export type Region = "Wallonie" | "Bruxelles" | "Flandre" | null
@@ -37,9 +37,13 @@ export type HousingStatus =
 export type PropertyUse = "HabitationPropreUnique" | "Autre" | null
 export type YesNo = "Oui" | "Non" | null
 
+export type MortgageBorrowers = "both" | "you" | "partner" | null
+
 export interface WizardAnswers {
   taxYear: number | null
   region: Region
+  /** INS code of the municipality, for example "92094" */
+  municipality: string | null
   status: Status
   householdSituation: HouseholdSituation
   incomeBracket: IncomeBracket
@@ -54,8 +58,6 @@ export interface WizardAnswers {
   pensionSavingAmount: number
   housingStatus: HousingStatus
   propertyUse: PropertyUse
-  cadastralIncome: number | null
-  hasCadastralIncome: YesNo
   mortgageInterest: number | null
   mortgageCapital: number | null
   hasMortgagePayments: YesNo
@@ -63,6 +65,32 @@ export interface WizardAnswers {
   mortgageInsuranceCategory: MortgageInsuranceCategory
   mortgageInsuranceAnnualPremium: number | null
   mortgageInsuranceLinkedToLoan: boolean | null
+  /** Amounts of each person. Salary, tax withheld, pension savings and vouchers of the first person have their own keys above. */
+  you: PersonDetails
+  partner: PersonDetails
+  bothAged66: boolean
+  childrenDisabled: number
+  childrenUnderThree: number
+  /** Children in equal shared custody, not included in `children` */
+  sharedChildren: number
+  sharedChildrenDisabled: number
+  sharedChildrenUnderThree: number
+  dependants66: number
+  otherDependants: number
+  childcareDays: number
+  hasOtherProperty: YesNo
+  mortgageYear: number | null
+  mortgageBorrowers: MortgageBorrowers
+  donations: number
+}
+
+/** Married or legal cohabitants file one declaration together */
+export function isCouple(answers: WizardAnswers): boolean {
+  return answers.householdSituation === "Couple" || answers.householdSituation === "CoupleDeuxRevenus"
+}
+
+export function hasChildren(answers: WizardAnswers): boolean {
+  return answers.children + answers.sharedChildren > 0
 }
 
 export type MortgageInsuranceCategory = "solde_restant_du" | "other" | null
@@ -89,15 +117,22 @@ export interface WizardStep {
 export const WIZARD_STEPS: WizardStep[] = [
   { id: "taxYear", title: "Déclaration fiscale", shortTitle: "Déclaration" },
   { id: "region", title: "Votre région", shortTitle: "Région" },
+  {
+    id: "municipality",
+    title: "Votre commune",
+    shortTitle: "Commune",
+    condition: (a) => a.region === "Wallonie",
+  },
   { id: "status", title: "Statut professionnel", shortTitle: "Statut" },
   { id: "situation", title: "Situation du ménage", shortTitle: "Ménage" },
-  { id: "revenu", title: "Tranche de revenus", shortTitle: "Revenus" },
-  { id: "children", title: "Enfants à charge", shortTitle: "Enfants" },
+  { id: "revenu", title: "Salaire et impôts retenus", shortTitle: "Salaire" },
+  { id: "otherIncome", title: "Autres revenus", shortTitle: "Autres revenus" },
+  { id: "children", title: "Personnes à charge", shortTitle: "À charge" },
   {
     id: "childcare",
     title: "Frais de garde",
     shortTitle: "Garde",
-    condition: (a) => a.children > 0,
+    condition: hasChildren,
   },
   { id: "services", title: "Titres-services", shortTitle: "Titres-services" },
   { id: "pension", title: "Épargne pension", shortTitle: "Pension" },
@@ -106,17 +141,7 @@ export const WIZARD_STEPS: WizardStep[] = [
     id: "propertyUse",
     title: "Usage du bien",
     shortTitle: "Usage bien",
-    condition: (a) =>
-      a.housingStatus === "ProprietaireAvecPret" ||
-      a.housingStatus === "ProprietaireSansPret",
-  },
-  {
-    id: "cadastral",
-    title: "Revenu cadastral",
-    shortTitle: "RC",
-    condition: (a) =>
-      a.housingStatus === "ProprietaireAvecPret" ||
-      a.housingStatus === "ProprietaireSansPret",
+    condition: (a) => a.housingStatus === "ProprietaireAvecPret",
   },
   {
     id: "mortgage",
@@ -130,12 +155,15 @@ export const WIZARD_STEPS: WizardStep[] = [
     shortTitle: "Assurance prêt",
     condition: (a) => a.housingStatus === "ProprietaireAvecPret",
   },
+  { id: "otherProperty", title: "Autres biens immobiliers", shortTitle: "Autres biens" },
+  { id: "expenses", title: "Autres dépenses", shortTitle: "Dépenses" },
 ]
 
 // === Default state ===
 const defaultAnswers: WizardAnswers = {
   taxYear: null,
   region: null,
+  municipality: null,
   status: null,
   householdSituation: null,
   incomeBracket: null,
@@ -150,8 +178,6 @@ const defaultAnswers: WizardAnswers = {
   pensionSavingAmount: 0,
   housingStatus: null,
   propertyUse: null,
-  cadastralIncome: null,
-  hasCadastralIncome: null,
   mortgageInterest: null,
   mortgageCapital: null,
   hasMortgagePayments: null,
@@ -159,6 +185,26 @@ const defaultAnswers: WizardAnswers = {
   mortgageInsuranceCategory: null,
   mortgageInsuranceAnnualPremium: null,
   mortgageInsuranceLinkedToLoan: null,
+  you: {},
+  partner: {},
+  bothAged66: false,
+  childrenDisabled: 0,
+  childrenUnderThree: 0,
+  sharedChildren: 0,
+  sharedChildrenDisabled: 0,
+  sharedChildrenUnderThree: 0,
+  dependants66: 0,
+  otherDependants: 0,
+  childcareDays: 0,
+  hasOtherProperty: null,
+  mortgageYear: null,
+  mortgageBorrowers: null,
+  donations: 0,
+}
+
+/** Simulations saved before a question existed do not have its answer */
+export function withDefaultAnswers(answers: Partial<WizardAnswers>): WizardAnswers {
+  return { ...defaultAnswers, ...answers }
 }
 
 const defaultState: WizardState = {
@@ -171,25 +217,6 @@ const defaultState: WizardState = {
 }
 
 const STORAGE_KEY = "magifin_wizard_v1"
-
-// === Step ID to Answer Key Mapping ===
-// Step IDs do NOT match WizardAnswers keys directly, so we need this mapping
-const STEP_ID_TO_ANSWER_KEY: Partial<Record<string, keyof WizardAnswers>> = {
-  taxYear: "taxYear",
-  region: "region",
-  status: "status",
-  situation: "householdSituation",
-  revenu: "annualGrossIncome",
-  children: "children",
-  childcare: "childcare",
-  services: "serviceVouchers",
-  pension: "pensionSaving",
-  housing: "housingStatus",
-  propertyUse: "propertyUse",
-  cadastral: "hasCadastralIncome",
-  mortgage: "hasMortgagePayments",
-  mortgageInsurance: "mortgageInsuranceYesNo",
-}
 
 // === Store implementation ===
 type Listener = () => void
@@ -229,7 +256,7 @@ function createWizardStore() {
       if (stored) {
         const parsed = JSON.parse(stored) as WizardState
         state = {
-          answers: { ...defaultAnswers, ...parsed.answers },
+          answers: withDefaultAnswers(parsed.answers),
           currentStepId: parsed.currentStepId || "taxYear",
           completedStepIds: parsed.completedStepIds || [],
           editingSimulationId: parsed.editingSimulationId ?? null,
@@ -293,10 +320,8 @@ function createWizardStore() {
   }
 
   const loadAnswers = (answers: Partial<WizardAnswers>) => {
-    // Rebuild state from existing answers, overlaying loaded answers on top
-    // Do NOT use defaultAnswers as the base - preserve existing field values
-    // This prevents losing values like serviceVouchersAmount (100 -> 98 bug)
-    const mergedAnswers = { ...state.answers, ...answers }
+    // Start from empty answers: a missing answer must never come from another simulation
+    const mergedAnswers = withDefaultAnswers(answers)
     
     // When loading a saved simulation for editing, mark all available steps as completed for visual display
     // This shows the stepper as fully green/completed since the user is editing an existing simulation
@@ -312,6 +337,7 @@ function createWizardStore() {
       completedStepIds: completedStepIds,
       editingSimulationId: state.editingSimulationId,
       lastSavedAnswers: state.lastSavedAnswers,
+      wizardMode: state.wizardMode,
     }
     persist()
     emit()
@@ -346,9 +372,7 @@ function createWizardStore() {
     // If lastSavedAnswers is null, this is a fresh unsaved draft
     if (state.lastSavedAnswers === null) {
       // Check if user has entered any meaningful data
-      return Object.values(state.answers).some(
-        (v) => v !== null && v !== undefined && v !== 0 && v !== ""
-      )
+      return JSON.stringify(state.answers) !== JSON.stringify(defaultAnswers)
     }
 
     // If lastSavedAnswers exists, compare current to saved

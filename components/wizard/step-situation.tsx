@@ -3,11 +3,13 @@
 import { cn } from "@/lib/utils"
 import { User, Users, Heart, UserPlus } from "lucide-react"
 import { MagiHint } from "@/components/wizard/magi-hint"
-import type { HouseholdSituation } from "@/lib/wizard-store"
+import { Checkbox } from "@/components/ui/checkbox"
+import { isCouple, type HouseholdSituation, type WizardAnswers } from "@/lib/wizard-store"
 
 interface StepSituationProps {
-  value: HouseholdSituation
+  answers: WizardAnswers
   onChange: (value: HouseholdSituation) => void
+  onAnswer: (change: Partial<WizardAnswers>) => void
 }
 
 const situations: {
@@ -19,33 +21,61 @@ const situations: {
   {
     value: "Isole",
     label: "Isolé(e)",
-    description: "Vous vivez seul(e)",
+    description: "Célibataire, divorcé(e) ou veuf(ve), avec ou sans enfants",
     icon: User,
   },
   {
     value: "Couple",
-    label: "En couple (un revenu)",
-    description: "Marié(e) ou cohabitant(e) légal(e), un seul revenu",
+    label: "En couple (un salaire)",
+    description: "Marié(e) ou cohabitant(e) légal(e), un seul salaire",
     icon: Users,
   },
   {
     value: "CoupleDeuxRevenus",
-    label: "En couple (deux revenus)",
-    description: "Marié(e) ou cohabitant(e) légal(e), deux revenus",
+    label: "En couple (deux salaires)",
+    description: "Marié(e) ou cohabitant(e) légal(e), deux salaires",
     icon: UserPlus,
   },
   {
     value: "Cohabitant",
     label: "Cohabitation de fait",
-    description: "Vous vivez avec votre partenaire sans statut légal",
+    description: "Vous vivez avec votre partenaire sans statut légal. Chacun fait sa propre déclaration.",
     icon: Heart,
   },
 ]
 
-export function StepSituation({ value, onChange }: StepSituationProps) {
+export function StepSituation({ answers, onChange, onAnswer }: StepSituationProps) {
+  const value = answers.householdSituation
+  const couple = isCouple(answers)
+  const details = [
+    {
+      label: couple ? "Vous avez un handicap lourd reconnu" : "J'ai un handicap lourd reconnu",
+      code: "code 1028",
+      checked: answers.you.severeDisability === true,
+      onChange: (on: boolean) => onAnswer({ you: { ...answers.you, severeDisability: on } }),
+    },
+    ...(couple
+      ? [
+          {
+            label: "Votre partenaire a un handicap lourd reconnu",
+            code: "code 2028",
+            checked: answers.partner.severeDisability === true,
+            onChange: (on: boolean) =>
+              onAnswer({ partner: { ...answers.partner, severeDisability: on } }),
+          },
+          {
+            label: "Vous avez tous les deux 66 ans ou plus",
+            code: undefined,
+            checked: answers.bothAged66,
+            onChange: (on: boolean) => onAnswer({ bothAged66: on }),
+          },
+        ]
+      : []),
+  ]
+
   return (
     <div>
-      <MagiHint message="Je vais vous poser quelques questions rapides pour estimer vos optimisations fiscales. Cela prend moins de 2 minutes." />
+      <MagiHint message="Votre situation familiale change beaucoup le calcul de votre impôt." />
       <h2 className="font-[family-name:var(--font-heading)] text-2xl font-bold text-foreground sm:text-3xl">
         Quelle est votre situation familiale ?
       </h2>
@@ -82,6 +112,21 @@ export function StepSituation({ value, onChange }: StepSituationProps) {
           </button>
         ))}
       </div>
+
+      {value && (
+        <div className="mt-6 space-y-3">
+          {details.map((detail) => (
+            <label key={detail.label} className="flex cursor-pointer items-center gap-3">
+              <Checkbox
+                checked={detail.checked}
+                onCheckedChange={(on) => detail.onChange(on === true)}
+              />
+              <span className="text-sm text-foreground">{detail.label}</span>
+              {detail.code && <span className="text-xs text-muted-foreground">{detail.code}</span>}
+            </label>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

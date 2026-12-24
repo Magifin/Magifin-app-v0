@@ -34,6 +34,7 @@ import {
 import { useAuth } from "@/lib/auth-context"
 import { cn } from "@/lib/utils"
 import type { Simulation } from "@/lib/supabase/types"
+import { useTaxResult } from "@/lib/use-tax-result"
 import { UnsavedSimulationBanner } from "@/components/unsaved-simulation-banner"
 import { formatDeclarationYear } from "@/lib/format-declaration-year"
 import { DashboardHeader } from "@/components/dashboard/header"
@@ -49,6 +50,11 @@ export default function SimulationDetailPage({
 
   const [simulation, setSimulation] = useState<Simulation | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const {
+    result: liveResult,
+    mapping,
+    loading: isComputingTax,
+  } = useTaxResult(simulation?.wizard_answers ?? null)
   const [error, setError] = useState<string | null>(null)
   const [isDuplicating, setIsDuplicating] = useState(false)
   const [renameDialogOpen, setRenameDialogOpen] = useState(false)
@@ -207,7 +213,7 @@ export default function SimulationDetailPage({
     )
   }
 
-  if (isLoading) {
+  if (isLoading || isComputingTax) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
         <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
@@ -229,7 +235,9 @@ export default function SimulationDetailPage({
     )
   }
 
-  const { tax_result, wizard_answers } = simulation
+  const { wizard_answers } = simulation
+  // Calculated again with the current rules; the saved result is only a fallback
+  const tax_result = liveResult ?? simulation.tax_result
 
   return (
     <div>
@@ -262,6 +270,15 @@ export default function SimulationDetailPage({
           </h2>
         </div>
 
+        {!liveResult && (
+          <p className="mb-6 rounded-lg border border-amber-500/40 bg-amber-500/5 p-4 text-sm text-foreground">
+            Ancien résultat, calculé avant la mise à jour des règles fiscales.{" "}
+            {mapping && mapping.status !== "ready"
+              ? mapping.message
+              : "Le nouveau calcul n'a pas pu être effectué."}
+          </p>
+        )}
+
         {/* Fiscal summary - 2 rows */}
         <div className="space-y-6">
           {/* Row 1: Main metrics */}
@@ -273,7 +290,7 @@ export default function SimulationDetailPage({
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-muted-foreground">Optimisations appliquées</dt>
+              <dt className="text-xs text-muted-foreground">Avantages appliqués</dt>
               <dd className="mt-1 font-[family-name:var(--font-heading)] text-lg font-semibold text-accent">
                 −{formatMoney(tax_result.appliedOptimizations.total)}
               </dd>
@@ -337,35 +354,6 @@ export default function SimulationDetailPage({
         </div>
       </div>
 
-      {/* Optimization Items from saved simulation */}
-      {tax_result.items && tax_result.items.length > 0 && (
-        <div className="mt-6 rounded-2xl border border-border bg-card p-6 shadow-sm">
-          <h2 className="mb-4 font-[family-name:var(--font-heading)] font-bold text-card-foreground">
-            Optimisations identifiées
-          </h2>
-          <div className="flex flex-col gap-3">
-            {tax_result.items.filter((item: { available: boolean }) => item.available).map((item: { key: string; label: string; details: string; savingsMin: number; savingsMax: number }) => (
-              <div
-                key={item.key}
-                className="flex items-start justify-between gap-4 rounded-lg border border-border/60 bg-muted/20 p-4"
-              >
-                <div className="flex-1">
-                  <p className="font-medium text-card-foreground">{item.label}</p>
-                  <p className="mt-1 text-sm text-muted-foreground">{item.details}</p>
-                </div>
-                <div className="text-right">
-                  <p className="font-[family-name:var(--font-heading)] text-sm font-semibold text-accent">
-                    {item.savingsMin === item.savingsMax
-                      ? formatMoney(item.savingsMin)
-                      : `${formatMoney(item.savingsMin)} - ${formatMoney(item.savingsMax)}`}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
       {/* Wizard Answers Summary */}
       <div className="mt-6 rounded-2xl border border-border bg-card p-6 shadow-sm">
         <h2 className="mb-4 font-[family-name:var(--font-heading)] font-bold text-card-foreground">
@@ -390,7 +378,7 @@ export default function SimulationDetailPage({
           )}
           {wizard_answers.annualGrossIncome > 0 && (
             <div>
-              <dt className="text-xs text-muted-foreground">Revenu brut annuel</dt>
+              <dt className="text-xs text-muted-foreground">Salaire imposable</dt>
               <dd className="mt-1 text-sm font-medium text-card-foreground">
                 {formatMoney(wizard_answers.annualGrossIncome)}
               </dd>
@@ -437,7 +425,7 @@ export default function SimulationDetailPage({
           {/* Group 1: Navigation actions */}
           <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
             <Button variant="outline" asChild>
-              <Link href={`/wizard?resume=${btoa(JSON.stringify(simulation.wizard_answers))}&simulationId=${id}`}>
+              <Link href={`/wizard?resume=${encodeURIComponent(btoa(JSON.stringify(simulation.wizard_answers)))}&simulationId=${id}`}>
                 <Calculator className="mr-2 h-4 w-4" />
                 Modifier
               </Link>

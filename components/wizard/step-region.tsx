@@ -68,6 +68,12 @@ export function StepRegion({ value, onChange }: StepRegionProps) {
           </button>
         ))}
       </div>
+
+      {value !== null && value !== "Wallonie" && (
+        <p className="mt-6 rounded-xl border border-border bg-muted/40 p-4 text-sm text-foreground">
+          Magifin commence par la Wallonie. Le calcul pour votre région n&apos;est pas encore disponible.
+        </p>
+      )}
     </div>
   )
 }

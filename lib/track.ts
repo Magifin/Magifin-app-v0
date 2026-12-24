@@ -11,6 +11,9 @@ export type TrackEvent =
   | "wizard_started"
   | "wizard_view_results_clicked"
   | "account_created"
+  | "user_logged_in"
+  | "user_signed_up"
+  | "simulation_saved"
 
 export function track(eventName: TrackEvent, payload?: Record<string, unknown>) {
   if (typeof window === "undefined") return

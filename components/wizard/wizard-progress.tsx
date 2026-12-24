@@ -29,7 +29,7 @@ export function WizardProgress({
 
   return (
     <div className="border-b border-border/50 bg-card px-6 py-6">
-      <div className="mx-auto max-w-3xl">
+      <div className="mx-auto max-w-5xl">
         {/* Progress bar */}
         <div className="mb-4 h-1.5 w-full overflow-hidden rounded-full bg-muted">
           <div
@@ -39,7 +39,7 @@ export function WizardProgress({
         </div>
 
         {/* Step labels - hidden on mobile, shown on desktop */}
-        <div className="hidden items-center justify-between gap-1 sm:flex">
+        <div className="hidden items-start sm:flex">
           {steps.map((step, i) => {
             const isCompleted = completedStepIds.includes(step.id)
             const isCurrent = step.id === currentStepId
@@ -51,7 +51,7 @@ export function WizardProgress({
                 onClick={() => clickable && onStepClick(step.id)}
                 disabled={!clickable}
                 className={cn(
-                  "flex items-center gap-2 rounded-md px-1.5 py-1 transition-colors",
+                  "flex min-w-0 flex-1 flex-col items-center gap-1.5 rounded-md py-1 transition-colors",
                   clickable
                     ? "cursor-pointer hover:bg-muted/50"
                     : "cursor-not-allowed opacity-60"
@@ -61,6 +61,7 @@ export function WizardProgress({
                 <div
                   className={cn(
                     "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-medium transition-colors",
+                    isCurrent && "ring-2 ring-primary ring-offset-2 ring-offset-card",
                     isCompleted
                       ? "bg-primary text-primary-foreground"
                       : "bg-muted text-muted-foreground"
@@ -74,10 +75,8 @@ export function WizardProgress({
                 </div>
                 <span
                   className={cn(
-                    "text-xs font-medium truncate max-w-[80px]",
-                    isCompleted
-                      ? "text-foreground"
-                      : "text-muted-foreground"
+                    "text-center text-[11px] leading-tight text-foreground",
+                    isCurrent ? "font-bold" : "hidden font-medium lg:inline",
                   )}
                 >
                   {step.shortTitle}
