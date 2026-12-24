@@ -196,15 +196,17 @@ function replacementReduction(
   )
 }
 
-/** Special social security contribution, on the income of the household */
-function socialContribution(taxable: number, rule: RuleBook): number {
-  const from = rule("social_contribution_from")
-  const middle = rule("social_contribution_middle")
-  const first = positive(Math.min(taxable, middle) - from) * rule("social_contribution_rate_1")
-  const second =
-    positive(Math.min(taxable, rule("social_contribution_to")) - middle) *
-    rule("social_contribution_rate_2")
-  return Math.min(first + second, rule("social_contribution_max"))
+/**
+ * Special social security contribution, on the taxable income of the household.
+ * People taxed alone and couples taxed together each have their own scale.
+ */
+function socialContribution(taxable: number, single: boolean, rule: RuleBook): number {
+  const scale = single ? "social_single" : "social_couple"
+  const step = [5, 4, 3, 2, 1].find((i) => taxable > rule(`${scale}_from_${i}`))
+  if (!step) return 0
+  const excess = taxable - rule(`${scale}_from_${step}`)
+  const amount = rule(`${scale}_base_${step}`) + excess * rule(`${scale}_rate_${step}`)
+  return Math.min(amount, rule(`${scale}_base_5`))
 }
 
 /**
@@ -568,7 +570,7 @@ function computeWithShare(input: HouseholdInput, rule: RuleBook, share: number):
 
   const totalTax = incomeTax + municipalTax + investmentTax - sum(Object.values(refundableCredits))
   const taxWithheld = sum(people.map((p) => positive(p.taxWithheld)))
-  const contribution = people.some((p) => p.salary > 0) ? socialContribution(totalTaxable, rule) : 0
+  const contribution = people.some((p) => p.salary > 0) ? socialContribution(totalTaxable, single, rule) : 0
   const contributionWithheld = sum(people.map((p) => positive(p.socialContributionWithheld)))
 
   const hasReplacement = incomes.some(
