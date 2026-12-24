@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { ArrowRight, Shield, Lock, Sparkles, LayoutDashboard, Calculator } from "lucide-react"
+import { ArrowRight, Shield, Lock, Sparkles, LayoutDashboard, Calculator, FileUp } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/lib/auth-context"
 
@@ -57,6 +57,14 @@ export function Hero() {
             </>
           )}
         </div>
+
+        <Link
+          href="/import"
+          className="mt-5 inline-flex items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline"
+        >
+          <FileUp className="h-4 w-4" />
+          Gagner du temps avec ma déclaration MyMinfin
+        </Link>
 
         <p className="mt-6 max-w-lg text-xs leading-relaxed text-muted-foreground/70" suppressHydrationWarning>
           Estimation indicative basée sur les informations fournies. Magifin ne remplace pas un conseiller fiscal. Vérifiez toujours votre déclaration avant envoi.

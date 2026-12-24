@@ -1,4 +1,4 @@
-import type { WizardAnswers } from "@/lib/wizard/answers"
+import type { HouseholdAmount } from "@/lib/wizard/import"
 import type { PersonFieldId } from "@/lib/wizard/person-fields"
 
 /*
@@ -50,12 +50,8 @@ export const PERSON_CODES: Partial<Record<PersonFieldId, number[]>> = {
   businessLoanLost: [3389],
 }
 
-type HouseholdKey = {
-  [K in keyof WizardAnswers]: WizardAnswers[K] extends number ? K : never
-}[keyof WizardAnswers]
-
 /** Asked once for the whole household */
-export const HOUSEHOLD_CODES: Partial<Record<HouseholdKey, { codes: number[]; label: string }>> = {
+export const HOUSEHOLD_CODES: Partial<Record<HouseholdAmount, { codes: number[]; label: string }>> = {
   children: { codes: [1030], label: "Enfants à charge" },
   childrenDisabled: { codes: [1031], label: "Dont enfants avec un handicap grave" },
   childrenUnderThree: { codes: [1038], label: "Dont enfants de moins de 3 ans, sans frais de garde" },
@@ -76,6 +72,8 @@ export const BOX = {
   widowed: 1010,
   partnerDiedThisYear: 1011,
   separated: 1018,
+  /** "Non": no other adult lives with this parent and the children */
+  noOtherAdult: 1101,
   severeDisability: 1028,
   partnerSevereDisability: 2028,
 } as const
@@ -86,6 +84,9 @@ export const OWN_HOME_LOAN_CODES = [
 ]
 export const OTHER_HOME_LOAN_CODES = [1358]
 export const OWN_CADASTRAL_INCOME_CODE = 3100
+
+/** Salary of these countries that is exempt in Belgium still counts for the municipal tax */
+export const NEIGHBOURS = /allemagne|france|luxembourg|pays-bas/i
 
 /** Numbers without cents. All other codes, except the boxes, are amounts in euros. */
 export const COUNT_CODES = new Set([

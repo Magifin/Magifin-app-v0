@@ -3,6 +3,7 @@ import { BOX, COUNT_CODES } from "./fields"
 export interface TaxFormCodes {
   /** 2027 is the income of 2026. Null when the document does not say. */
   filingYear: number | null
+  region: "Wallonie" | "Bruxelles" | "Flandre" | null
   /** A ticked box is 1 */
   values: Map<number, number>
   /** Found, but with a wrong check number or with two different amounts. Never used. */
@@ -56,5 +57,11 @@ export function readTaxFormCodes(source: string): TaxFormCodes {
   for (const code of unsure) values.delete(code)
 
   const year = text.match(/exercice\s+d.imposition\s+(20\d\d)/i)
-  return { filingYear: year ? Number(year[1]) : null, values, unsure: [...unsure] }
+  const region = text.match(/région\s+(wallonne|flamande|de\s+bruxelles)/i)?.[1].toLowerCase()
+  return {
+    filingYear: year ? Number(year[1]) : null,
+    region: !region ? null : region === "wallonne" ? "Wallonie" : region === "flamande" ? "Flandre" : "Bruxelles",
+    values,
+    unsure: [...unsure],
+  }
 }

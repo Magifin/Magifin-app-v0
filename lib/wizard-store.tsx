@@ -167,6 +167,20 @@ function createWizardStore() {
     emit()
   }
 
+  /** Starts a new simulation from answers that were already checked, at the first open question */
+  const startFrom = (answers: WizardAnswers, stepId: string) => {
+    isHydrated = true
+    state = {
+      ...defaultState,
+      answers,
+      currentStepId: stepId,
+      completedStepIds: answers.importedSteps,
+      ownerId: currentUser ?? null,
+    }
+    persist()
+    emit()
+  }
+
   /** Opens a saved simulation in the wizard, at one question */
   const editSimulation = (
     saved: { id: string; savedAt: string; answers: Partial<WizardAnswers> },
@@ -240,6 +254,7 @@ function createWizardStore() {
     subscribe,
     hydrate,
     setUser,
+    startFrom,
     editSimulation,
     setAnswer,
     goToStep,

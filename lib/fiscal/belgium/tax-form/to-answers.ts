@@ -1,5 +1,7 @@
-import { withDefaultAnswers, type WizardAnswers } from "@/lib/wizard/answers"
-import { firstPerson, peopleOf } from "@/lib/wizard/people"
+import { formatAmount } from "@/lib/amount"
+import type { ForeignRow } from "@/lib/tax-form/extract"
+import type { WizardAnswers } from "@/lib/wizard/answers"
+import type { HouseholdAmount, ImportedAnswers } from "@/lib/wizard/import"
 import {
   EXPENSE_FIELDS,
   OTHER_EXPENSE_FIELDS,
@@ -14,31 +16,13 @@ import {
 import {
   BOX,
   HOUSEHOLD_CODES,
+  NEIGHBOURS,
   OTHER_HOME_LOAN_CODES,
   OWN_CADASTRAL_INCOME_CODE,
   OWN_HOME_LOAN_CODES,
   PERSON_CODES,
 } from "./fields"
 import type { TaxFormCodes } from "./read-codes"
-
-/** A line of the screen "Is this correct?" */
-export interface FoundAnswer {
-  label: string
-  value: number
-  unit: "€" | "titres" | "nombre"
-  person: "you" | "partner" | null
-  stepId: string
-}
-
-export interface ImportedAnswers {
-  /** Only what the document says. A question that is not in here is still to be asked. */
-  answers: Partial<WizardAnswers>
-  found: FoundAnswer[]
-  /** Questions the document answers only in part, with the reason */
-  toCheck: { stepId: string; message: string }[]
-  /** Codes with a value that Magifin does not use yet, or could not read with certainty */
-  notUsed: number[]
-}
 
 const FIELDS: { stepId: string; fields: PersonField[] }[] = [
   { stepId: "revenu", fields: SALARY_FIELDS },
@@ -48,24 +32,28 @@ const FIELDS: { stepId: string; fields: PersonField[] }[] = [
   { stepId: "otherProperty", fields: PROPERTY_FIELDS },
   { stepId: "expenses", fields: [...EXPENSE_FIELDS, ...OTHER_EXPENSE_FIELDS] },
 ]
+const PEOPLE = ["you", "partner"] as const
+/** The codes of the partner are this much higher */
 const PARTNER = 1000
+const SALARY = PERSON_CODES.salary![0]
+const CONTRIBUTION = PERSON_CODES.socialContributionWithheld![0]
+/** In euros, well above the legal yearly maximum of about 731 euros for a household */
+const MAX_SPECIAL_CONTRIBUTION = 1000
 
-/** Turns the codes of a tax return into answers of the questionnaire */
-export function toWizardAnswers({ filingYear, values, unsure }: TaxFormCodes): ImportedAnswers {
-  const draft = withDefaultAnswers({})
-  const answers: Partial<WizardAnswers> = {}
-  const found: FoundAnswer[] = []
+/** Turns the codes of a tax return into answers of the questionnaire. Never guesses: what is not clear stays a question. */
+export function toImportedAnswers(
+  { filingYear, region, values, unsure }: TaxFormCodes,
+  foreign: ForeignRow[] = [],
+): ImportedAnswers {
+  const choices: Partial<WizardAnswers> = {}
+  const facts: ImportedAnswers["facts"] = []
+  const amounts: ImportedAnswers["amounts"] = []
   const toCheck: ImportedAnswers["toCheck"] = []
   const used = new Set<number>()
 
-  const set = <K extends keyof WizardAnswers>(key: K, value: WizardAnswers[K]) => {
-    draft[key] = value
-    answers[key] = value
-  }
   const isTicked = (code: number) => {
-    if (!values.has(code)) return false
     used.add(code)
-    return true
+    return values.has(code)
   }
   /** Undefined when none of the codes is filled in */
   const total = (codes: number[]) => {
@@ -74,56 +62,63 @@ export function toWizardAnswers({ filingYear, values, unsure }: TaxFormCodes): I
     return filled.length ? filled.reduce((sum, code) => sum + values.get(code)!, 0) : undefined
   }
 
-  if (filingYear) set("taxYear", filingYear)
-
-  // Household
-  const hasPartner = isTicked(BOX.couple)
-  const isSeparated = isTicked(BOX.separated)
-  const isWidowed = isTicked(BOX.widowed)
-  const partnerDied = isTicked(BOX.partnerDiedThisYear)
-  const partnerSalary = values.get(PERSON_CODES.salary![0] + PARTNER) ?? 0
-  if (hasPartner && !isSeparated) {
-    set("householdSituation", partnerSalary > 0 ? "CoupleDeuxRevenus" : "Couple")
-    if (isTicked(BOX.marriedThisYear)) set("marriedThisYear", true)
-  } else if (isTicked(BOX.single) || isWidowed || isSeparated) {
-    set("householdSituation", "Isole")
+  if (region) {
+    choices.region = region
+    facts.push({ label: "Région", value: region, stepId: "region" })
   }
-  if (isSeparated || partnerDied) {
+
+  // Salary that was already taxed abroad is included in the salary on the form
+  const foreignSalary = { you: { neighbour: 0, other: 0 }, partner: { neighbour: 0, other: 0 } }
+  for (const row of foreign) {
+    const person = PEOPLE.find((_, index) => row.code === SALARY + index * PARTNER)
+    if (person && row.isExempt) foreignSalary[person][NEIGHBOURS.test(row.country) ? "neighbour" : "other"] += row.amount
+  }
+  const otherForeign = foreign.filter((row) => !row.isExempt || (row.code !== SALARY && row.code !== SALARY + PARTNER))
+  if (otherForeign.length) {
+    const countries = [...new Set(otherForeign.map((row) => row.country))].join(", ")
     toCheck.push({
-      stepId: "situation",
-      message: "Votre situation a peut-être changé pendant l'année. Vérifiez votre situation familiale.",
+      stepId: "otherIncome",
+      message: `Le document contient d'autres revenus de l'étranger (${countries}). Vérifiez comment ils sont repris.`,
     })
   }
 
   // Amounts of each person
-  const people = peopleOf(draft, set)
-  const change = { you: people.onYouChange, partner: people.onPartnerChange }
   for (const { stepId, fields } of FIELDS) {
     for (const field of fields) {
-      for (const person of ["you", "partner"] as const) {
-        const codes = PERSON_CODES[field.id as PersonFieldId] ?? []
-        const value = total(person === "you" ? codes : codes.map((code) => code + PARTNER))
+      for (const [index, person] of PEOPLE.entries()) {
+        const { neighbour, other } = foreignSalary[person]
+        let value = total((PERSON_CODES[field.id] ?? []).map((code) => code + index * PARTNER))
+        if (field.id === "salary" && value !== undefined && neighbour + other > 0) {
+          value = Math.max(0, Math.round((value - neighbour - other) * 100) / 100) || undefined
+        }
+        if (field.id === "foreignSalaryNeighbour") value = neighbour || undefined
+        if (field.id === "foreignSalaryOther") value = other || undefined
         if (value === undefined) continue
-        change[person](field.id, value)
         const unit = field.unit === "titres" ? "titres" : "€"
-        found.push({ label: field.label, value, unit, person, stepId })
+        amounts.push({ label: field.label, value, unit, slot: { person, field: field.id }, stepId })
       }
     }
   }
-  if (isTicked(BOX.severeDisability)) set("you", { ...draft.you, severeDisability: true })
-  if (isTicked(BOX.partnerSevereDisability)) set("partner", { ...draft.partner, severeDisability: true })
+  const has = (person: "you" | "partner", ...ids: PersonFieldId[]) =>
+    amounts.some(({ slot, value }) => "field" in slot && slot.person === person && ids.includes(slot.field) && value > 0)
 
-  const has = (...ids: PersonFieldId[]) =>
-    ids.some((id) => (firstPerson(draft)[id] ?? draft.partner[id] ?? 0) > 0)
-  if (has("salary")) set("status", "Salarie")
-  else if (has("pension")) set("status", "Retraite")
-  if (has("serviceVouchers")) set("serviceVouchers", "Oui")
-  if (has("pensionSavings")) set("pensionSaving", "Oui")
-  if (has("otherCadastralIncome", "businessCadastralIncome", "businessRent")) set("hasOtherProperty", "Oui")
-  if (has("commutingOther")) {
+  if (has("you", "salary", "foreignSalaryNeighbour", "foreignSalaryOther")) choices.status = "Salarie"
+  else if (has("you", "pension")) choices.status = "Retraite"
+  if (choices.status) {
+    facts.push({ label: "Statut", value: choices.status === "Salarie" ? "Salarié(e)" : "Retraité(e)", stepId: "status" })
+  }
+  if (has("you", "commutingOther") || has("partner", "commutingOther")) {
     toCheck.push({
       stepId: "otherIncome",
-      message: "Vos trajets domicile-travail : indiquez s'il s'agit de transports en commun, qui sont exonérés en entier.",
+      message: "Trajets domicile-travail : indiquez s'il s'agit de transports en commun, qui sont exonérés en entier.",
+    })
+  }
+
+  const contribution = Math.max(...PEOPLE.map((_, index) => values.get(CONTRIBUTION + index * PARTNER) ?? 0))
+  if (contribution > MAX_SPECIAL_CONTRIBUTION) {
+    toCheck.push({
+      stepId: "revenu",
+      message: `Cotisation spéciale : ${formatAmount(contribution)} € semble trop élevé. Vérifiez ce montant sur votre fiche 281.10.`,
     })
   }
 
@@ -131,32 +126,71 @@ export function toWizardAnswers({ filingYear, values, unsure }: TaxFormCodes): I
   for (const [key, { codes, label }] of Object.entries(HOUSEHOLD_CODES)) {
     const value = total(codes)
     if (value === undefined) continue
-    set(key as "children", value)
-    const isMoney = key === "childcareCost" || key === "donations"
     const stepId = key === "childcareCost" ? "childcare" : key === "donations" ? "expenses" : "children"
-    found.push({ label, value, unit: isMoney ? "€" : "nombre", person: null, stepId })
+    const unit = stepId === "children" ? "nombre" : "€"
+    amounts.push({ label, value, unit, slot: { household: key as HouseholdAmount }, stepId })
+    if (stepId === "childcare") toCheck.push({ stepId, message: "Garde d'enfants : indiquez le nombre de jours." })
   }
-  if (draft.childcareCost > 0) {
-    set("childcare", "Oui")
-    toCheck.push({ stepId: "childcare", message: "Indiquez le nombre de jours de garde." })
+
+  // Family situation
+  const isSeparated = isTicked(BOX.separated)
+  const isWidowed = isTicked(BOX.widowed)
+  const isCouple = isTicked(BOX.couple) && !isSeparated
+  const isSingle = isTicked(BOX.single) || isWidowed || isSeparated
+  const hasChildren = (total([...HOUSEHOLD_CODES.children!.codes, ...HOUSEHOLD_CODES.sharedChildren!.codes]) ?? 0) > 0
+  const isAlone = isTicked(BOX.noOtherAdult) || !hasChildren
+  if (isCouple) {
+    choices.householdSituation = has("partner", "salary") ? "CoupleDeuxRevenus" : "Couple"
+    choices.marriedThisYear = isTicked(BOX.marriedThisYear)
+    facts.push({ label: "Situation familiale", value: "Marié(e) ou cohabitant(e) légal(e)", stepId: "situation" })
+  } else if (isSingle && isAlone) {
+    choices.householdSituation = "Isole"
+    facts.push({ label: "Situation familiale", value: "Isolé(e)", stepId: "situation" })
+  } else if (isSingle) {
+    toCheck.push({
+      stepId: "situation",
+      message: "Situation familiale : indiquez si vous vivez seul(e) avec vos enfants ou avec un(e) partenaire.",
+    })
+  }
+  if (isSeparated || isTicked(BOX.partnerDiedThisYear)) {
+    toCheck.push({ stepId: "situation", message: "Votre situation familiale a peut-être changé. Vérifiez votre choix." })
+  }
+  if (isTicked(BOX.severeDisability)) {
+    choices.you = { severeDisability: true }
+    facts.push({ label: "Handicap lourd reconnu", value: "Vous", stepId: "situation" })
+  }
+  if (isTicked(BOX.partnerSevereDisability)) {
+    choices.partner = { severeDisability: true }
+    facts.push({ label: "Handicap lourd reconnu", value: "Partenaire", stepId: "situation" })
   }
 
   // Home. The payments are asked again, because the form does not give the year of the loan.
   const both = (codes: number[]) => codes.flatMap((code) => [code, code + PARTNER])
-  const isFilled = (codes: number[]) => both(codes).filter((code) => values.has(code)).length > 0
-  const ownHomeLoan = isFilled(OWN_HOME_LOAN_CODES)
-  const otherHomeLoan = isFilled(OTHER_HOME_LOAN_CODES)
+  const ownHome = total(both(OWN_HOME_LOAN_CODES))
+  const otherHome = total(both(OTHER_HOME_LOAN_CODES))
   const cadastralIncome = total(both([OWN_CADASTRAL_INCOME_CODE]))
-  if (cadastralIncome !== undefined) set("ownCadastralIncome", cadastralIncome)
-  if (ownHomeLoan || otherHomeLoan) {
-    set("housingStatus", "ProprietaireAvecPret")
-    set("hasMortgagePayments", "Oui")
-    set("propertyUse", ownHomeLoan ? "HabitationPropreUnique" : "Autre")
+  if (cadastralIncome !== undefined) choices.ownCadastralIncome = cadastralIncome
+  if (ownHome || otherHome) {
+    choices.housingStatus = "ProprietaireAvecPret"
+    choices.hasMortgagePayments = "Oui"
+    choices.propertyUse = ownHome ? "HabitationPropreUnique" : "Autre"
+    facts.push(
+      { label: "Logement", value: "Propriétaire, avec un prêt", stepId: "housing" },
+      { label: "Bien financé par le prêt", value: ownHome ? "Habitation propre" : "Autre bien", stepId: "propertyUse" },
+    )
     toCheck.push({
       stepId: "mortgage",
-      message: "Indiquez l'année de votre prêt et les montants de votre attestation fiscale.",
+      message: `Prêt hypothécaire : le document indique ${formatAmount((ownHome ?? 0) + (otherHome ?? 0))} €. Indiquez l'année du prêt et les montants de votre attestation.`,
     })
   }
 
-  return { answers, found, toCheck, notUsed: [...values.keys()].filter((code) => !used.has(code)).concat(unsure) }
+  return {
+    filingYear,
+    choices,
+    facts,
+    amounts,
+    toCheck,
+    notUsed: [...values].filter(([code, value]) => !used.has(code) && value > 0).map(([, value]) => value),
+    unsure: unsure.length,
+  }
 }

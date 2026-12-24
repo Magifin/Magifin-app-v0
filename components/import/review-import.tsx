@@ -1,0 +1,216 @@
+"use client"
+
+import { useState } from "react"
+import { useRouter } from "next/navigation"
+import { AlertCircle, ArrowRight, Check } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
+import { AmountInput } from "@/components/wizard/amount-input"
+import { formatAmount } from "@/lib/amount"
+import { getAvailableTaxYears } from "@/lib/fiscal/tax-year"
+import { cn } from "@/lib/utils"
+import { wizardStore } from "@/lib/wizard-store"
+import { confirmImport, reviewLines, stepTitle, type ImportedAnswers, type ReviewLine } from "@/lib/wizard/import"
+
+const PERSON = { you: "vous", partner: "partenaire" }
+
+export function ReviewImport({ imported, onRestart }: { imported: ImportedAnswers; onRestart: () => void }) {
+  const router = useRouter()
+  // An older return can prepare a newer one, never the other way around
+  const years = getAvailableTaxYears().filter((year) => imported.filingYear === null || year >= imported.filingYear)
+  const [taxYear, setTaxYear] = useState(years[0])
+  const [lines, setLines] = useState(() => reviewLines(imported, years[0]))
+  /** Questions of the family or home situation that need a new answer */
+  const [changed, setChanged] = useState<string[]>([])
+
+  if (!years.length) {
+    return (
+      <div className="text-center">
+        <p className="text-foreground">
+          Magifin ne calcule pas encore la déclaration {imported.filingYear}. Choisissez un document plus ancien.
+        </p>
+        <Button className="mt-6" onClick={onRestart}>
+          Choisir un autre document
+        </Button>
+      </div>
+    )
+  }
+
+  const isSameYear = imported.filingYear === taxYear
+  const { openSteps } = confirmImport(imported, taxYear, lines, changed)
+  const hasPartner = lines.some((line) => "person" in line.slot && line.slot.person === "partner")
+  const change = (changed: ReviewLine, current: number | undefined) =>
+    setLines((all) => all.map((line) => (line === changed ? { ...line, current } : line)))
+
+  const confirm = () => {
+    const { answers, openSteps: open } = confirmImport(imported, taxYear, lines, changed)
+    wizardStore.startFrom(answers, open[0] ?? "expenses")
+    router.push("/wizard")
+  }
+
+  const sections = [
+    { title: isSameYear ? "Vos montants" : "Est-ce toujours correct ?", lines: lines.filter((l) => l.previous === undefined) },
+    { title: `Vos nouveaux montants de ${taxYear - 1}`, lines: lines.filter((l) => l.previous !== undefined) },
+  ].filter((section) => section.lines.length > 0)
+
+  return (
+    <div>
+      <h1 className="font-[family-name:var(--font-heading)] text-2xl font-bold text-foreground sm:text-3xl">
+        {isSameYear ? "Est-ce correct ?" : "Qu'est-ce qui a changé ?"}
+      </h1>
+      <p className="mt-2 text-muted-foreground">
+        {imported.filingYear
+          ? `Votre document : déclaration ${imported.filingYear}, revenus de ${imported.filingYear - 1}.`
+          : "Votre document n'indique pas son année."}{" "}
+        {isSameYear
+          ? "Corrigez ce qui n'est pas juste."
+          : "Nous gardons votre situation. Les montants de l'époque servent de rappel."}
+      </p>
+
+      <fieldset className="mt-6">
+        <legend className="text-sm font-semibold text-foreground">Quelle déclaration préparez-vous ?</legend>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {years.map((year) => (
+            <label
+              key={year}
+              className={cn(
+                "cursor-pointer rounded-lg border px-4 py-2 text-sm font-medium has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary",
+                year === taxYear ? "border-primary bg-primary/5 text-foreground" : "border-border text-muted-foreground",
+              )}
+            >
+              <input
+                type="radio"
+                name="taxYear"
+                className="sr-only"
+                checked={year === taxYear}
+                onChange={() => {
+                  setTaxYear(year)
+                  setLines(reviewLines(imported, year))
+                }}
+              />
+              Déclaration {year}, revenus de {year - 1}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      {imported.facts.length > 0 && (
+        <section className="mt-6 rounded-xl border border-border bg-card p-5">
+          <h2 className="font-semibold text-foreground">Votre situation</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {isSameYear ? "Cochez ce qui n'est pas juste" : "Cochez ce qui a changé"} : nous vous poserons à nouveau la question.
+          </p>
+          <div className="mt-2 divide-y divide-border">
+            {imported.facts.map(({ label, value, stepId }) => (
+              <div key={`${label} ${value}`} className="flex items-center justify-between gap-4 py-3 text-sm">
+                <div>
+                  <p className="text-xs text-muted-foreground">{label}</p>
+                  <p className="font-medium text-foreground">{value}</p>
+                </div>
+                <label className="flex shrink-0 cursor-pointer items-center gap-2 text-foreground">
+                  <Checkbox
+                    aria-label={`${label} : a changé`}
+                    checked={changed.includes(stepId)}
+                    onCheckedChange={(on) =>
+                      setChanged((ids) => (on === true ? [...ids, stepId] : ids.filter((id) => id !== stepId)))
+                    }
+                  />
+                  {isSameYear ? "À corriger" : "A changé"}
+                </label>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {sections.map((section) => (
+        <section key={section.title} className="mt-6 rounded-xl border border-border bg-card p-5">
+          <h2 className="font-semibold text-foreground">{section.title}</h2>
+          {section.lines.some((line) => line.previous !== undefined) && (
+            <p className="mt-1 text-sm text-muted-foreground">
+              Laissez vide ce que vous ne savez pas encore : nous vous le demanderons ensuite.
+            </p>
+          )}
+          <div className="mt-2 divide-y divide-border">
+            {section.lines.map((line) => {
+              const person = "person" in line.slot ? line.slot.person : null
+              const name = hasPartner && person ? `${line.label} (${PERSON[person]})` : line.label
+              return (
+                <div key={name} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                  <div className="min-w-0 flex-1 basis-52">
+                    <p className="text-sm font-medium text-foreground">{name}</p>
+                    {line.previous !== undefined && (
+                      <p className="text-xs text-muted-foreground">
+                        Dans votre document : {formatAmount(line.previous)} {line.unit === "nombre" ? "" : line.unit}
+                        {line.current === undefined && (
+                          <button
+                            type="button"
+                            onClick={() => change(line, line.previous)}
+                            className="ml-2 font-medium text-primary underline-offset-4 hover:underline"
+                          >
+                            Reprendre
+                          </button>
+                        )}
+                      </p>
+                    )}
+                  </div>
+                  <AmountInput
+                    value={line.current}
+                    onChange={(value) => change(line, value)}
+                    unit={line.unit === "nombre" ? "" : line.unit}
+                    integer={line.unit !== "€"}
+                    aria-label={name}
+                  />
+                </div>
+              )
+            })}
+          </div>
+        </section>
+      ))}
+
+      {(imported.toCheck.length > 0 || imported.notUsed.length > 0 || imported.unsure > 0) && (
+        <section className="mt-6 rounded-xl border border-accent/40 bg-accent/5 p-5">
+          <h2 className="flex items-center gap-2 font-semibold text-foreground">
+            <AlertCircle className="h-4 w-4 text-accent" />
+            À vérifier
+          </h2>
+          <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-foreground">
+            {imported.toCheck.map(({ message }) => (
+              <li key={message}>{message}</li>
+            ))}
+            {imported.notUsed.length > 0 && (
+              <li>
+                Magifin ne reprend pas encore ces montants :{" "}
+                {imported.notUsed.map((value) => `${formatAmount(value)} €`).join(", ")}.
+              </li>
+            )}
+            {imported.unsure > 0 && (
+              <li>
+                {imported.unsure === 1 ? "Une valeur n'a" : `${imported.unsure} valeurs n'ont`} pas pu être lue
+                {imported.unsure === 1 ? "" : "s"} avec certitude. Nous vous poserons la question.
+              </li>
+            )}
+          </ul>
+        </section>
+      )}
+
+      <section className="mt-6 rounded-xl border border-border bg-card p-5">
+        <h2 className="flex items-center gap-2 font-semibold text-foreground">
+          <Check className="h-4 w-4 text-accent" />
+          Il restera {openSteps.length} {openSteps.length === 1 ? "question" : "questions"}
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">{openSteps.map(stepTitle).join(" · ")}</p>
+      </section>
+
+      <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
+        <Button variant="ghost" onClick={onRestart}>
+          Choisir un autre document
+        </Button>
+        <Button onClick={confirm}>
+          {isSameYear ? "Oui, c'est correct" : "Continuer"}
+          <ArrowRight className="ml-2 h-4 w-4" />
+        </Button>
+      </div>
+    </div>
+  )
+}
