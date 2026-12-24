@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import Link from "next/link"
 import { AlertCircle, ArrowRight, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { useIsSavingDraft } from "@/components/dashboard/draft-saver"
 import { buildResumeUrl } from "@/lib/resume-url"
 import { useWizard, wizardStore } from "@/lib/wizard-store"
 
@@ -17,6 +18,7 @@ import { useWizard, wizardStore } from "@/lib/wizard-store"
  */
 export function UnsavedSimulationBanner() {
   const { state, hasUnsavedChanges, resetWizard } = useWizard()
+  const isSaving = useIsSavingDraft()
   const [isHydrated, setIsHydrated] = useState(false)
   const [isDismissed, setIsDismissed] = useState(false)
 
@@ -28,7 +30,7 @@ export function UnsavedSimulationBanner() {
   }, [])
 
   // Only show banner if there's a REAL unsaved draft and it hasn't been dismissed
-  const hasUnsavedDraft = isHydrated && hasUnsavedChanges() && !isDismissed
+  const hasUnsavedDraft = isHydrated && hasUnsavedChanges() && !isDismissed && !isSaving
 
   if (!hasUnsavedDraft) {
     return null
@@ -41,11 +43,7 @@ export function UnsavedSimulationBanner() {
     setIsDismissed(true)
   }
 
-  // The last question was already answered: go back to the results
-  const resumeHref =
-    state.currentStepId === "taxYear" && state.completedStepIds.length > 0
-      ? "/results"
-      : buildResumeUrl()
+  const resumeHref = state.resultSeen ? "/results" : buildResumeUrl()
 
   return (
     <div className="mb-6 flex items-center justify-between rounded-lg border border-accent/20 bg-accent/5 p-4">

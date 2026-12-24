@@ -19,6 +19,8 @@ export interface WizardState {
   lastSavedAnswers: WizardAnswers | null  // Track saved state to detect unsaved changes
   /** Account that filled in this draft. Null for a visitor. */
   ownerId: string | null
+  /** The result of exactly these answers was shown */
+  resultSeen: boolean
 }
 
 const defaultState: WizardState = {
@@ -28,6 +30,7 @@ const defaultState: WizardState = {
   editingSimulationId: null,
   lastSavedAnswers: null,
   ownerId: null,
+  resultSeen: false,
 }
 
 const STORAGE_KEY = "magifin_wizard_v1"
@@ -89,7 +92,8 @@ function createWizardStore() {
       completedStepIds: draft.completedStepIds || [],
       editingSimulationId: draft.editingSimulationId ?? null,
       lastSavedAnswers: draft.lastSavedAnswers ? withDefaultAnswers(draft.lastSavedAnswers) : null,
-          ownerId: ownerOf(draft),
+      ownerId: ownerOf(draft),
+      resultSeen: draft.resultSeen ?? false,
     }
     emit()
   }
@@ -120,6 +124,7 @@ function createWizardStore() {
     state = {
       ...state,
       answers: { ...state.answers, [key]: value },
+      resultSeen: false,
     }
     persist()
     emit()
@@ -168,7 +173,8 @@ function createWizardStore() {
       completedStepIds: getAvailableSteps(answers).map((step) => step.id),
       editingSimulationId: simulationId,
       lastSavedAnswers: answers,
-          ownerId: currentUser ?? state.ownerId,
+      ownerId: currentUser ?? state.ownerId,
+      resultSeen: false,
     }
     persist()
     emit()
@@ -183,12 +189,35 @@ function createWizardStore() {
     emit()
   }
 
+  const markResultSeen = () => {
+    if (state.resultSeen) return
+    state = { ...state, resultSeen: true }
+    persist()
+    emit()
+  }
+
   const markAsSaved = () => {
     // Snapshot current answers as the "saved" baseline
     state = {
       ...state,
       lastSavedAnswers: { ...state.answers },
     }
+    persist()
+    emit()
+  }
+
+  /**
+   * Links the draft to the simulation it was saved as. Does nothing if another draft was opened
+   * while the save was running.
+   */
+  const linkToSaved = (sent: WizardState, simulationId: string) => {
+    const isSameDraft =
+      state.ownerId === sent.ownerId &&
+      state.editingSimulationId === sent.editingSimulationId &&
+      state.answers !== defaultAnswers
+    if (!isSameDraft) return
+    state = { ...state, editingSimulationId: simulationId, lastSavedAnswers: sent.answers }
+    localStorage.setItem(LAST_VIEWED_KEY, simulationId)
     persist()
     emit()
   }
@@ -218,6 +247,8 @@ function createWizardStore() {
     resetWizard,
     setEditingSimulationId,
     markAsSaved,
+    linkToSaved,
+    markResultSeen,
     hasUnsavedChanges,
     isHydrated: () => isHydrated,
   }

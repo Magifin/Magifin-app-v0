@@ -1,7 +1,7 @@
 "use client"
 
 // Cache invalidation: TrendingUp icon fix
-import { useCallback, useEffect, useState, useRef } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import {
@@ -29,7 +29,7 @@ import { buildResumeUrl } from "@/lib/resume-url"
 import { useTaxResult } from "@/lib/use-tax-result"
 import { track } from "@/lib/track"
 import { formatDeclarationYear } from "@/lib/format-declaration-year"
-import { generateDefaultSimulationName } from "@/lib/generateDefaultSimulationName"
+import { saveDraft } from "@/lib/save-draft"
 import { Button } from "@/components/ui/button"
 import { EditAnswers } from "@/components/results/edit-answers"
 import { OptimisationSections } from "@/components/results/optimisation-sections"
@@ -43,7 +43,7 @@ export function ResultsContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const simulationId = searchParams.get("simulationId")
-  const { state, markAsSaved, setEditingSimulationId, hasUnsavedChanges } = useWizard()
+  const { state, markAsSaved, hasUnsavedChanges } = useWizard()
   const { answers, completedStepIds, editingSimulationId } = state
   const { user: authUser, isLoading: authLoading } = useAuth()
   const [savedSuccess, setSavedSuccess] = useState(false)
@@ -110,41 +110,27 @@ export function ResultsContent() {
     }
   }, [simulationId])
 
+  // A visitor who signs in later finds this simulation in their account
+  useEffect(() => {
+    if (!simulationId && taxResult && !taxLoading) wizardStore.markResultSeen()
+  }, [simulationId, taxResult, taxLoading])
+
   // Saves the draft of a signed-in user. The server calculates the tax again before it saves.
-  const autosaveInProgressRef = useRef(false)
   const canAutosave = !simulationId && !!taxResult && !!authUser
 
   const autosave = useCallback(async () => {
-    if (autosaveInProgressRef.current) return
-    autosaveInProgressRef.current = true
     setSaveFailed(false)
     try {
-      const res = await fetch("/api/simulations/save", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          simulation_id: editingSimulationId,
-          // The name of an existing simulation is kept
-          name: editingSimulationId ? null : generateDefaultSimulationName(answers.taxYear ?? undefined),
-          wizard_answers: answers,
-        }),
-      })
-      const data = await res.json()
-      if (!res.ok || !data.simulation?.id) throw new Error(data.error)
-      setEditingSimulationId(data.simulation.id)
-      localStorage.setItem(LAST_VIEWED_KEY, data.simulation.id)
-      markAsSaved()
+      await saveDraft()
     } catch {
       setSaveFailed(true)
-    } finally {
-      autosaveInProgressRef.current = false
     }
-  }, [editingSimulationId, answers, markAsSaved, setEditingSimulationId])
+  }, [])
 
   useEffect(() => {
     // Not again after a failure: the person can then save with the button
     if (canAutosave && !saveFailed && hasUnsavedChanges()) void autosave()
-  }, [canAutosave, saveFailed, hasUnsavedChanges, autosave])
+  }, [canAutosave, saveFailed, hasUnsavedChanges, autosave, answers])
 
   // Consistent auth check used throughout the app
   const isAuthenticated = authInitialized && !!authUser
@@ -409,10 +395,37 @@ export function ResultsContent() {
           )}
         </div>
 
-        {/* Cards grid - Left: Optimizations | Right: Insurance */}
         {(!simulationId || simulationAnswers) && (
           <EditAnswers answers={activeAnswers} simulationId={simulationId ?? undefined} />
         )}
+
+        <div className="mb-6">
+          <OptimisationSections
+            answers={activeAnswers}
+            result={taxResult}
+            simulationId={simulationId ?? undefined}
+            detailed={isAuthenticated}
+            notice={
+              !isAuthenticated && (
+                <div className="flex items-start gap-3 rounded-lg border border-border bg-card/50 p-4">
+                  <Lock className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+                  <div>
+                    <p className="text-sm font-semibold text-card-foreground">Débloquez le détail complet</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Accédez aux explications et aux prochaines actions.
+                    </p>
+                    <Button size="sm" asChild className="mt-2" onClick={handleCreateSpace}>
+                      <Link href="/auth/sign-up?from=results">
+                        Créer mon espace
+                        <ArrowRight className="ml-2 h-3 w-3" />
+                      </Link>
+                    </Button>
+                  </div>
+                </div>
+              )
+            }
+          />
+        </div>
 
         <div className="grid gap-6 sm:grid-cols-2">
           {/* Left: Unlock optimisations */}
@@ -529,7 +542,32 @@ export function ResultsContent() {
             <p className="text-sm text-destructive">{taxError}</p>
           )}
 
-          {taxResult && !taxLoading && (
+          {taxResult && !taxLoading && !isAuthenticated && (
+            <div className="space-y-2">
+              {!!activeAnswers.annualGrossIncome && (
+                <div className="flex items-center justify-between text-sm">
+                  <span className="font-medium text-muted-foreground">Votre salaire imposable</span>
+                  <span className="font-[family-name:var(--font-heading)] font-semibold text-card-foreground">
+                    {formatMoney(activeAnswers.annualGrossIncome)}
+                  </span>
+                </div>
+              )}
+              <div className="flex items-center justify-between text-sm">
+                <span className="font-medium text-muted-foreground">
+                  {taxResult.refundOrBalance >= 0 ? "Remboursement estimé" : "Montant estimé à payer"}
+                </span>
+                <span className="font-[family-name:var(--font-heading)] text-base font-bold text-primary">
+                  {formatMoney(Math.abs(taxResult.refundOrBalance))}
+                </span>
+              </div>
+              <p className="flex items-center gap-2 border-t border-border pt-3 text-sm text-muted-foreground">
+                <Lock className="h-4 w-4 shrink-0 text-accent" />
+                Créez votre espace pour voir le calcul étape par étape.
+              </p>
+            </div>
+          )}
+
+          {taxResult && !taxLoading && isAuthenticated && (
             <div className="space-y-4">
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-sm">
@@ -623,34 +661,6 @@ export function ResultsContent() {
           {mapping && mapping.status !== "ready" && (
             <p className="text-sm text-muted-foreground">{mapping.message}</p>
           )}
-        </div>
-
-        <div className="mt-10">
-          <OptimisationSections
-            answers={activeAnswers}
-            result={taxResult}
-            simulationId={simulationId ?? undefined}
-            detailed={isAuthenticated}
-            notice={
-              !isAuthenticated && (
-                <div className="flex items-start gap-3 rounded-lg border border-border bg-card/50 p-4">
-                  <Lock className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-                  <div>
-                    <p className="text-sm font-semibold text-card-foreground">Débloquez le détail complet</p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Accédez aux explications et aux prochaines actions.
-                    </p>
-                    <Button size="sm" asChild className="mt-2" onClick={handleCreateSpace}>
-                      <Link href="/auth/sign-up?from=results">
-                        Créer mon espace
-                        <ArrowRight className="ml-2 h-3 w-3" />
-                      </Link>
-                    </Button>
-                  </div>
-                </div>
-              )
-            }
-          />
         </div>
 
         {/* Disclaimer */}

@@ -81,7 +81,7 @@ export function OptimisationSections({
   return (
     <div className="overflow-hidden rounded-lg border border-border/50">
       {savings.length > 0 && (
-        <Section title="Vos avantages déjà compris dans le calcul" total={formatMoney(total)}>
+        <Section title="Vos avantages déjà compris dans le calcul" total={detailed ? formatMoney(total) : undefined}>
           {notice}
           {savings.map((item) => (
             <div key={item.id} className={row}>
