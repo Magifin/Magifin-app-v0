@@ -148,7 +148,7 @@ describe("income with its own tax rate", () => {
   })
   it("adds the special social security contribution to the balance", () => {
     const { socialContribution, balance, totalTax } = alone({})
-    expect(socialContribution).toBeCloseTo(223.1 + (40_000 - 21_070.96) * 0.013, 1)
+    expect(socialContribution).toBeCloseTo(335.5 + (40_000 - 37_344) * 0.04009, 2)
     expect(balance).toBeCloseTo(-totalTax - socialContribution, 6)
   })
 })
