@@ -51,14 +51,19 @@ const LOCKED = "Créez votre espace pour voir combien et comment."
 
 const row = "flex items-start gap-3 rounded-lg border border-border/50 bg-card/50 p-3"
 
+export type OptimisationPart = "savings" | "incomplete" | "suggestions" | "tips"
+
+const ALL_PARTS: OptimisationPart[] = ["savings", "incomplete", "suggestions", "tips"]
+
 interface OptimisationSectionsProps {
   answers: WizardAnswers
   result: TaxResult | null
   simulationId?: string
   /** Hides the amounts and reasons for visitors without an account */
   detailed?: boolean
-  /** Shown above the advantages */
-  notice?: ReactNode
+  /** The sections to show, when a page spreads them out */
+  parts?: OptimisationPart[]
+  className?: string
 }
 
 /** The advantages used, the amounts still missing and what could still be used */
@@ -67,22 +72,23 @@ export function OptimisationSections({
   result,
   simulationId,
   detailed = true,
-  notice,
+  parts = ALL_PARTS,
+  className,
 }: OptimisationSectionsProps) {
-  const savings = getSavings(result)
-  const incomplete = getIncompleteItems(answers)
-  const suggestions = result?.suggestions ?? []
-  const tips = getTips(answers, useFiscalRules(answers.taxYear))
+  const rules = useFiscalRules(answers.taxYear)
+  const savings = parts.includes("savings") ? getSavings(result) : []
+  const incomplete = parts.includes("incomplete") ? getIncompleteItems(answers) : []
+  const suggestions = parts.includes("suggestions") ? (result?.suggestions ?? []) : []
+  const tips = parts.includes("tips") ? getTips(answers, rules) : []
   if (savings.length + incomplete.length + suggestions.length + tips.length === 0) return null
 
   const total = savings.reduce((sum, item) => sum + item.amount, 0)
   const gain = suggestions.reduce((sum, item) => sum + item.additionalGain, 0)
 
   return (
-    <div className="overflow-hidden rounded-lg border border-border/50">
+    <div className={cn("overflow-hidden rounded-lg border border-border/50", className)}>
       {savings.length > 0 && (
         <Section title="Vos avantages déjà compris dans le calcul" total={detailed ? formatMoney(total) : undefined}>
-          {notice}
           {savings.map((item) => (
             <div key={item.id} className={row}>
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-accent" />

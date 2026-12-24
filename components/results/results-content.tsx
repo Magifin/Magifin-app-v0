@@ -15,6 +15,7 @@ import {
   Calculator,
   Save,
   Calendar,
+  FileText,
   LayoutDashboard,
   AlertCircle,
 } from "lucide-react"
@@ -24,6 +25,7 @@ import { LAST_VIEWED_KEY, useWizard, wizardStore, getLastCompletedStepId, withDe
 import type { WizardAnswers } from "@/lib/wizard-store"
 import { formatMoney } from "@/lib/formatMoney"
 import { isProvisionalTaxYear } from "@/lib/fiscal/tax-year"
+import { getNeededDocuments } from "@/lib/dashboard-items"
 import { getIncompleteItems, getMissingParts, getSavings } from "@/lib/optimisations"
 import { buildResumeUrl } from "@/lib/resume-url"
 import { useTaxResult } from "@/lib/use-tax-result"
@@ -31,6 +33,7 @@ import { track } from "@/lib/track"
 import { formatDeclarationYear } from "@/lib/format-declaration-year"
 import { saveDraft } from "@/lib/save-draft"
 import { Button } from "@/components/ui/button"
+import { NextStep } from "@/components/results/next-step"
 import { EditAnswers } from "@/components/results/edit-answers"
 import { OptimisationSections } from "@/components/results/optimisation-sections"
 import { SaveSimulationDialog } from "@/components/results/save-simulation-dialog"
@@ -38,6 +41,14 @@ import { cn } from "@/lib/utils"
 
 const PARTNER_URL =
   "https://www.assurances-maron.be/devis-epargne-pension?utm_source=magifin&utm_medium=results&utm_campaign=insurance"
+
+const SIGN_UP_URL = "/auth/sign-up?from=results"
+
+const ACCOUNT_BENEFITS = [
+  "Vérification complète de vos droits fiscaux",
+  "Détection automatique des économies potentielles",
+  "Assistance jusqu'à la déclaration finale",
+]
 
 export function ResultsContent() {
   const router = useRouter()
@@ -158,10 +169,18 @@ export function ResultsContent() {
     setTimeout(() => setSavedSuccess(false), 3000)
   }
 
-  const leftCardTitle =
-    savings.length > 0
-      ? "Débloquez votre optimisation fiscale complète"
-      : "Vérification complète de vos droits fiscaux"
+  const suggestionCount = taxResult?.suggestions?.length ?? 0
+  const documents = getNeededDocuments(activeAnswers)
+  const isSaved = !!simulationId || (!!editingSimulationId && !hasUnsavedChanges())
+  const optimisationUrl = simulationId
+    ? `/dashboard/optimisation?simulationId=${simulationId}`
+    : "/dashboard/optimisation"
+  const sections = {
+    answers: activeAnswers,
+    result: taxResult,
+    simulationId: simulationId ?? undefined,
+    detailed: isAuthenticated,
+  }
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
@@ -358,7 +377,7 @@ export function ResultsContent() {
                 asChild
                 onClick={handleCreateSpace}
               >
-                <Link href="/auth/sign-up?from=results">
+                <Link href={SIGN_UP_URL}>
                   {"Créer mon espace Magifin"}
                   <ArrowRight className="ml-2 h-4 w-4" />
                 </Link>
@@ -387,7 +406,7 @@ export function ResultsContent() {
                 className="h-12 px-8 text-base"
                 asChild
               >
-                <Link href={simulationId ? `/dashboard/optimisation?simulationId=${simulationId}` : "/dashboard/optimisation"}>
+                <Link href={optimisationUrl}>
                   {"Voir mes optimisations"}
                 </Link>
               </Button>
@@ -399,90 +418,69 @@ export function ResultsContent() {
           <EditAnswers answers={activeAnswers} simulationId={simulationId ?? undefined} />
         )}
 
-        <div className="mb-6">
-          <OptimisationSections
-            answers={activeAnswers}
-            result={taxResult}
-            simulationId={simulationId ?? undefined}
-            detailed={isAuthenticated}
-            notice={
-              !isAuthenticated && (
-                <div className="flex items-start gap-3 rounded-lg border border-border bg-card/50 p-4">
-                  <Lock className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-                  <div>
-                    <p className="text-sm font-semibold text-card-foreground">Débloquez le détail complet</p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Accédez aux explications et aux prochaines actions.
-                    </p>
-                    <Button size="sm" asChild className="mt-2" onClick={handleCreateSpace}>
-                      <Link href="/auth/sign-up?from=results">
-                        Créer mon espace
-                        <ArrowRight className="ml-2 h-3 w-3" />
-                      </Link>
-                    </Button>
-                  </div>
-                </div>
-              )
-            }
+        <OptimisationSections {...sections} parts={["incomplete"]} className="mb-6" />
+        <OptimisationSections {...sections} parts={["tips"]} className="mb-6" />
+
+        {taxResult && authInitialized && (
+          <NextStep
+            {...(isAuthenticated
+              ? {
+                  title: isSaved ? "Votre simulation est dans votre espace" : "Votre espace Magifin",
+                  text: "Retrouvez-y ce qu'il vous reste à faire et comparez vos simulations.",
+                  action: { label: "Accéder au tableau de bord", href: "/dashboard" },
+                  secondary: { label: "Voir mes simulations", href: "/dashboard/simulations" },
+                }
+              : {
+                  title:
+                    suggestionCount > 0
+                      ? `${suggestionCount} ${suggestionCount > 1 ? "économies possibles repérées" : "économie possible repérée"} dans vos réponses`
+                      : "Voyez comment améliorer ce résultat",
+                  text: "Créez votre espace pour voir les montants et les étapes à suivre. Votre simulation y sera enregistrée.",
+                  action: { label: "Créer mon espace gratuit", href: SIGN_UP_URL, onClick: handleCreateSpace },
+                  secondary: { label: "J'ai déjà un compte", href: "/auth/login?redirect=/results" },
+                })}
           />
-        </div>
+        )}
 
         <div className="grid gap-6 sm:grid-cols-2">
-          {/* Left: Unlock optimisations */}
-          <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
+          {/* Left: documents for someone signed in, what an account brings for a visitor */}
+          <div className="flex flex-col rounded-2xl border border-border bg-card p-6 shadow-sm">
             <div className="mb-4 flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent/10 text-accent">
-                <TrendingUp className="h-5 w-5" />
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent">
+                {isAuthenticated ? <FileText className="h-5 w-5" /> : <TrendingUp className="h-5 w-5" />}
               </div>
               <h2 className="font-[family-name:var(--font-heading)] font-bold text-card-foreground">
-                {leftCardTitle}
+                {isAuthenticated ? "Préparez vos documents" : "Débloquez votre optimisation fiscale"}
               </h2>
             </div>
-            <ul className="flex flex-col gap-3">
-              <li className="flex items-start gap-2">
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-                <span className="text-sm text-card-foreground">
-                  {"Vérification complète de vos droits fiscaux"}
-                </span>
-              </li>
-              <li className="flex items-start gap-2">
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-                <span className="text-sm text-card-foreground">
-                  {"Détection automatique des économies potentielles"}
-                </span>
-              </li>
-              <li className="flex items-start gap-2">
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-                <span className="text-sm text-card-foreground">
-                  {"Assistance jusqu'à la déclaration finale"}
-                </span>
-              </li>
+            <ul className="mb-5 flex flex-col gap-3">
+              {(isAuthenticated ? documents.slice(0, 4).map((d) => d.name) : ACCOUNT_BENEFITS).map((text) => (
+                <li key={text} className="flex items-start gap-2">
+                  {isAuthenticated ? (
+                    <FileText className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                  ) : (
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+                  )}
+                  <span className="text-sm text-card-foreground">{text}</span>
+                </li>
+              ))}
+              {isAuthenticated && documents.length === 0 && (
+                <li className="text-sm text-muted-foreground">
+                  Aucun document n&apos;est nécessaire selon vos réponses.
+                </li>
+              )}
             </ul>
-            {!isAuthenticated && (
-              <Button
-                size="sm"
-                className="mt-5 w-full"
-                asChild
-                onClick={handleCreateSpace}
-              >
-                <Link href="/auth/sign-up?from=results">
-                  {"Créer mon espace Magifin"}
-                  <ArrowRight className="ml-2 h-3.5 w-3.5" />
-                </Link>
-              </Button>
-            )}
-            {isAuthenticated && (
-              <Button
-                size="sm"
-                className="mt-5 w-full"
-                asChild
-              >
-                <Link href={simulationId ? `/dashboard/optimisation?simulationId=${simulationId}` : "/dashboard/optimisation"}>
-                  {"Voir mes optimisations"}
-                  <ArrowRight className="ml-2 h-3.5 w-3.5" />
-                </Link>
-              </Button>
-            )}
+            <Button
+              size="sm"
+              className="mt-auto w-full"
+              asChild
+              onClick={isAuthenticated ? undefined : handleCreateSpace}
+            >
+              <Link href={isAuthenticated ? "/dashboard/documents" : SIGN_UP_URL}>
+                {isAuthenticated ? "Voir mes documents" : "Créer mon espace Magifin"}
+                <ArrowRight className="ml-2 h-3.5 w-3.5" />
+              </Link>
+            </Button>
           </div>
 
           {/* Right: Assurance partner */}
@@ -648,20 +646,28 @@ export function ResultsContent() {
             </div>
           )}
 
-          {/* Contextual CTA: View optimization details (authenticated users only) */}
-          {authInitialized && authUser && taxResult && (
-            <Link 
-              href={simulationId ? `/dashboard/optimisation?simulationId=${simulationId}` : "/dashboard/optimisation"}
-              className="mt-4 inline-flex text-sm text-muted-foreground hover:text-foreground hover:underline transition-colors"
-            >
-              Voir le détail de mes optimisations →
-            </Link>
-          )}
-
           {mapping && mapping.status !== "ready" && (
             <p className="text-sm text-muted-foreground">{mapping.message}</p>
           )}
         </div>
+
+        <OptimisationSections {...sections} parts={["savings", "suggestions"]} className="my-6" />
+
+        {taxResult && authInitialized && savings.length + suggestionCount > 0 && (
+          <NextStep
+            {...(isAuthenticated
+              ? {
+                  title: "Passez à l'action",
+                  text: "Voyez chaque avantage en détail et ceux que vous pouvez encore utiliser.",
+                  action: { label: "Voir mes optimisations", href: optimisationUrl },
+                }
+              : {
+                  title: "Gardez ce résultat",
+                  text: "Votre espace garde votre simulation et vous montre combien chaque avantage vous rapporte.",
+                  action: { label: "Créer mon espace gratuit", href: SIGN_UP_URL, onClick: handleCreateSpace },
+                })}
+          />
+        )}
 
         {/* Disclaimer */}
         <div className="mt-12 flex flex-col items-center gap-3 text-center">
