@@ -138,8 +138,8 @@ describe("income with its own tax rate", () => {
   })
   it("exempts commuting: public transport fully, other transport up to 490", () => {
     const base = alone({}).totalTax
-    expect(alone({ commuting: { paid: 900, publicTransport: true } }).totalTax).toBe(base)
-    expect(alone({ commuting: { paid: 900, publicTransport: false } }).people[0].taxableIncome).toBeCloseTo(40_410, 2)
+    expect(alone({ commuting: { publicTransport: 900 } }).totalTax).toBe(base)
+    expect(alone({ commuting: { other: 900 } }).people[0].taxableIncome).toBeCloseTo(40_410, 2)
   })
   it("taxes rent from a business after standard costs", () => {
     // Costs: 40% of 12,000 = 4,800, limited to 2/3 x 1,000 x 5.63 = 3,753.33

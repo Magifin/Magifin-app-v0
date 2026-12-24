@@ -55,13 +55,11 @@ function personIncome(person: PersonInput, rule: RuleBook): PersonIncome {
   const arrears = positive(person.arrears) + positive(person.severancePay)
 
   const net = (useActual: boolean) => {
-    const paid = positive(commuting?.paid)
+    const publicTransport = positive(commuting?.publicTransport)
+    const other = positive(commuting?.other)
+    const paid = publicTransport + other
     // The commuting exemption is lost with actual expenses
-    const exempt = useActual
-      ? 0
-      : commuting?.publicTransport
-        ? paid
-        : Math.min(paid, rule("commuting_exempt_max"))
+    const exempt = useActual ? 0 : publicTransport + Math.min(other, rule("commuting_exempt_max"))
     const salary = salaryBeforeCommuting + paid - exempt
     const total = salary + holidayPay + arrears
     const expenses = useActual
@@ -218,15 +216,24 @@ function personReductions(person: PersonInput, taxable: number, work: number, in
 }
 
 /** Walloon housing cheque, refundable */
-function housingCheque(person: PersonInput, taxable: number, input: HouseholdInput, rule: RuleBook) {
+function housingCheque(person: PersonInput, taxable: number, children: number, rule: RuleBook) {
   if (!person.housingCheque || taxable > rule("cheque_habitat_max_income")) return 0
   const excess = positive(taxable - rule("cheque_habitat_full_income"))
-  const children = (input.children?.count ?? 0) + (input.sharedChildren?.count ?? 0) / 2
   const amount =
     positive(rule("cheque_habitat_base") - excess * rule("cheque_habitat_slope")) +
     children * rule("cheque_habitat_child")
   const due = person.housingCheque.firstTenYears ? amount : amount / 2
   return Math.min(due, positive(person.housingCheque.paid))
+}
+
+/** The supplement for a child is granted once, to the partner for whom it is worth more */
+function housingCheques(people: PersonInput[], taxable: number[], input: HouseholdInput, rule: RuleBook) {
+  const children = (input.children?.count ?? 0) + (input.sharedChildren?.count ?? 0) / 2
+  return Math.max(
+    ...people.map((_, receiver) =>
+      sum(people.map((p, i) => housingCheque(p, taxable[i], i === receiver ? children : 0, rule))),
+    ),
+  )
 }
 
 function computeWithShare(input: HouseholdInput, rule: RuleBook, share: number): HouseholdResult {
@@ -252,7 +259,8 @@ function computeWithShare(input: HouseholdInput, rule: RuleBook, share: number):
   const childAmount =
     childSupplement(input.children, rule) + childSupplement(input.sharedChildren, rule) / 2
   const hasChildren = childAmount > 0
-  const lowIncome = single && hasChildren ? lowIncomeFactor(taxable[0], work[0], rule) : 0
+  const lowIncome =
+    single && hasChildren && !input.otherAdult ? lowIncomeFactor(taxable[0], work[0], rule) : 0
   const familyAmount =
     childAmount +
     (input.dependants66 ?? 0) * rule("dependant_66") +
@@ -352,7 +360,7 @@ function computeWithShare(input: HouseholdInput, rule: RuleBook, share: number):
         ),
       ),
     ),
-    housingCheque: sum(people.map((p, i) => housingCheque(p, taxable[i], input, rule))),
+    housingCheque: housingCheques(people, taxable, input, rule),
   }
 
   const totalTax = incomeTax + municipalTax - sum(Object.values(refundableCredits))

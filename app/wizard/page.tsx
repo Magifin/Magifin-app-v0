@@ -20,7 +20,10 @@ import { StepServices } from "@/components/wizard/step-services"
 import { StepPension } from "@/components/wizard/step-pension"
 import { StepHousing } from "@/components/wizard/step-housing"
 import { StepPropertyUse } from "@/components/wizard/step-property-use"
-import { StepCadastral } from "@/components/wizard/step-cadastral"
+import { StepExpenses } from "@/components/wizard/step-expenses"
+import { StepMunicipality } from "@/components/wizard/step-municipality"
+import { StepOtherIncome } from "@/components/wizard/step-other-income"
+import { StepOtherProperty } from "@/components/wizard/step-other-property"
 import { StepMortgage } from "@/components/wizard/step-mortgage"
 import { StepMortgageInsurance } from "@/components/wizard/step-mortgage-insurance"
 import {
@@ -29,14 +32,15 @@ import {
   getStepIndex,
   getNextStepId,
   getPreviousStepId,
+  isCouple,
   resolveWizardMode,
 } from "@/lib/wizard-store"
 import { getDefaultTaxYear } from "@/lib/fiscal/tax-year"
 import { useUser } from "@/lib/user-store"
 import { useAuth } from "@/lib/auth-context"
-import { computeOptimizationsFromAnswers } from "@/lib/computeOptimizationsFromAnswers"
-import { mapAnswersToTaxInput } from "@/lib/fiscal/belgium/mappers/wizardToTaxInput"
-import { computeBelgiumTax } from "@/lib/fiscal/belgium/computeBelgiumTax"
+import { mapWizardAnswers } from "@/lib/fiscal/belgium/household/from-wizard"
+import { peopleOf } from "@/lib/wizard/people"
+import { useFiscalRules } from "@/lib/wizard/use-fiscal-rules"
 import { track } from "@/lib/track"
 
 function WizardContent() {
@@ -50,6 +54,8 @@ function WizardContent() {
   const availableSteps = getAvailableSteps(answers)
   const currentIndex = getStepIndex(currentStepId, answers)
   const totalSteps = availableSteps.length
+  const people = peopleOf(answers, setAnswer)
+  const rules = useFiscalRules(answers.taxYear)
 
   // Track if we've already processed the resume/reset logic
   const hasProcessedResume = useRef(false)
@@ -130,13 +136,14 @@ function WizardContent() {
   // Check if required steps are complete for "View Results"
   const canViewResults = useMemo(() => {
     // Minimum required steps to show meaningful results
-    const requiredStepIds = ["region", "status", "situation", "revenu"]
-    return requiredStepIds.every((id) => completedStepIds.includes(id))
-  }, [completedStepIds])
+    const requiredStepIds = ["region", "municipality", "status", "situation", "revenu"]
+    const available = getAvailableSteps(answers).map((step) => step.id)
+    return requiredStepIds.every((id) => !available.includes(id) || completedStepIds.includes(id))
+  }, [completedStepIds, answers])
 
   // Get isFullySupported for tracking
   const isFullySupported = useMemo(() => {
-    return computeOptimizationsFromAnswers(answers).isFullySupported
+    return mapWizardAnswers(answers).status !== "unsupported"
   }, [answers])
 
   const canProceed = (): boolean => {
@@ -145,15 +152,17 @@ function WizardContent() {
         return answers.taxYear !== null
       case "region":
         return answers.region !== null
+      case "municipality":
+        return answers.municipality !== null
       case "status":
         return answers.status !== null
       case "situation":
         return answers.householdSituation !== null
       case "revenu":
-        // Allow proceeding with either bracket selection OR exact income input
-        return answers.incomeBracket !== null || answers.annualGrossIncome > 0
+      case "otherIncome":
       case "children":
-        return true // 0 is valid
+      case "expenses":
+        return true // Nothing to fill in is a valid answer. The results page asks for income when there is none.
       case "childcare":
         return answers.childcare !== null
       case "services":
@@ -164,8 +173,8 @@ function WizardContent() {
         return answers.housingStatus !== null
       case "propertyUse":
         return answers.propertyUse !== null
-      case "cadastral":
-        return answers.hasCadastralIncome !== null
+      case "otherProperty":
+        return answers.hasOtherProperty !== null
       case "mortgage":
         return answers.hasMortgagePayments !== null
       case "mortgageInsurance":
@@ -221,6 +230,14 @@ function WizardContent() {
             onChange={(v) => setAnswer("region", v)}
           />
         )
+      case "municipality":
+        return (
+          <StepMunicipality
+            taxYear={answers.taxYear}
+            value={answers.municipality}
+            onChange={(v) => setAnswer("municipality", v)}
+          />
+        )
       case "status":
         return (
           <StepStatus
@@ -231,54 +248,57 @@ function WizardContent() {
       case "situation":
         return (
           <StepSituation
-            value={answers.householdSituation}
+            answers={answers}
             onChange={(v) => setAnswer("householdSituation", v)}
+            onAnswer={(change) => {
+              for (const [key, value] of Object.entries(change)) {
+                setAnswer(key as keyof typeof answers, value as never)
+              }
+            }}
           />
         )
       case "revenu":
         return (
           <StepRevenu
             incomeBracket={answers.incomeBracket}
-            annualGrossIncome={answers.annualGrossIncome}
-            taxesAlreadyPaid={answers.taxesAlreadyPaid}
             onIncomeBracketChange={(v) => setAnswer("incomeBracket", v)}
-            onAnnualGrossIncomeChange={(v) => setAnswer("annualGrossIncome", v)}
-            onTaxesAlreadyPaidChange={(v) => setAnswer("taxesAlreadyPaid", v)}
+            people={
+              answers.householdSituation === "CoupleDeuxRevenus" ? people : { ...people, partner: null }
+            }
           />
         )
+      case "otherIncome":
+        return <StepOtherIncome {...people} />
       case "children":
-        return (
-          <StepChildren
-            value={answers.children}
-            onChange={(v) => setAnswer("children", v)}
-          />
-        )
+        return <StepChildren answers={answers} onChange={setAnswer} />
       case "childcare":
         return (
           <StepChildcare
             hasChildcare={answers.childcare}
             childcareCost={answers.childcareCost}
+            childcareDays={answers.childcareDays}
+            rules={rules}
             onHasChange={(v) => setAnswer("childcare", v)}
             onCostChange={(v) => setAnswer("childcareCost", v)}
+            onDaysChange={(v) => setAnswer("childcareDays", v)}
           />
         )
       case "services":
         return (
           <StepServices
             hasServices={answers.serviceVouchers}
-            servicesAmount={answers.serviceVouchersAmount}
             onHasChange={(v) => setAnswer("serviceVouchers", v)}
-            onAmountChange={(v) => setAnswer("serviceVouchersAmount", v)}
+            people={people}
+            rules={rules}
           />
         )
       case "pension":
         return (
           <StepPension
-            taxYear={answers.taxYear}
             hasPension={answers.pensionSaving}
-            pensionAmount={answers.pensionSavingAmount}
             onHasChange={(v) => setAnswer("pensionSaving", v)}
-            onAmountChange={(v) => setAnswer("pensionSavingAmount", v)}
+            people={people}
+            rules={rules}
           />
         )
       case "housing":
@@ -295,19 +315,37 @@ function WizardContent() {
             onChange={(v) => setAnswer("propertyUse", v)}
           />
         )
-      case "cadastral":
+      case "otherProperty":
         return (
-          <StepCadastral
-            hasCadastralIncome={answers.hasCadastralIncome}
-            cadastralIncome={answers.cadastralIncome}
-            onHasChange={(v) => setAnswer("hasCadastralIncome", v)}
-            onAmountChange={(v) => setAnswer("cadastralIncome", v)}
+          <StepOtherProperty
+            value={answers.hasOtherProperty}
+            onChange={(v) => setAnswer("hasOtherProperty", v)}
+            people={people}
+          />
+        )
+      case "expenses":
+        return (
+          <StepExpenses
+            donations={answers.donations}
+            onDonationsChange={(v) => setAnswer("donations", v)}
+            people={people}
+            rules={rules}
           />
         )
       case "mortgage":
         return (
           <StepMortgage
             hasMortgagePayments={answers.hasMortgagePayments}
+            mortgageYear={answers.mortgageYear}
+            borrowers={
+              isCouple(answers)
+                ? {
+                    value: answers.mortgageBorrowers,
+                    onChange: (v) => setAnswer("mortgageBorrowers", v),
+                  }
+                : null
+            }
+            onYearChange={(v) => setAnswer("mortgageYear", v)}
             mortgageInterest={answers.mortgageInterest}
             mortgageCapital={answers.mortgageCapital}
             onHasChange={(v) => setAnswer("hasMortgagePayments", v)}
@@ -368,11 +406,6 @@ function WizardContent() {
             {editingSimulationId && authUser && !authLoading && (
               <SaveSimulationDialog
                 wizardAnswers={answers}
-                taxResult={(() => {
-                  // Compute tax_result before saving
-                  const taxInput = mapAnswersToTaxInput(answers)
-                  return taxInput ? computeBelgiumTax(taxInput) : null
-                })()}
                 editingSimulationId={editingSimulationId}
                 onSaved={markAsSaved}
                 trigger={

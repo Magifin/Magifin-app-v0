@@ -14,8 +14,9 @@ import Link from "next/link"
 import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/lib/auth-context"
-import { useOptimizations } from "@/lib/useOptimizations"
-import { formatMoneyRange } from "@/lib/formatMoney"
+import { useTaxResult } from "@/lib/use-tax-result"
+import { useWizard } from "@/lib/wizard-store"
+import { formatMoney } from "@/lib/formatMoney"
 import type { Simulation } from "@/lib/supabase/types"
 import { UnsavedSimulationBanner } from "@/components/unsaved-simulation-banner"
 import { DashboardHeader } from "@/components/dashboard/header"
@@ -49,7 +50,8 @@ const nextActions = [
 
 export default function DashboardPage() {
   const { profile } = useAuth()
-  const { results, hasWizardData } = useOptimizations()
+  const { state } = useWizard()
+  const hasWizardData = state.completedStepIds.length > 0
   const [latestSimulation, setLatestSimulation] = useState<Simulation | null>(null)
   const [isLoadingSimulation, setIsLoadingSimulation] = useState(true)
   const [simulationCount, setSimulationCount] = useState(0)
@@ -95,19 +97,15 @@ export default function DashboardPage() {
 
   // Determine what to show: latest saved simulation or wizard data
   const hasData = latestSimulation || hasWizardData
-  const estimatedGain = latestSimulation
-    ? {
-        min: latestSimulation.tax_result?.refundOrBalance || 0,
-        max: latestSimulation.tax_result?.refundOrBalance || 0,
-      }
-    : {
-        min: results.optimisations.totals.potentialMin,
-        max: results.optimisations.totals.potentialMax,
-      }
+  // Always calculated with the current rules, also for a simulation saved earlier
+  const { result: taxResult } = useTaxResult(
+    isLoadingSimulation
+      ? null
+      : (latestSimulation?.wizard_answers ?? (hasWizardData ? state.answers : null)),
+  )
+  const balance = taxResult?.refundOrBalance
 
-  const greeting = profile?.full_name 
-    ? `Bonjour, ${profile.full_name.split(' ')[0]}`
-    : "Bonjour"
+  const greeting = profile?.first_name ? `Bonjour, ${profile.first_name}` : "Bonjour"
 
   return (
     <div>
@@ -124,13 +122,11 @@ export default function DashboardPage() {
           <div>
             <div className="mb-1 flex items-center gap-2 text-sm text-muted-foreground">
               <TrendingUp className="h-4 w-4 text-accent" />
-              {latestSimulation ? "Remboursement estimé" : "Gain fiscal estimé"}
+              {balance !== undefined && balance < 0 ? "Montant estimé à payer" : "Remboursement estimé"}
             </div>
             <div className="flex items-baseline gap-2">
               <span className="font-[family-name:var(--font-heading)] text-4xl font-bold text-primary sm:text-5xl">
-                {hasData && !isLoadingSimulation
-                  ? formatMoneyRange(estimatedGain.min, estimatedGain.max)
-                  : "---"}
+                {balance !== undefined ? formatMoney(Math.abs(balance)) : "---"}
               </span>
             </div>
             <p className="mt-2 text-sm text-muted-foreground">

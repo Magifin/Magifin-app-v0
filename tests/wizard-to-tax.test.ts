@@ -1,0 +1,141 @@
+import { describe, expect, it } from "vitest"
+import { formatAmount, parseAmount } from "@/lib/amount"
+import { computeHouseholdTax } from "@/lib/fiscal/belgium/household/compute"
+import { mapWizardAnswers, type TaxRequest } from "@/lib/fiscal/belgium/household/from-wizard"
+import { buildTaxResult } from "@/lib/fiscal/belgium/household/result"
+import { loadRuleBook } from "@/lib/fiscal/belgium/household/rule-book"
+import { getIncompleteItems } from "@/lib/optimisations"
+import { withDefaultAnswers, type WizardAnswers } from "@/lib/wizard-store"
+
+const wizard = (changes: Partial<WizardAnswers> = {}) =>
+  withDefaultAnswers({
+    taxYear: 2027,
+    region: "Wallonie",
+    municipality: "92094",
+    status: "Salarie",
+    householdSituation: "Isole",
+    annualGrossIncome: 45_000,
+    ...changes,
+  })
+
+function request(changes: Partial<WizardAnswers> = {}): TaxRequest {
+  const mapping = mapWizardAnswers(wizard(changes))
+  if (mapping.status !== "ready") throw new Error(mapping.message)
+  return mapping.request
+}
+
+const result = (changes: Partial<WizardAnswers> = {}) => {
+  const { input } = request(changes)
+  return buildTaxResult({ ...input, municipalRate: 0.08 }, loadRuleBook(input.filingYear))
+}
+
+describe("typed amounts", () => {
+  it.each([
+    ["12.34", 12.34],
+    ["12,34", 12.34],
+    ["45.000", 45_000],
+    ["45 000,50", 45_000.5],
+    ["45.000,50", 45_000.5],
+    ["1.234.567", 1_234_567],
+    ["0,5", 0.5],
+    ["0", 0],
+  ])("%s", (text, value) => expect(parseAmount(text)).toBe(value))
+  it("refuses text that is not an amount", () => {
+    for (const text of ["", "abc", "-5", "12a"]) expect(parseAmount(text)).toBeUndefined()
+  })
+  it("reads back what it shows", () => {
+    for (const value of [0, 12.34, 45_000, 1_234_567.89]) expect(parseAmount(formatAmount(value))).toBe(value)
+  })
+})
+
+describe("from the wizard to the tax engine", () => {
+  it("asks for the municipality and the income", () => {
+    expect(mapWizardAnswers(wizard({ municipality: null }))).toMatchObject({ stepId: "municipality" })
+    expect(mapWizardAnswers(wizard({ annualGrossIncome: 0 }))).toMatchObject({ stepId: "revenu" })
+  })
+  it("does not calculate other regions or self-employed people", () => {
+    expect(mapWizardAnswers(wizard({ region: "Bruxelles" })).status).toBe("unsupported")
+    expect(mapWizardAnswers(wizard({ status: "Independant" })).status).toBe("unsupported")
+  })
+  it("ignores amounts that no longer apply", () => {
+    const { input } = request({
+      childcare: "Oui",
+      childcareCost: 1_000,
+      childcareDays: 100,
+      serviceVouchers: "Non",
+      serviceVouchersAmount: 50,
+      pensionSaving: "Non",
+      pensionSavingAmount: 500,
+      partner: { salary: 30_000 },
+    })
+    expect(input.childcare).toBeUndefined()
+    expect(input.people).toHaveLength(1)
+    expect(input.people[0]).toMatchObject({ serviceVouchers: undefined, pensionSavings: undefined })
+  })
+  it("a couple with one income does not keep the partner's old salary", () => {
+    const { input } = request({ householdSituation: "Couple", partner: { salary: 30_000 } })
+    expect(input.people[1]?.salary).toBe(0)
+  })
+  it("shares the home loan between both borrowers", () => {
+    const loan: Partial<WizardAnswers> = {
+      householdSituation: "CoupleDeuxRevenus",
+      partner: { salary: 30_000 },
+      housingStatus: "ProprietaireAvecPret",
+      propertyUse: "HabitationPropreUnique",
+      hasMortgagePayments: "Oui",
+      mortgageInterest: 2_000,
+      mortgageCapital: 6_000,
+    }
+    const paid = (year: number) => request({ ...loan, mortgageYear: year }).input.people
+    expect(paid(2020).map((p) => p.housingCheque?.paid)).toEqual([4_000, 4_000])
+    expect(paid(2010).map((p) => p.housingBonus?.paid)).toEqual([4_000, 4_000])
+    expect(paid(2025).some((p) => p.housingCheque || p.housingBonus)).toBe(false)
+    expect(result({ ...loan, mortgageYear: 2003 }).missing).toContain("oldHousingLoan")
+  })
+})
+
+describe("result", () => {
+  const family: Partial<WizardAnswers> = {
+    children: 2,
+    childcare: "Oui",
+    childcareCost: 1_500,
+    childcareDays: 150,
+    pensionSaving: "Oui",
+    pensionSavingAmount: 500,
+    taxesAlreadyPaid: 12_000,
+    donations: 100,
+  }
+  it("the advantages add up to the difference between both taxes", () => {
+    const { baseTax, estimatedTax, savings = [] } = result(family)
+    expect(savings.map((s) => s.id)).toEqual(["children", "childcare", "pensionSavings", "donations"])
+    expect(baseTax - savings.reduce((sum, s) => sum + s.amount, 0)).toBeCloseTo(estimatedTax, 6)
+  })
+  it("the balance is what was withheld minus what is due", () => {
+    const { taxesAlreadyPaid, estimatedTax, socialContribution = 0, refundOrBalance } = result(family)
+    expect(taxesAlreadyPaid).toBeCloseTo(12_000, 6)
+    expect(refundOrBalance).toBeCloseTo(12_000 - estimatedTax - socialContribution, 6)
+  })
+  it("suggests pension savings only below the ceiling", () => {
+    expect(result(family).suggestions).toHaveLength(1)
+    expect(result({ ...family, pensionSavingAmount: 5_000 }).suggestions).toHaveLength(0)
+  })
+  it("lists the amounts still missing", () => {
+    const missing = (changes: Partial<WizardAnswers>) => getIncompleteItems(wizard(changes)).map((i) => i.id)
+    expect(missing({})).toEqual(["tax_withheld"])
+    expect(missing({ taxesAlreadyPaid: 10_000, you: { socialContributionWithheld: 0 } })).toEqual([])
+    expect(missing({ children: 1, childcare: "Oui", childcareCost: 500 })).toContain("childcare")
+  })
+})
+
+describe("household rules used by the wizard", () => {
+  it("counts the child supplement of the housing cheque once for a couple", () => {
+    const people: Parameters<typeof computeHouseholdTax>[0]["people"] = [
+      { salary: 30_000, housingCheque: { paid: 5_000, firstTenYears: true } },
+      { salary: 30_000, housingCheque: { paid: 5_000, firstTenYears: true } },
+    ]
+    const cheque = (count: number) =>
+      computeHouseholdTax({ filingYear: 2026, people, municipalRate: 0.08, children: { count } })
+        .refundableCredits.housingCheque
+    expect(cheque(2) - cheque(0)).toBeCloseTo(250, 6)
+  })
+})

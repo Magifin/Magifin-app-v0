@@ -2,11 +2,14 @@
  * taxYear = declaration year (exercice d'imposition)
  * incomeYear = taxYear - 1 (année des revenus)
  */
+
+/** Years with rules in the fiscal rules database, newest first */
+export const SUPPORTED_TAX_YEARS = [2027, 2026]
+
 export function getDefaultTaxYear(): number {
-  return new Date().getFullYear()
+  return SUPPORTED_TAX_YEARS[0]
 }
 
 export function getAvailableTaxYears(): number[] {
-  const y = new Date().getFullYear()
-  return [y - 2, y - 1, y]
+  return SUPPORTED_TAX_YEARS
 }

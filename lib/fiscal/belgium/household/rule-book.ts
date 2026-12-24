@@ -1,6 +1,12 @@
 import rules2026 from "../data/2026.json"
 import rules2027 from "../data/2027.json"
-import { UnsupportedFiscalYearError } from "../rules/year-rules"
+
+export class UnsupportedFiscalYearError extends Error {
+  constructor(year: unknown) {
+    super(`No fiscal rules for declaration year ${String(year)}`)
+    this.name = "UnsupportedFiscalYearError"
+  }
+}
 
 /** One amount or rate. Same shape as a row of the `fiscal_rules` table. */
 export interface FiscalRule {
@@ -20,6 +26,13 @@ const FILES: Record<number, FiscalRule[]> = {
   2027: rules2027.rules,
 }
 
+/** Copy of the rules database, used by the tests and when the database cannot be reached */
+export function fiscalRules(filingYear: number): FiscalRule[] {
+  const rules = FILES[filingYear]
+  if (!rules) throw new UnsupportedFiscalYearError(filingYear)
+  return rules
+}
+
 export function createRuleBook(rules: FiscalRule[], region = "wallonia"): RuleBook {
   const values = new Map(
     rules.filter((r) => r.region === "all" || r.region === region).map((r) => [r.id, r.value]),
@@ -33,7 +46,5 @@ export function createRuleBook(rules: FiscalRule[], region = "wallonia"): RuleBo
 
 /** Rules of one filing year: 2027 is the income of 2026. */
 export function loadRuleBook(filingYear: number, region = "wallonia"): RuleBook {
-  const rules = FILES[filingYear]
-  if (!rules) throw new UnsupportedFiscalYearError(filingYear)
-  return createRuleBook(rules, region)
+  return createRuleBook(fiscalRules(filingYear), region)
 }

@@ -1,0 +1,188 @@
+import { hasChildren, isCouple, type IncomeBracket, type WizardAnswers } from "@/lib/wizard-store"
+import type { PersonDetails, PersonFieldId } from "@/lib/wizard/person-fields"
+import { firstPerson } from "@/lib/wizard/people"
+import type { HouseholdInput, PersonInput } from "./types"
+
+export interface TaxRequest {
+  municipality: string
+  input: Omit<HouseholdInput, "municipalRate">
+}
+
+export type WizardMapping =
+  | { status: "ready"; request: TaxRequest; approximate: boolean }
+  /** An answer is missing: `stepId` is the question to go back to */
+  | { status: "incomplete"; message: string; stepId: string }
+  /** The engine has no rules for this situation yet */
+  | { status: "unsupported"; message: string }
+
+/** Middle of each range of gross pay */
+const BRACKET_MIDDLE: Record<NonNullable<IncomeBracket>, number> = {
+  "0-20000": 10_000,
+  "20000-35000": 27_500,
+  "35000-50000": 42_500,
+  "50000-80000": 65_000,
+  "80000+": 95_000,
+}
+/** Social security contributions of an employee: gross pay is not taxable pay */
+const EMPLOYEE_CONTRIBUTION = 0.1307
+
+const INCOME_FIELDS: PersonFieldId[] = [
+  "salary",
+  "holidayPay",
+  "arrears",
+  "severancePay",
+  "casualWork",
+  "unemployment",
+  "sickness",
+  "otherReplacement",
+  "pension",
+]
+
+function person(details: PersonDetails): PersonInput {
+  const {
+    commutingPublicTransport,
+    commutingOther,
+    previousAverageRate,
+    businessCadastralIncome,
+    businessRent,
+    foreignIncome,
+    investmentIncome,
+    salary = 0,
+    ...same
+  } = details
+  return {
+    ...same,
+    salary,
+    commuting: { publicTransport: commutingPublicTransport, other: commutingOther },
+    previousAverageRate:
+      previousAverageRate === undefined ? undefined : Math.min(previousAverageRate, 100) / 100,
+    businessRent: businessRent
+      ? { rent: businessRent, cadastralIncome: businessCadastralIncome ?? 0 }
+      : undefined,
+    unsupportedIncome: { foreignIncome, investmentIncome },
+  }
+}
+
+/** Adds the home loan to the people who borrowed. The payments are shared equally. */
+function addHomeLoan(answers: WizardAnswers, people: PersonInput[]): void {
+  if (answers.housingStatus !== "ProprietaireAvecPret" || answers.hasMortgagePayments !== "Oui") return
+  const premium =
+    answers.mortgageInsuranceYesNo === "Oui" &&
+    answers.mortgageInsuranceCategory === "solde_restant_du" &&
+    answers.mortgageInsuranceLinkedToLoan
+      ? (answers.mortgageInsuranceAnnualPremium ?? 0)
+      : 0
+  const total = (answers.mortgageInterest ?? 0) + (answers.mortgageCapital ?? 0) + premium
+  const year = answers.mortgageYear
+  if (total <= 0 || !year) return
+
+  const borrowers =
+    people.length === 1 || answers.mortgageBorrowers === "you"
+      ? [people[0]]
+      : answers.mortgageBorrowers === "partner"
+        ? [people[1]]
+        : people
+  const paid = total / borrowers.length
+  const incomeYear = answers.taxYear! - 1
+  const firstTenYears = incomeYear - year < 10
+
+  for (const borrower of borrowers) {
+    if (answers.propertyUse !== "HabitationPropreUnique" || year < 2005) {
+      borrower.unsupportedIncome = { ...borrower.unsupportedIncome, oldHousingLoan: paid }
+    } else if (year <= 2015) {
+      borrower.housingBonus = { paid, loanYear: year, firstTenYears }
+    } else if (year <= 2024) {
+      borrower.housingCheque = { paid, firstTenYears }
+    }
+    // From 2025, Wallonia gives no tax advantage for a new home loan
+  }
+}
+
+/** The household for the tax engine, from the answers of the wizard */
+export function mapWizardAnswers(answers: WizardAnswers): WizardMapping {
+  const incomplete = (stepId: string, message: string): WizardMapping => ({
+    status: "incomplete",
+    stepId,
+    message,
+  })
+  if (!answers.taxYear) return incomplete("taxYear", "Choisissez l'année de la déclaration.")
+  if (!answers.region) return incomplete("region", "Indiquez votre région.")
+  if (answers.region !== "Wallonie") {
+    return {
+      status: "unsupported",
+      message: "Le calcul n'est pas encore disponible pour votre région. Magifin commence par la Wallonie.",
+    }
+  }
+  if (!answers.municipality) {
+    return incomplete("municipality", "Indiquez votre commune : chaque commune a son propre taux.")
+  }
+  if (!answers.status) return incomplete("status", "Indiquez votre statut professionnel.")
+  if (answers.status !== "Salarie" && answers.status !== "Retraite") {
+    return {
+      status: "unsupported",
+      message: "Le calcul n'est pas encore disponible pour votre statut. Magifin commence par les salariés.",
+    }
+  }
+  if (!answers.householdSituation) return incomplete("situation", "Indiquez votre situation familiale.")
+
+  const couple = isCouple(answers)
+  const vouchers = answers.serviceVouchers === "Oui"
+  const pensionSavings = answers.pensionSaving === "Oui"
+  const property = answers.hasOtherProperty === "Oui"
+  // Amounts can stay in the answers after the person goes back and answers "Non"
+  const onlyWhatApplies = (details: PersonDetails): PersonDetails => ({
+    ...details,
+    serviceVouchers: vouchers ? details.serviceVouchers : undefined,
+    pensionSavings: pensionSavings ? details.pensionSavings : undefined,
+    otherCadastralIncome: property ? details.otherCadastralIncome : undefined,
+    businessCadastralIncome: property ? details.businessCadastralIncome : undefined,
+    businessRent: property ? details.businessRent : undefined,
+  })
+
+  const approximate = !(answers.annualGrossIncome > 0) && answers.incomeBracket !== null
+  const you = firstPerson(answers)
+  if (approximate) you.salary = BRACKET_MIDDLE[answers.incomeBracket!] * (1 - EMPLOYEE_CONTRIBUTION)
+  const partner: PersonDetails =
+    answers.householdSituation === "CoupleDeuxRevenus"
+      ? answers.partner
+      : { ...answers.partner, salary: 0, taxWithheld: 0, socialContributionWithheld: 0 }
+
+  const details = couple ? [you, partner] : [you]
+  if (!details.some((d) => INCOME_FIELDS.some((id) => (d[id] ?? 0) > 0))) {
+    return incomplete("revenu", "Indiquez vos revenus.")
+  }
+
+  const people = details.map((d) => person(onlyWhatApplies(d)))
+  addHomeLoan(answers, people)
+
+  return {
+    status: "ready",
+    approximate,
+    request: {
+      municipality: answers.municipality,
+      input: {
+        filingYear: answers.taxYear,
+        people: people as HouseholdInput["people"],
+        bothAged66: couple && answers.bothAged66,
+        otherAdult: answers.householdSituation === "Cohabitant",
+        children: {
+          count: answers.children,
+          severeDisability: Math.min(answers.childrenDisabled, answers.children),
+          underThree: Math.min(answers.childrenUnderThree, answers.children),
+        },
+        sharedChildren: {
+          count: answers.sharedChildren,
+          severeDisability: Math.min(answers.sharedChildrenDisabled, answers.sharedChildren),
+          underThree: Math.min(answers.sharedChildrenUnderThree, answers.sharedChildren),
+        },
+        dependants66: answers.dependants66,
+        otherDependants: answers.otherDependants,
+        childcare:
+          hasChildren(answers) && answers.childcare === "Oui"
+            ? { cost: answers.childcareCost, days: answers.childcareDays }
+            : undefined,
+        donations: answers.donations,
+      },
+    },
+  }
+}

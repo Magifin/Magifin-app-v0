@@ -31,7 +31,7 @@ export interface PersonInput {
   /** 3360, 3361, 3370, 3371: Walloon housing bonus */
   housingBonus?: { paid: number; loanYear: number; firstTenYears: boolean }
   /** 1254: paid by the employer for commuting. Public transport is fully exempt. */
-  commuting?: { paid: number; publicTransport: boolean }
+  commuting?: { publicTransport?: number; other?: number }
   /** 1242 */
   resultBonus?: number
   /** 1263: casual work in hotels and restaurants, taxed at a fixed rate */
@@ -78,6 +78,8 @@ export interface HouseholdInput {
   /** A second person means joint taxation (married or legal cohabitants) */
   people: [PersonInput] | [PersonInput, PersonInput]
   bothAged66?: boolean
+  /** 1101: an adult other than close family lives in the household of a single parent */
+  otherAdult?: boolean
   /** 1030, 1031, 1038 */
   children?: ChildrenInput
   /** 1034 to 1036: equal shared custody, half of the advantage */

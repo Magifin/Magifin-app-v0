@@ -1,11 +1,19 @@
 import { NextResponse } from "next/server"
-import { computeHouseholdTax } from "@/lib/fiscal/belgium/household/compute"
-import { fetchMunicipalRate, fetchRuleBook } from "@/lib/fiscal/belgium/household/rules-database"
+import { buildTaxResult } from "@/lib/fiscal/belgium/household/result"
+import { UnsupportedFiscalYearError, createRuleBook } from "@/lib/fiscal/belgium/household/rule-book"
+import { fetchMunicipalities, fetchRules } from "@/lib/fiscal/belgium/household/rules-database"
 import type { HouseholdInput } from "@/lib/fiscal/belgium/household/types"
-import { UnsupportedFiscalYearError } from "@/lib/fiscal/belgium/rules/year-rules"
 
 const error = (message: string, status: number) =>
   NextResponse.json({ ok: false, error: message }, { status })
+
+/** Every number must be a real, positive amount. Text or NaN would give a wrong tax without an error. */
+function hasOnlyValidNumbers(value: unknown): boolean {
+  if (value === null || value === undefined || typeof value === "boolean") return true
+  if (typeof value === "number") return Number.isFinite(value) && value >= 0 && value < 1e9
+  if (typeof value === "object") return Object.values(value).every(hasOnlyValidNumbers)
+  return false
+}
 
 /** Body: { municipality: "92094", input: household without the municipal rate } */
 export async function POST(request: Request) {
@@ -19,18 +27,26 @@ export async function POST(request: Request) {
     people.length < 1 ||
     people.length > 2 ||
     !people.every((p) => Number.isFinite(p?.salary)) ||
-    !/^\d{5}$/.test(body.municipality ?? "")
+    typeof body.municipality !== "string"
   ) {
     return error("Demande incomplète : année, commune ou revenus manquants.", 400)
   }
+  if (!hasOnlyValidNumbers(input)) {
+    return error("Un des montants n'est pas valable.", 400)
+  }
 
   try {
-    const [rules, municipalRate] = await Promise.all([
-      fetchRuleBook(input.filingYear),
-      fetchMunicipalRate(input.filingYear, body.municipality),
+    const [{ rules, origin }, municipalities] = await Promise.all([
+      fetchRules(input.filingYear),
+      fetchMunicipalities(input.filingYear),
     ])
-    const result = computeHouseholdTax({ ...input, municipalRate }, rules)
-    return NextResponse.json({ ok: true, result })
+    const municipality = municipalities.find((m) => m.ins_code === body.municipality)
+    if (!municipality) return error("Cette commune n'est pas reconnue.", 400)
+    const result = buildTaxResult(
+      { ...input, municipalRate: municipality.rate },
+      createRuleBook(rules, "wallonia"),
+    )
+    return NextResponse.json({ ok: true, origin, result })
   } catch (e) {
     if (e instanceof UnsupportedFiscalYearError) {
       return error("Cette année de déclaration n'est pas encore disponible.", 422)

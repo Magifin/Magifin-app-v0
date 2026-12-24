@@ -82,6 +82,12 @@ export function StepStatus({ value, onChange }: StepStatusProps) {
           </button>
         ))}
       </div>
+
+      {(value === "Independant" || value === "Etudiant") && (
+        <p className="mt-6 rounded-xl border border-border bg-muted/40 p-4 text-sm text-foreground">
+          Magifin commence par les salariés. Le calcul pour votre statut n&apos;est pas encore disponible.
+        </p>
+      )}
     </div>
   )
 }

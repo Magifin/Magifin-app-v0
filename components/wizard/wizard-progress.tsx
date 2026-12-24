@@ -51,7 +51,7 @@ export function WizardProgress({
                 onClick={() => clickable && onStepClick(step.id)}
                 disabled={!clickable}
                 className={cn(
-                  "flex items-center gap-2 rounded-md px-1.5 py-1 transition-colors",
+                  "flex items-center gap-2 rounded-md px-0.5 py-1 transition-colors",
                   clickable
                     ? "cursor-pointer hover:bg-muted/50"
                     : "cursor-not-allowed opacity-60"
@@ -72,16 +72,11 @@ export function WizardProgress({
                     i + 1
                   )}
                 </div>
-                <span
-                  className={cn(
-                    "text-xs font-medium truncate max-w-[80px]",
-                    isCompleted
-                      ? "text-foreground"
-                      : "text-muted-foreground"
-                  )}
-                >
-                  {step.shortTitle}
-                </span>
+                {isCurrent && (
+                  <span className="whitespace-nowrap text-xs font-medium text-foreground">
+                    {step.shortTitle}
+                  </span>
+                )}
               </button>
             )
           })}

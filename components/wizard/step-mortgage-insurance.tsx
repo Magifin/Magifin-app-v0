@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils"
 import { ShieldCheck, XCircle, ExternalLink, Check } from "lucide-react"
 import { MagiHint } from "@/components/wizard/magi-hint"
 import { Label } from "@/components/ui/label"
-import { Input } from "@/components/ui/input"
+import { AmountInput } from "@/components/wizard/amount-input"
 import { Checkbox } from "@/components/ui/checkbox"
 import type { YesNo, MortgageInsuranceCategory } from "@/lib/wizard-store"
 import { track } from "@/lib/track"
@@ -46,18 +46,6 @@ export function StepMortgageInsurance({
 
   const handleInsuranceCta = () => {
     track("click_insurance_cta", { source: "mortgage_insurance_step" })
-  }
-
-  const handleAnnualPremiumChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = e.target.value
-    if (val === "") {
-      onAnnualPremiumChange(null)
-    } else {
-      const num = parseFloat(val)
-      if (!isNaN(num) && num >= 0) {
-        onAnnualPremiumChange(num)
-      }
-    }
   }
 
   return (
@@ -201,17 +189,12 @@ export function StepMortgageInsurance({
                   htmlFor="annualPremium"
                   className="mb-2 block text-sm font-medium text-foreground"
                 >
-                  {"Montant annuel payé (€)"}
+                  {"Montant annuel payé"}
                 </Label>
-                <Input
+                <AmountInput
                   id="annualPremium"
-                  type="number"
-                  min="0"
-                  step="1"
-                  placeholder="Ex: 500"
-                  value={annualPremium ?? ""}
-                  onChange={handleAnnualPremiumChange}
-                  className="max-w-xs"
+                  value={annualPremium}
+                  onChange={(v) => onAnnualPremiumChange(v ?? null)}
                 />
               </div>
 
@@ -227,7 +210,7 @@ export function StepMortgageInsurance({
                   htmlFor="linkedToLoan"
                   className="text-sm text-muted-foreground"
                 >
-                  {"Contrat lié à votre crédit hypothécaire principal"}
+                  {"Ce contrat sert uniquement à garantir ou à rembourser ce crédit"}
                 </Label>
               </div>
             </div>

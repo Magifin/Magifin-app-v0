@@ -1,7 +1,7 @@
 "use client"
 
 // Cache invalidation: TrendingUp icon fix
-import { useEffect, useState, useMemo, useRef } from "react"
+import { useEffect, useState, useRef } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import {
@@ -17,24 +17,22 @@ import {
   Calendar,
   LayoutDashboard,
   AlertCircle,
-  ChevronDown,
 } from "lucide-react"
 import { useAuth } from "@/lib/auth-context"
 import { AccountDropdown } from "@/components/account-dropdown"
-import { useWizard, wizardStore, getLastCompletedStepId } from "@/lib/wizard-store"
+import { useWizard, wizardStore, getLastCompletedStepId, withDefaultAnswers } from "@/lib/wizard-store"
 import type { WizardAnswers } from "@/lib/wizard-store"
-import { computeOptimizationsFromAnswers } from "@/lib/computeOptimizationsFromAnswers"
-import { buildUnifiedOptimizationItems } from "@/lib/buildUnifiedOptimizationItems"
-import { formatMoney, formatMoneyRange } from "@/lib/formatMoney"
+import { formatMoney } from "@/lib/formatMoney"
+import { getIncompleteItems, getMissingParts, getSavings } from "@/lib/optimisations"
+import { buildResumeUrl } from "@/lib/resume-url"
+import { useTaxResult } from "@/lib/use-tax-result"
 import { track } from "@/lib/track"
-import { mapAnswersToTaxInput } from "@/lib/fiscal/belgium/mapAnswersToTaxInput"
 import { formatDeclarationYear } from "@/lib/format-declaration-year"
-import { getWizardStepForIncomplete, buildIncompleteResumeUrl } from "@/lib/incomplete-navigation"
 import { generateDefaultSimulationName } from "@/lib/generateDefaultSimulationName"
 import { Button } from "@/components/ui/button"
+import { OptimisationSections } from "@/components/results/optimisation-sections"
 import { SaveSimulationDialog } from "@/components/results/save-simulation-dialog"
 import { cn } from "@/lib/utils"
-import type { TaxResult } from "@/lib/fiscal/belgium/types"
 
 const PARTNER_URL =
   "https://www.assurances-maron.be/devis-epargne-pension?utm_source=magifin&utm_medium=results&utm_campaign=insurance"
@@ -49,41 +47,22 @@ export function ResultsContent() {
   const [savedSuccess, setSavedSuccess] = useState(false)
   const [authInitialized, setAuthInitialized] = useState(false)
 
-  const [taxResult, setTaxResult] = useState<TaxResult | null>(null)
-  const [taxLoading, setTaxLoading] = useState(false)
-  const [taxError, setTaxError] = useState<string | null>(null)
-
   // Saved simulation mode: local state only — NEVER written to wizard store
   const [simulationAnswers, setSimulationAnswers] = useState<WizardAnswers | null>(null)
   const [simulationLoading, setSimulationLoading] = useState(false)
 
-  // Accordion section state - multiple sections can be open at the same time
-  const [openSections, setOpenSections] = useState<Set<"applied" | "incomplete" | "upgrade">>(
-    new Set(["applied", "incomplete"])
-  )
-
-  const toggleSection = (key: "applied" | "incomplete" | "upgrade") => {
-    const newOpen = new Set(openSections)
-    if (newOpen.has(key)) {
-      newOpen.delete(key)
-    } else {
-      newOpen.add(key)
-    }
-    setOpenSections(newOpen)
-  }
-
   // Effective answers: saved simulation or current wizard session
   const activeAnswers = simulationAnswers ?? answers
-  const results = useMemo(
-    () => computeOptimizationsFromAnswers(activeAnswers),
-    [activeAnswers]
-  )
-
-  // Calculate upgrade total (sum of additionalGain) - MOVED AFTER results declaration
-  const upgradeTotal = results.optimisations.upgrade.reduce(
-    (sum, item) => sum + (item.additionalGain || 0),
-    0
-  )
+  // While a saved simulation loads, the draft in the browser must not be calculated in its place
+  const {
+    mapping,
+    result: taxResult,
+    loading: taxLoading,
+    error: taxError,
+  } = useTaxResult(simulationId ? simulationAnswers : answers)
+  const savings = getSavings(taxResult)
+  const missingParts = getMissingParts(taxResult)
+  const taxWithheldMissing = getIncompleteItems(activeAnswers).some((item) => item.id === "tax_withheld")
 
   // Hydrate wizard store only in current session mode
   useEffect(() => {
@@ -99,13 +78,12 @@ export function ResultsContent() {
       return
     }
     setSimulationLoading(true)
-    setTaxResult(null)
     setSimulationAnswers(null)
     fetch(`/api/simulations/${simulationId}`)
       .then((res) => res.json())
       .then((data) => {
         if (data.simulation) {
-          setSimulationAnswers(data.simulation.wizard_answers as WizardAnswers)
+          setSimulationAnswers(withDefaultAnswers(data.simulation.wizard_answers))
           // Track last viewed simulation
           if (typeof window !== "undefined") {
             localStorage.setItem("magifin_last_viewed_simulation_id", simulationId)
@@ -187,51 +165,6 @@ export function ResultsContent() {
       })
   }, [simulationId, editingSimulationId, taxResult, authUser, authLoading, answers, markAsSaved, setEditingSimulationId])
 
-  useEffect(() => {
-    // Compute effective answers (from saved simulation or current session)
-    const effectiveAnswers = simulationId ? simulationAnswers : answers
-
-    if (!effectiveAnswers || Object.keys(effectiveAnswers).length === 0) return
-    if (!effectiveAnswers.taxYear) return
-
-    const input = mapAnswersToTaxInput(effectiveAnswers)
-    if (!input) return
-
-    setTaxLoading(true)
-    setTaxError(null)
-
-    fetch("/api/tax/compute", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(input),
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.ok) {
-          setTaxResult(data.result as TaxResult)
-        } else {
-          setTaxError(data.error ?? "Erreur de calcul")
-        }
-      })
-      .catch(() => setTaxError("Impossible de calculer l'impôt"))
-      .finally(() => setTaxLoading(false))
-  }, [answers, simulationId, simulationAnswers])
-
-  // Compute optimizations using the correct source of truth
-  const displayResults = useMemo(() => {
-    return computeOptimizationsFromAnswers(activeAnswers)
-  }, [activeAnswers])
-
-  // Build unified optimization items (engine + heuristic)
-  const unifiedItems = buildUnifiedOptimizationItems(
-    taxResult?.appliedOptimizations ?? null,
-    displayResults
-  )
-  
-  // Calculate totals from unified items
-  const optimizationTotalMin = unifiedItems.reduce((sum, item) => sum + item.amountMin, 0)
-  const optimizationTotalMax = unifiedItems.reduce((sum, item) => sum + item.amountMax, 0)
-
   // Consistent auth check used throughout the app
   const isAuthenticated = authInitialized && !!authUser
 
@@ -269,9 +202,8 @@ export function ResultsContent() {
     setTimeout(() => setSavedSuccess(false), 3000)
   }
 
-  // Determine left card title
   const leftCardTitle =
-    !results.isFullySupported || unifiedItems.length > 0
+    savings.length > 0
       ? "Débloquez votre optimisation fiscale complète"
       : "Vérification complète de vos droits fiscaux"
 
@@ -382,25 +314,66 @@ export function ResultsContent() {
               <h1 className="font-[family-name:var(--font-heading)] text-3xl font-bold text-foreground sm:text-4xl text-balance mb-2">
                 {taxResult.refundOrBalance >= 0
                   ? "Remboursement estimé"
-                  : "Montant estimé à payer"}
+                  : taxWithheldMissing
+                    ? "Impôt estimé, avant déduction du précompte"
+                    : "Montant estimé à payer"}
               </h1>
               <div className="mt-6 flex items-baseline justify-center gap-3 sm:gap-4">
                 <span className="font-[family-name:var(--font-heading)] text-6xl font-extrabold tracking-tight text-primary sm:text-7xl">
                   {formatMoney(Math.abs(taxResult.refundOrBalance))}
                 </span>
               </div>
+              {taxWithheldMissing && (
+                <p className="mt-4 max-w-xl text-sm text-foreground">
+                  Votre employeur a déjà retenu une partie de cet impôt.{" "}
+                  <Link
+                    href={buildResumeUrl("revenu", activeAnswers, simulationId ?? undefined)}
+                    className="font-semibold text-primary underline"
+                  >
+                    Indiquez le précompte professionnel
+                  </Link>{" "}
+                  pour voir votre remboursement ou votre solde à payer.
+                </p>
+              )}
             </>
           )}
 
-          {!taxResult && !taxLoading && !taxError && !simulationLoading && (
-            <h1 className="font-[family-name:var(--font-heading)] text-3xl font-bold text-foreground sm:text-4xl text-balance">
-              Complétez vos informations
-            </h1>
+          {mapping && mapping.status !== "ready" && !simulationLoading && (
+            <>
+              <h1 className="font-[family-name:var(--font-heading)] text-3xl font-bold text-foreground sm:text-4xl text-balance">
+                {mapping.status === "unsupported" ? "Bientôt disponible" : "Complétez vos informations"}
+              </h1>
+              <p className="mt-3 text-muted-foreground">{mapping.message}</p>
+              {mapping.status === "incomplete" && (
+                <Button className="mt-5" asChild>
+                  <Link href={buildResumeUrl(mapping.stepId, activeAnswers, simulationId ?? undefined)}>
+                    Compléter
+                    <ArrowRight className="ml-2 h-4 w-4" />
+                  </Link>
+                </Button>
+              )}
+            </>
           )}
 
           <p className="mt-4 text-sm text-muted-foreground">
-            {"*Estimation basée sur les informations fournies. Le montant réel peut varier."}
+            {mapping?.status === "ready" && mapping.approximate
+              ? "Résultat approximatif, calculé à partir d'une tranche de salaire. Indiquez votre salaire imposable pour un résultat plus précis."
+              : "*Estimation basée sur les informations fournies. Le montant réel peut varier."}
           </p>
+
+          {missingParts.length > 0 && (
+            <div className="mt-6 w-full max-w-xl rounded-xl border border-amber-500/40 bg-amber-500/5 p-4 text-left">
+              <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
+                Pas encore compris dans ce calcul
+              </p>
+              <ul className="mt-2 list-disc space-y-1 pl-9 text-sm text-muted-foreground">
+                {missingParts.map((part) => (
+                  <li key={part}>{part}</li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {!isAuthenticated && (
             <>
@@ -479,11 +452,6 @@ export function ResultsContent() {
                 </span>
               </li>
             </ul>
-            {!results.isFullySupported && (
-              <p className="mt-4 text-xs text-muted-foreground/70">
-                {"Précision complète bientôt disponible pour votre région / statut."}
-              </p>
-            )}
             {!isAuthenticated && (
               <Button
                 size="sm"
@@ -570,56 +538,50 @@ export function ResultsContent() {
 
           {taxResult && !taxLoading && (
             <div className="space-y-4">
-              {/* LINE 1: Impôt hors optimisations → Applied optimizations → = Impôt dû après optimisations */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-sm">
-                  <span className="text-muted-foreground font-medium">Impôt hors optimisations</span>
+                  <span className="text-muted-foreground font-medium">Impôt avant avantages</span>
                   <span className="font-[family-name:var(--font-heading)] font-semibold text-card-foreground">{formatMoney(taxResult.baseTax)}</span>
                 </div>
 
-                {/* Applied optimizations rows - only show if amount > 0 */}
-                {taxResult.appliedOptimizations.pensionCredit > 0 && (
-                  <div className="flex items-center justify-between text-sm pl-4 border-l-2 border-primary/20">
-                    <span className="text-muted-foreground">- Épargne pension</span>
-                    <span className="font-[family-name:var(--font-heading)] font-medium text-primary">-{formatMoney(taxResult.appliedOptimizations.pensionCredit)}</span>
+                {savings.map((item) => (
+                  <div key={item.id} className="flex items-center justify-between text-sm pl-4 border-l-2 border-primary/20">
+                    <span className="text-muted-foreground">{item.title}</span>
+                    <span className="font-[family-name:var(--font-heading)] font-medium text-primary">
+                      {item.amount >= 0 ? "-" : "+"}{formatMoney(Math.abs(item.amount))}
+                    </span>
                   </div>
-                )}
-                {taxResult.appliedOptimizations.childrenCredit > 0 && (
-                  <div className="flex items-center justify-between text-sm pl-4 border-l-2 border-primary/20">
-                    <span className="text-muted-foreground">- Enfants à charge</span>
-                    <span className="font-[family-name:var(--font-heading)] font-medium text-primary">-{formatMoney(taxResult.appliedOptimizations.childrenCredit)}</span>
-                  </div>
-                )}
-                {taxResult.appliedOptimizations.serviceVouchersCredit > 0 && (
-                  <div className="flex items-center justify-between text-sm pl-4 border-l-2 border-primary/20">
-                    <span className="text-muted-foreground">- Titres-services</span>
-                    <span className="font-[family-name:var(--font-heading)] font-medium text-primary">-{formatMoney(taxResult.appliedOptimizations.serviceVouchersCredit)}</span>
-                  </div>
-                )}
-                {taxResult.appliedOptimizations.childcareDeduction > 0 && (
-                  <div className="flex items-center justify-between text-sm pl-4 border-l-2 border-primary/20">
-                    <span className="text-muted-foreground">- Frais de garde d'enfants</span>
-                    <span className="font-[family-name:var(--font-heading)] font-medium text-primary">-{formatMoney(taxResult.appliedOptimizations.childcareDeduction)}</span>
-                  </div>
-                )}
+                ))}
 
                 <div className="flex items-center justify-between text-sm border-t border-border/50 pt-2">
-                  <span className="font-medium">= Impôt dû après optimisations</span>
+                  <span className="font-medium">= Impôt après avantages</span>
                   <span className="font-[family-name:var(--font-heading)] font-bold text-primary text-base">{formatMoney(taxResult.estimatedTax)}</span>
                 </div>
+                {taxResult.municipalTax !== undefined && (
+                  <p className="text-xs text-muted-foreground">
+                    Dont {formatMoney(taxResult.municipalTax)} de taxe communale.
+                  </p>
+                )}
               </div>
 
               {/* LINE 2: Déjà prélevé vs Impôt dû = Remboursement / Complément */}
               <div className="space-y-2 border-t border-border pt-4">
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-muted-foreground font-medium">Déjà prélevé</span>
-                  <span className="font-[family-name:var(--font-heading)] font-semibold text-card-foreground">{formatMoney(activeAnswers.taxesAlreadyPaid || 0)}</span>
+                  <span className="font-[family-name:var(--font-heading)] font-semibold text-card-foreground">{formatMoney(taxResult.taxesAlreadyPaid)}</span>
                 </div>
 
                 <div className="flex items-center justify-between text-sm">
-                  <span className="text-muted-foreground font-medium">Impôt dû</span>
+                  <span className="text-muted-foreground font-medium">Impôt après avantages</span>
                   <span className="font-[family-name:var(--font-heading)] font-semibold text-card-foreground">{formatMoney(taxResult.estimatedTax)}</span>
                 </div>
+
+                {(taxResult.socialContribution ?? 0) > 0 && (
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-muted-foreground font-medium">Cotisation spéciale de sécurité sociale</span>
+                    <span className="font-[family-name:var(--font-heading)] font-semibold text-card-foreground">{formatMoney(taxResult.socialContribution ?? 0)}</span>
+                  </div>
+                )}
 
                 {taxResult.refundOrBalance !== 0 && (
                   <div className={cn("flex items-center justify-between text-sm rounded-lg border-2 px-3 py-2", taxResult.refundOrBalance >= 0 ? "border-primary/35 bg-primary/8" : "border-destructive bg-destructive/5")}>
@@ -665,227 +627,38 @@ export function ResultsContent() {
             </Link>
           )}
 
-          {!taxResult && !taxLoading && !taxError && !simulationId && (
-            <p className="text-sm text-muted-foreground">
-              {"Complétez au moins votre région et votre revenu pour obtenir le calcul."}
-            </p>
+          {mapping && mapping.status !== "ready" && (
+            <p className="text-sm text-muted-foreground">{mapping.message}</p>
           )}
         </div>
 
-        {/* Optimization items breakdown - Accordion Layout */}
-        {(unifiedItems.length > 0 || results.optimisations.incomplete.length > 0 || results.optimisations.upgrade.length > 0) && (
-          <div className="mt-10 space-y-0 border border-border/50 rounded-lg overflow-hidden">
-            {/* Section 1: Applied + Potential */}
-            {unifiedItems.length > 0 && (
-              <div className="border-b last:border-b-0">
-                <button
-                  onClick={() => toggleSection("applied")}
-                  className="w-full px-4 py-3 flex items-center justify-between cursor-pointer hover:bg-muted/50 transition-colors text-left group"
-                >
-                  <span className="font-semibold text-foreground">Ce que vous avez déjà optimisé</span>
-                  <span className="flex items-center gap-3">
-                    <span className="text-sm font-semibold text-primary">
-                      {formatMoneyRange(optimizationTotalMin, optimizationTotalMax)}
-                    </span>
-                    <ChevronDown
-                      className={`h-4 w-4 transition-transform flex-shrink-0 text-foreground/60 group-hover:text-foreground ${
-                        openSections.has("applied") ? "rotate-0" : "-rotate-90"
-                      }`}
-                    />
-                  </span>
-                </button>
-                {openSections.has("applied") && (
-                  <div className="px-4 pb-4 bg-muted/10">
-                    {/* Locked panel - shown when NOT authenticated */}
-                    {!isAuthenticated && (
-                      <div className="mb-4 rounded-lg border border-border bg-card/50 p-4">
-                        <div className="flex items-start gap-3">
-                          <Lock className="h-4 w-4 shrink-0 text-accent mt-0.5" />
-                          <div className="flex-1">
-                            <h4 className="font-semibold text-sm text-card-foreground">
-                              {"Débloquez le détail complet"}
-                            </h4>
-                            <p className="mt-1 text-xs text-muted-foreground">
-                              {"Accédez aux montants précis et prochaines actions."}
-                            </p>
-                            <Button
-                              size="sm"
-                              asChild
-                              className="mt-2"
-                              onClick={handleCreateSpace}
-                            >
-                              <Link href="/auth/sign-up?from=results">
-                                {"Créer mon espace"}
-                                <ArrowRight className="ml-2 h-3 w-3" />
-                              </Link>
-                            </Button>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                    
-                    {/* Items list with badges */}
-                    <div className="flex flex-col gap-2">
-                      {unifiedItems.map((item) => (
-                        <div
-                          key={item.key}
-                          className="flex items-start gap-3 rounded-lg border border-border/50 bg-card/50 p-3"
-                        >
-                          <CheckCircle2 className="h-4 w-4 shrink-0 text-accent mt-0.5" />
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <p className="text-sm font-medium text-card-foreground">{item.title}</p>
-                              <span className={`inline-block rounded-full px-1.5 py-0 text-xs font-medium whitespace-nowrap ${
-                                item.badge === "Confirmé"
-                                  ? "bg-accent/10 text-accent"
-                                  : "bg-amber-500/10 text-amber-600"
-                              }`}>
-                                {item.badge}
-                              </span>
-                            </div>
-                            {isAuthenticated ? (
-                              <p className="text-xs text-muted-foreground mt-0.5">{item.reason}</p>
-                            ) : (
-                              <p className="text-xs italic text-muted-foreground/60 mt-0.5">
-                                {"Détails masqués"}
-                              </p>
-                            )}
-                          </div>
-                          {isAuthenticated && (
-                            <span className="text-xs font-semibold text-accent shrink-0">
-                              {formatMoneyRange(item.amountMin, item.amountMax)}
-                            </span>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Section 2: Incomplete */}
-            {results.optimisations.incomplete.length > 0 && (
-              <div className="border-b last:border-b-0">
-                <button
-                  onClick={() => toggleSection("incomplete")}
-                  className="w-full px-4 py-3 flex items-center justify-between cursor-pointer hover:bg-muted/50 transition-colors text-left group"
-                >
-                  <span className="font-semibold text-foreground">Informations manquantes</span>
-                  <ChevronDown
-                    className={`h-4 w-4 transition-transform flex-shrink-0 text-foreground/60 group-hover:text-foreground ${
-                      openSections.has("incomplete") ? "rotate-0" : "-rotate-90"
-                    }`}
-                  />
-                </button>
-                {openSections.has("incomplete") && (
-                  <div className="px-4 pb-4 bg-muted/10">
-                    <p className="text-xs text-muted-foreground mb-3">
-                      {"Ajoutez le montant pour calculer votre avantage fiscal."}
+        <div className="mt-10">
+          <OptimisationSections
+            answers={activeAnswers}
+            result={taxResult}
+            simulationId={simulationId ?? undefined}
+            detailed={isAuthenticated}
+            notice={
+              !isAuthenticated && (
+                <div className="flex items-start gap-3 rounded-lg border border-border bg-card/50 p-4">
+                  <Lock className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+                  <div>
+                    <p className="text-sm font-semibold text-card-foreground">Débloquez le détail complet</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Accédez aux explications et aux prochaines actions.
                     </p>
-                    <div className="flex flex-col gap-2">
-                      {results.optimisations.incomplete.map((item) => {
-                        const stepId = getWizardStepForIncomplete(item.id)
-                        const resumeUrl = stepId ? buildIncompleteResumeUrl(stepId, activeAnswers) : "/wizard"
-                        
-                        return (
-                          <div
-                            key={item.id}
-                            className="flex items-start gap-3 justify-between rounded-lg border border-border/50 bg-card/30 p-3"
-                          >
-                            <div className="flex items-start gap-3 flex-1 min-w-0">
-                              <AlertCircle className="h-4 w-4 shrink-0 text-muted-foreground/60 mt-0.5" />
-                              <div className="flex-1 min-w-0">
-                                <p className="text-sm font-medium text-card-foreground">{item.label}</p>
-                                {isAuthenticated ? (
-                                  <p className="text-xs text-muted-foreground mt-0.5">{item.reason}</p>
-                                ) : (
-                                  <p className="text-xs italic text-muted-foreground/60 mt-0.5">
-                                    {"Détails masqués"}
-                                  </p>
-                                )}
-                              </div>
-                            </div>
-                            <Link href={resumeUrl} className="shrink-0">
-                              <Button variant="outline" size="xs">
-                                Compléter
-                              </Button>
-                            </Link>
-                          </div>
-                        )
-                      })}
-                    </div>
+                    <Button size="sm" asChild className="mt-2" onClick={handleCreateSpace}>
+                      <Link href="/auth/sign-up?from=results">
+                        Créer mon espace
+                        <ArrowRight className="ml-2 h-3 w-3" />
+                      </Link>
+                    </Button>
                   </div>
-                )}
-              </div>
-            )}
-
-            {/* Section 3: Upgrade */}
-            {results.optimisations.upgrade.length > 0 && (
-              <div className="border-b last:border-b-0">
-                <button
-                  onClick={() => toggleSection("upgrade")}
-                  className="w-full px-4 py-3 flex items-center justify-between cursor-pointer hover:bg-muted/50 transition-colors text-left group"
-                >
-                  <div className="flex-1">
-                    <span className="font-semibold text-foreground">Économies supplémentaires possibles</span>
-                    <p className="text-xs text-muted-foreground mt-1">En fonction de votre situation, vous pourriez augmenter votre avantage fiscal l&apos;année prochaine.</p>
-                  </div>
-                  <span className="flex items-center gap-3 flex-shrink-0 ml-4">
-                    <span className="text-right">
-                      <p className="text-sm font-semibold text-emerald-600">
-                        +{formatMoney(upgradeTotal)}<span className="text-xs">/an</span>
-                      </p>
-                    </span>
-                    <ChevronDown
-                      className={`h-4 w-4 transition-transform text-foreground/60 group-hover:text-foreground ${
-                        openSections.has("upgrade") ? "rotate-0" : "-rotate-90"
-                      }`}
-                    />
-                  </span>
-                </button>
-                {openSections.has("upgrade") && (
-                  <div className="px-4 pb-4 bg-muted/10">
-                    <div className="flex flex-col gap-2">
-                      {results.optimisations.upgrade.map((item) => (
-                        <div
-                          key={item.id}
-                          className="flex items-center justify-between gap-3 rounded-lg border border-border/50 bg-background p-3"
-                        >
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium text-foreground">{item.label}</p>
-                            {item.additionalBase !== undefined && item.maxAmount !== undefined && (
-                              <p className="text-xs text-muted-foreground mt-1">
-                                {"Ajoutez "}{formatMoney(item.additionalBase)}{" pour atteindre le plafond"}
-                              </p>
-                            )}
-                          </div>
-                          {item.additionalGain !== undefined && (
-                            <div className="text-right flex-shrink-0">
-                              <p className="text-sm font-bold text-emerald-600">
-                                +{formatMoney(item.additionalGain)}<span className="text-xs font-semibold">/an</span>
-                              </p>
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* CTA: View all optimizations - positioned outside sections */}
-        {(unifiedItems.length > 0 || results.optimisations.incomplete.length > 0 || results.optimisations.upgrade.length > 0) && (
-          <Button variant="outline" asChild className="mt-4 w-full" size="sm">
-            <Link href={simulationId ? `/dashboard/optimisation?simulationId=${simulationId}` : "/dashboard/optimisation"}>
-              Voir tous les détails de la simulation
-              <ArrowRight className="ml-2 h-3 w-3" />
-            </Link>
-          </Button>
-        )}
+                </div>
+              )
+            }
+          />
+        </div>
 
         {/* Disclaimer */}
         <div className="mt-12 flex flex-col items-center gap-3 text-center">
