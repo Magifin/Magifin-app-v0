@@ -139,3 +139,17 @@ describe("household rules used by the wizard", () => {
     expect(cheque(2) - cheque(0)).toBeCloseTo(250, 6)
   })
 })
+
+describe("family change during the year", () => {
+  const couple = { householdSituation: "CoupleDeuxRevenus", partner: { salary: 30_000 } } as const
+  it("each partner files alone in the year of the marriage", () => {
+    expect(request(couple).input.people).toHaveLength(2)
+    const { input } = request({ ...couple, marriedThisYear: true })
+    expect(input.people).toHaveLength(1)
+    expect(input.otherAdult).toBe(true)
+  })
+  it("passes a foreign salary to the engine", () => {
+    const { input } = request({ annualGrossIncome: 0, you: { foreignSalaryNeighbour: 40_000 } })
+    expect(input.people[0].foreignSalary?.neighbour).toBe(40_000)
+  })
+})

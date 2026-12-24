@@ -1,6 +1,6 @@
 import type { TaxResult } from "@/lib/fiscal/belgium/types"
 import { firstPerson } from "@/lib/wizard/people"
-import { isCouple, withDefaultAnswers, type WizardAnswers } from "@/lib/wizard-store"
+import { bothHaveSalary, isCouple, withDefaultAnswers, type WizardAnswers } from "@/lib/wizard-store"
 
 export interface SavingItem {
   id: string
@@ -29,6 +29,10 @@ const SAVINGS: Record<string, { title: string; reason: string }> = {
     reason: "Réduction d'impôt sur les montants versés.",
   },
   serviceVouchers: { title: "Titres-services", reason: "Réduction d'impôt par titre acheté." },
+  dividends: {
+    title: "Précompte sur dividendes",
+    reason: "L'impôt retenu sur une première partie de vos dividendes vous est remboursé.",
+  },
   donations: { title: "Dons", reason: "Réduction d'impôt sur vos dons à des associations agréées." },
 }
 
@@ -43,8 +47,9 @@ export function getSavings(result: TaxResult | null): SavingItem[] {
 }
 
 const MISSING: Record<string, string> = {
-  foreignIncome: "Vos revenus de l'étranger",
-  investmentIncome: "Vos dividendes et intérêts",
+  foreignIncome: "Vos autres revenus de l'étranger",
+  foreignSalaryOfCouple: "L'effet exact du quotient conjugal sur votre salaire étranger",
+  investmentIncome: "Vos autres revenus de placements",
   oldHousingLoan: "L'avantage de votre prêt (conclu avant 2005, ou pour un autre bien que votre logement)",
   previousAverageRate:
     "Le taux moyen de votre dernière année normale, pour vos arriérés ou votre indemnité de licenciement",
@@ -73,7 +78,7 @@ export function getIncompleteItems(saved: WizardAnswers): IncompleteItem[] {
   const people = isCouple(answers) ? [you, answers.partner] : [you]
   const nobodyHas = (id: "pensionSavings" | "serviceVouchers") => people.every((p) => !p[id])
   const salaries =
-    answers.householdSituation === "CoupleDeuxRevenus" ? [you, answers.partner] : [you]
+    bothHaveSalary(answers) ? [you, answers.partner] : [you]
   const paid = salaries.filter((p) => (p.salary ?? 0) > 0)
   const items: (IncompleteItem | false)[] = [
     paid.some((p) => !p.taxWithheld) && {

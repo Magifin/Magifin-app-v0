@@ -18,6 +18,14 @@ export type PersonFieldId =
   | "severancePay"
   | "previousAverageRate"
   | "casualWork"
+  | "flexiJob"
+  | "youngAthletePay"
+  | "sportPay"
+  | "foreignSalaryNeighbour"
+  | "foreignSalaryOther"
+  | "dividendTaxWithheld"
+  | "investmentStandard"
+  | "investmentReduced"
   | "unemployment"
   | "sickness"
   | "otherReplacement"
@@ -99,6 +107,18 @@ export const OTHER_INCOME_GROUPS: FieldGroup[] = [
         help: "À remplir seulement avec des arriérés ou une indemnité de licenciement. Il figure sur votre avertissement-extrait de rôle.",
       },
       { id: "casualWork", label: "Travail occasionnel dans l'horeca", codes: ["1263", "2263"] },
+      {
+        id: "flexiJob",
+        label: "Flexi-job",
+        codes: ["1262", "2262"],
+        help: "Exonéré jusqu'à un plafond annuel. Rien à indiquer si vous êtes pensionné.",
+      },
+      { id: "youngAthletePay", label: "Sportif de moins de 23 ans", codes: ["1273", "2273"] },
+      {
+        id: "sportPay",
+        label: "Sportif de 23 ans ou plus, arbitre ou entraîneur",
+        help: "Codes 1273 et 1277, ou 2273 et 2277 pour votre partenaire.",
+      },
     ],
   },
   {
@@ -119,10 +139,41 @@ export const OTHER_INCOME_GROUPS: FieldGroup[] = [
     title: "Autres revenus",
     fields: [
       { id: "alimonyReceived", label: "Pension alimentaire reçue", codes: ["1192", "2192"] },
-      { id: "foreignIncome", label: "Revenus de l'étranger", help: "Pas encore compris dans le calcul." },
+      {
+        id: "foreignSalaryNeighbour",
+        label: "Salaire déjà imposé au Luxembourg, en France, en Allemagne ou aux Pays-Bas",
+        help: "Montant après les cotisations sociales et l'impôt payés là-bas. Ne l'ajoutez pas à votre salaire belge.",
+      },
+      {
+        id: "foreignSalaryOther",
+        label: "Salaire déjà imposé dans un autre pays, exonéré en Belgique par convention",
+        help: "Montant après les cotisations sociales et l'impôt payés là-bas. Ne l'ajoutez pas à votre salaire belge.",
+      },
+      {
+        id: "foreignIncome",
+        label: "Autres revenus de l'étranger",
+        help: "Pas encore compris dans le calcul.",
+      },
+      {
+        id: "dividendTaxWithheld",
+        label: "Précompte mobilier retenu sur vos dividendes",
+        codes: ["1437", "2437"],
+        help: "Vous pouvez récupérer le précompte sur une première partie de vos dividendes d'actions.",
+      },
+      {
+        id: "investmentStandard",
+        label: "Intérêts et dividendes sans précompte, imposés à 30 %",
+        codes: ["1444", "2444"],
+      },
+      {
+        id: "investmentReduced",
+        label: "Intérêts de comptes d'épargne au-dessus de la partie exonérée, sans précompte",
+        codes: ["1151", "2151"],
+        help: "Imposés à 15 %.",
+      },
       {
         id: "investmentIncome",
-        label: "Dividendes et intérêts à déclarer",
+        label: "Autres revenus de placements à déclarer",
         help: "Pas encore compris dans le calcul.",
       },
     ],
