@@ -388,14 +388,14 @@ function WizardContent() {
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <header className="border-b border-border/50 px-6 py-4">
-        <div className="mx-auto flex max-w-3xl items-center justify-between">
+      <header className="border-b border-border/50 px-4 py-4 sm:px-6">
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-2">
           <Link
             href="/"
             className="flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="h-4 w-4" />
-            Retour
+            <span className="sr-only sm:not-sr-only">Retour</span>
           </Link>
           
           {/* Logo - clickable with auth-aware navigation */}
@@ -407,7 +407,7 @@ function WizardContent() {
             <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary">
               <span className="text-xs font-bold text-primary-foreground">M</span>
             </div>
-            <span className="font-[family-name:var(--font-heading)] text-lg font-bold tracking-tight">
+            <span className="sr-only font-[family-name:var(--font-heading)] text-lg font-bold tracking-tight sm:not-sr-only">
               Magifin
             </span>
           </Link>
@@ -420,7 +420,7 @@ function WizardContent() {
                 taxYear={answers.taxYear}
                 editingSimulationId={editingSimulationId}
                 trigger={
-                  <Button variant="outline" size="sm" className="gap-2">
+                  <Button variant="outline" size="sm" className="gap-2" aria-label="Sauvegarder">
                     <Save className="h-4 w-4" />
                     <span className="hidden sm:inline">Sauvegarder</span>
                   </Button>
@@ -451,6 +451,7 @@ function WizardContent() {
                   href="/dashboard"
                   className="flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
                   title="Aller au tableau de bord"
+                  aria-label="Tableau de bord"
                 >
                   <LayoutDashboard className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">Tableau de bord</span>

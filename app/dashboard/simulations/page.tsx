@@ -301,14 +301,14 @@ export default function SimulationsPage() {
 
                 {/* Tax summary */}
                 <div className="flex items-center gap-6">
-                  <div className="text-right">
+                  <div className="sm:text-right">
                     <p className="text-xs text-muted-foreground">Impôt estimé</p>
                     <p className="font-[family-name:var(--font-heading)] text-lg font-semibold text-foreground">
                       {formatMoney(sim.tax_result.estimatedTax)}
                     </p>
                   </div>
                   {sim.tax_result.refundOrBalance !== undefined && (
-                    <div className="text-right">
+                    <div className="sm:text-right">
                       <p className="text-xs text-muted-foreground">
                         {sim.tax_result.refundOrBalance >= 0
                           ? "Remboursement"
@@ -331,7 +331,7 @@ export default function SimulationsPage() {
                 </div>
 
                 {/* Actions */}
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
                     variant="outline"
                     size="sm"
@@ -362,7 +362,7 @@ export default function SimulationsPage() {
                         onClick={(e) => e.stopPropagation()}
                       >
                         <MoreHorizontal className="h-4 w-4" />
-                        <span className="sr-only">Plus d'actions</span>
+                        <span className="sr-only">Plus d&apos;actions</span>
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>

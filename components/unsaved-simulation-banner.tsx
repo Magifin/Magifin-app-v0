@@ -46,9 +46,9 @@ export function UnsavedSimulationBanner() {
   const resumeHref = state.resultSeen ? "/results" : buildResumeUrl()
 
   return (
-    <div className="mb-6 flex items-center justify-between rounded-lg border border-accent/20 bg-accent/5 p-4">
+    <div className="mb-6 flex flex-col gap-3 rounded-lg border border-accent/20 bg-accent/5 p-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex items-center gap-3">
-        <AlertCircle className="h-5 w-5 text-accent" />
+        <AlertCircle className="h-5 w-5 shrink-0 text-accent" />
         <p className="text-sm text-card-foreground">
           Vous avez une simulation en cours non sauvegardée.
         </p>
@@ -66,6 +66,7 @@ export function UnsavedSimulationBanner() {
           className="h-8 w-8 text-muted-foreground hover:text-foreground"
           onClick={handleDismiss}
           title="Supprimer le brouillon"
+          aria-label="Supprimer le brouillon"
         >
           <X className="h-4 w-4" />
         </Button>

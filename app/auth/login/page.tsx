@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { createClient } from "@/lib/supabase/client"
 import { track } from "@/lib/track"
-import { getSafeRedirect } from "@/lib/safe-redirect"
+import { getSafeRedirect, withRedirect } from "@/lib/safe-redirect"
 
 function LoginForm() {
   const router = useRouter()
@@ -91,7 +91,7 @@ function LoginForm() {
         </p>
 
         {error && (
-          <div className="mt-6 w-full rounded-lg border border-destructive/20 bg-destructive/5 p-3">
+          <div role="alert" className="mt-6 w-full rounded-lg border border-destructive/20 bg-destructive/5 p-3">
             <p className="text-sm text-destructive">{error}</p>
           </div>
         )}
@@ -158,7 +158,7 @@ function LoginForm() {
           <p className="text-sm text-muted-foreground">
             Pas encore de compte ?{" "}
             <Link
-              href="/auth/sign-up"
+              href={withRedirect("/auth/sign-up", redirectTo)}
               className="font-medium text-accent hover:underline"
             >
               Créer un compte

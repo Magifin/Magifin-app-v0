@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useState, useEffect } from "react"
-import { Menu, X, LogOut, LayoutDashboard } from "lucide-react"
+import { Menu, X, LayoutDashboard } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/lib/auth-context"
 import { AccountDropdown } from "@/components/account-dropdown"
@@ -10,7 +10,7 @@ import { AccountDropdown } from "@/components/account-dropdown"
 export function Header() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [authInitialized, setAuthInitialized] = useState(false)
-  const { user: authUser, isLoading: authLoading, signOut, isSigningOut, signOutError } = useAuth()
+  const { user: authUser, isLoading: authLoading } = useAuth()
 
   // Ensure auth initializes within reasonable time (max 2 seconds)
   useEffect(() => {
@@ -86,17 +86,21 @@ export function Header() {
           )}
         </div>
 
-        <button
-          className="md:hidden"
-          onClick={() => setMobileOpen(!mobileOpen)}
-          aria-label={mobileOpen ? "Fermer le menu" : "Ouvrir le menu"}
-        >
-          {mobileOpen ? (
-            <X className="h-5 w-5 text-foreground" />
-          ) : (
-            <Menu className="h-5 w-5 text-foreground" />
-          )}
-        </button>
+        <div className="flex items-center gap-2 md:hidden">
+          {isAuthenticated && <AccountDropdown />}
+          <button
+            className="flex h-10 w-10 items-center justify-center"
+            onClick={() => setMobileOpen(!mobileOpen)}
+            aria-label={mobileOpen ? "Fermer le menu" : "Ouvrir le menu"}
+            aria-expanded={mobileOpen}
+          >
+            {mobileOpen ? (
+              <X className="h-5 w-5 text-foreground" />
+            ) : (
+              <Menu className="h-5 w-5 text-foreground" />
+            )}
+          </button>
+        </div>
       </div>
 
       {mobileOpen && (
@@ -123,43 +127,16 @@ export function Header() {
             >
               Optimisation fiscale
             </Link>
-            <div className="flex flex-col gap-2 border-t border-border pt-4">
-              {!isAuthenticated && (
-                <>
-                  <Button variant="outline" size="sm" asChild>
-                    <Link href="/auth/login">Se connecter</Link>
-                  </Button>
-                  <Button size="sm" asChild>
-                    <Link href="/auth/sign-up">Créer un compte</Link>
-                  </Button>
-                </>
-              )}
-              {isAuthenticated && (
-                <>
-                  <Button variant="outline" size="sm" asChild>
-                    <Link href="/dashboard">
-                      <LayoutDashboard className="mr-2 h-4 w-4" />
-                      Tableau de bord
-                    </Link>
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={signOut}
-                    disabled={isSigningOut}
-                    aria-busy={isSigningOut}
-                  >
-                    <LogOut className="mr-2 h-4 w-4" />
-                    Se déconnecter
-                  </Button>
-                  {signOutError && (
-                    <p role="alert" className="text-xs text-destructive">
-                      {signOutError}
-                    </p>
-                  )}
-                </>
-              )}
-            </div>
+            {!isAuthenticated && (
+              <div className="flex flex-col gap-2 border-t border-border pt-4">
+                <Button variant="outline" asChild>
+                  <Link href="/auth/login">Se connecter</Link>
+                </Button>
+                <Button asChild>
+                  <Link href="/auth/sign-up">Créer un compte</Link>
+                </Button>
+              </div>
+            )}
           </nav>
         </div>
       )}

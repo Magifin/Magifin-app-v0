@@ -159,7 +159,7 @@ export default function ProfilPage() {
             </label>
             <Input type="email" value={email} disabled />
             <p className="mt-1 text-xs text-muted-foreground">
-              L'email ne peut pas être changé
+              L&apos;email ne peut pas être changé
             </p>
           </div>
           <Button onClick={handleSave} disabled={isSaving} className="mt-2 w-full sm:w-auto">

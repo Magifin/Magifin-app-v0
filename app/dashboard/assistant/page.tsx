@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Send, Sparkles } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -26,6 +26,12 @@ export default function AssistantPage() {
     },
   ])
   const [input, setInput] = useState("")
+  const listRef = useRef<HTMLDivElement>(null)
+
+  // The newest message is always visible
+  useEffect(() => {
+    listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" })
+  }, [messages])
 
   const sendMessage = (text?: string) => {
     const msg = text || input
@@ -44,14 +50,14 @@ export default function AssistantPage() {
   }
 
   return (
-    <div className="flex h-[calc(100vh-8rem)] flex-col lg:h-[calc(100vh-4rem)]">
+    <div className="flex h-[calc(100dvh-10rem)] min-h-[32rem] flex-col lg:h-[calc(100dvh-4rem)]">
       <DashboardHeader
         title="Assistant IA"
         description="Posez vos questions fiscales à Magi."
       />
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto rounded-2xl border border-border bg-card p-4 shadow-sm">
+      <div ref={listRef} aria-live="polite" className="flex-1 overflow-y-auto rounded-2xl border border-border bg-card p-4 shadow-sm">
         <div className="flex flex-col gap-4">
           {messages.map((msg, i) => (
             <div

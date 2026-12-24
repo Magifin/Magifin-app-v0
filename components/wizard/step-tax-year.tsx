@@ -20,7 +20,7 @@ export function StepTaxYear({ value, onChange }: StepTaxYearProps) {
         Pour quelle déclaration fiscale ?
       </h2>
       <p className="mt-2 text-muted-foreground">
-        Choisissez l'année de la déclaration que vous souhaitez simuler.
+        Choisissez l&apos;année de la déclaration que vous souhaitez simuler.
       </p>
 
       <div className="mt-8 flex flex-col gap-3">

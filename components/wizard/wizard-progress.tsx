@@ -20,7 +20,7 @@ export function WizardProgress({
   const currentIndex = steps.findIndex((s) => s.id === currentStepId)
   const progress = ((currentIndex + 1) / steps.length) * 100
 
-  const isStepClickable = (stepId: string, index: number): boolean => {
+  const isStepClickable = (stepId: string): boolean => {
     // Can click completed steps or current step
     if (completedStepIds.includes(stepId)) return true
     if (stepId === currentStepId) return true
@@ -43,7 +43,7 @@ export function WizardProgress({
           {steps.map((step, i) => {
             const isCompleted = completedStepIds.includes(step.id)
             const isCurrent = step.id === currentStepId
-            const clickable = isStepClickable(step.id, i)
+            const clickable = isStepClickable(step.id)
 
             return (
               <button

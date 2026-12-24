@@ -36,3 +36,8 @@ export function getSafeRedirect(
 
   return `${url.pathname}${url.search}${url.hash}`
 }
+
+/** Link between the login and sign-up pages that keeps where the person was going */
+export function withRedirect(path: string, redirect: string): string {
+  return redirect === DEFAULT_REDIRECT ? path : `${path}?redirect=${encodeURIComponent(redirect)}`
+}

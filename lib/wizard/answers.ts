@@ -261,17 +261,6 @@ export function getPreviousStepId(
   return available[currentIndex - 1].id
 }
 
-export function isStepAccessible(
-  stepId: string,
-  currentStepId: string,
-  completedStepIds: string[],
-  answers: WizardAnswers
-): boolean {
-  if (stepId === currentStepId) return true
-  if (completedStepIds.includes(stepId)) return true
-  return false
-}
-
 export function getLastCompletedStepId(
   completedStepIds: string[],
   answers: WizardAnswers

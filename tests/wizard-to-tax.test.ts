@@ -158,3 +158,27 @@ describe("family change during the year", () => {
     expect(input.people[0].foreignSalary?.neighbour).toBe(40_000)
   })
 })
+
+describe("a person without income", () => {
+  const nothing = { annualGrossIncome: 0, incomeBracket: null }
+  it("is asked for an income, or to say there was none", () => {
+    expect(mapWizardAnswers(wizard(nothing))).toMatchObject({ status: "incomplete", stepId: "revenu" })
+  })
+  it("gets a result of zero", () => {
+    expect(result({ ...nothing, noIncome: true })).toMatchObject({ taxableIncome: 0, estimatedTax: 0, refundOrBalance: 0 })
+  })
+  it("pays nothing with children or as a couple either", () => {
+    expect(result({ ...nothing, noIncome: true, children: 2 }).estimatedTax).toBeLessThanOrEqual(0)
+    expect(result({ ...nothing, noIncome: true, householdSituation: "Couple" }).estimatedTax).toBe(0)
+  })
+  it("still counts an income that is filled in", () => {
+    expect(request({ noIncome: true }).input).toEqual(request().input)
+    expect(request({ ...nothing, noIncome: true, incomeBracket: "20000-35000" }).input).toEqual(
+      request({ ...nothing, incomeBracket: "20000-35000" }).input,
+    )
+  })
+})
+
+it("an exact salary replaces the range chosen before", () => {
+  expect(request({ incomeBracket: "80000+" })).toEqual(request())
+})

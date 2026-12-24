@@ -1,8 +1,16 @@
 import Link from "next/link"
 import { CheckCircle, ArrowRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { getSafeRedirect, withRedirect } from "@/lib/safe-redirect"
 
-export default function SignUpSuccessPage() {
+export default async function SignUpSuccessPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ redirect?: string | string[] }>
+}) {
+  const { redirect } = await searchParams
+  const redirectTo = getSafeRedirect(typeof redirect === "string" ? redirect : null)
+
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <header className="border-b border-border/50 px-6 py-4">
@@ -34,7 +42,7 @@ export default function SignUpSuccessPage() {
 
         <div className="mt-8 flex flex-col gap-3 w-full">
           <Button asChild size="lg" className="w-full">
-            <Link href="/auth/login">
+            <Link href={withRedirect("/auth/login", redirectTo)}>
               Se connecter
               <ArrowRight className="ml-2 h-4 w-4" />
             </Link>

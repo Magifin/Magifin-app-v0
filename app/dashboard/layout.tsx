@@ -24,11 +24,11 @@ export default async function DashboardLayout({
       <DashboardSidebar />
 
       {/* Main content */}
-      <div className="flex flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile nav */}
         <DashboardMobileNav />
 
-        <main className="flex-1 px-6 py-8 lg:px-10">
+        <main className="flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-10">
           <div className="mx-auto max-w-6xl">
             <DraftSaver>{children}</DraftSaver>
           </div>

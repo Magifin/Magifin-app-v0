@@ -185,8 +185,8 @@ export function ResultsContent() {
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <header className="border-b border-border/50 px-6 py-4">
-        <div className="mx-auto flex max-w-4xl flex-col gap-4 sm:items-center sm:justify-between sm:flex-row">
+      <header className="border-b border-border/50 px-4 py-4 sm:px-6">
+        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-x-4 gap-y-3">
           <Link href="/" className="flex items-center gap-2 transition-opacity hover:opacity-80">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary">
               <span className="text-sm font-bold text-primary-foreground">M</span>
@@ -196,7 +196,7 @@ export function ResultsContent() {
             </span>
           </Link>
 
-          <div className="flex items-center gap-4">
+          <div className="order-last flex w-full items-center gap-4 sm:order-none sm:w-auto">
             <button
               onClick={handleModifyAnswers}
               disabled={!!simulationId && simulationAnswers === null}
@@ -236,7 +236,7 @@ export function ResultsContent() {
                 editingSimulationId={editingSimulationId}
                 onSaved={handleSimulationSaved}
                 trigger={
-                  <Button variant="outline" size="sm" className="gap-2">
+                  <Button variant="outline" size="sm" className="gap-2" aria-label="Sauvegarder">
                     <Save className="h-4 w-4" />
                     <span className="hidden sm:inline">Sauvegarder</span>
                   </Button>
@@ -288,7 +288,9 @@ export function ResultsContent() {
           {taxResult && !taxLoading && (
             <>
               <h1 className="font-[family-name:var(--font-heading)] text-3xl font-bold text-foreground sm:text-4xl text-balance mb-2">
-                {taxResult.refundOrBalance >= 0
+                {taxResult.refundOrBalance === 0
+                  ? "Rien à payer ni à récupérer"
+                  : taxResult.refundOrBalance > 0
                   ? "Remboursement estimé"
                   : taxWithheldMissing
                     ? "Impôt estimé, avant déduction du précompte"
