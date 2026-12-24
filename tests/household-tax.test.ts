@@ -82,6 +82,25 @@ describe("Walloon housing", () => {
   })
 })
 
+describe("filed in 2025, income of 2024", () => {
+  it("uses the amounts of that year", () => {
+    const result = computeHouseholdTax({ filingYear: 2025, people: [{ salary: 45_000 }], municipalRate: 0.08 })
+    const [person] = result.people
+    // 45,000 - 5,750, then 3,955 + 4,840 + 5,098.50, and 25% of 10,570
+    expect(person.taxableIncome).toBe(39_250)
+    expect(person.basicTax).toBeCloseTo(13_893.5, 2)
+    expect(person.taxFreeCredit).toBeCloseTo(2_642.5, 2)
+    expect(result.totalTax).toBeCloseTo(11_251 * 1.08, 2)
+  })
+  it("still gives 45% on donations", () => {
+    const withGift = (filingYear: number) =>
+      computeHouseholdTax({ filingYear, people: [{ salary: 45_000 }], donations: 100, municipalRate: 0 }).incomeTax -
+      computeHouseholdTax({ filingYear, people: [{ salary: 45_000 }], municipalRate: 0 }).incomeTax
+    expect(withGift(2025)).toBeCloseTo(-45, 2)
+    expect(withGift(2026)).toBeCloseTo(-30, 2)
+  })
+})
+
 describe("pensions and replacement income", () => {
   const taxOf = (person: Partial<HouseholdInput["people"][0]>, filingYear = 2027, rest = {}) =>
     computeHouseholdTax({ filingYear, people: [{ salary: 0, ...person }], municipalRate: 0.07, ...rest })
@@ -172,7 +191,7 @@ describe("safety", () => {
     expect(() => createRuleBook([])("exempt_base")).toThrow("Missing fiscal rule")
   })
   it("has the same rules in every year", () => {
-    expect(() => [2026, 2027].map((y) => loadRuleBook(y)("housing_bonus_base"))).not.toThrow()
+    expect(() => [2025, 2026, 2027].map((y) => loadRuleBook(y)("housing_bonus_base"))).not.toThrow()
   })
   it("never lets a higher salary lower the income left", () => {
     const left = (salary: number) =>

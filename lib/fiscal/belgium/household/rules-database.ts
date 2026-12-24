@@ -71,7 +71,11 @@ export async function fetchMunicipalities(filingYear: number): Promise<Municipal
     `municipal_tax_rates?filing_year=eq.${Number(filingYear)}&region=eq.wallonia&select=ins_code,name,rate&order=name`,
     () => {
       fiscalRules(filingYear)
-      return wallonia.municipalities.map(({ ins, name, rate }) => ({ ins_code: ins, name, rate }))
+      return wallonia.municipalities.map(({ ins, name, rate, rate2025 = rate }) => ({
+        ins_code: ins,
+        name,
+        rate: filingYear === 2025 ? rate2025 : rate,
+      }))
     },
   )
   return rows.map((row) => ({ ...row, rate: Number(row.rate) }))

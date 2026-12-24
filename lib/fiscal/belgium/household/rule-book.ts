@@ -1,3 +1,4 @@
+import rules2025 from "../data/2025.json"
 import rules2026 from "../data/2026.json"
 import rules2027 from "../data/2027.json"
 
@@ -22,6 +23,7 @@ export interface FiscalRule {
 export type RuleBook = (id: string) => number
 
 const FILES: Record<number, FiscalRule[]> = {
+  2025: rules2025.rules,
   2026: rules2026.rules,
   2027: rules2027.rules,
 }
