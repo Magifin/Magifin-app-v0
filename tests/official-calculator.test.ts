@@ -20,6 +20,23 @@ describe("same result as Tax-Calc", () => {
     // The State rounds each step, so a difference of a few cents is normal
     expect(Math.abs(result.balance - 152.01)).toBeLessThan(0.05)
   })
+
+  it("single parent with two children over 3, filed in 2026 (version IPP_EX_2026 V_1.8.0)", () => {
+    const result = computeHouseholdTax({
+      filingYear: 2026,
+      people: [{ salary: 38_000, taxWithheld: 8_000, socialContributionWithheld: 300 }],
+      children: { count: 2 },
+      municipalRate: 0.08,
+    })
+    const [person] = result.people
+    expect(person.taxableIncome).toBeCloseTo(32_070, 2)
+    expect(person.basicTax).toBeCloseTo(10_543.5, 2)
+    expect(person.taxFreeCredit).toBeCloseTo(4_995, 2)
+    expect(result.incomeTax).toBeCloseTo(5_548.5, 2)
+    expect(result.municipalTax).toBeCloseTo(443.88, 2)
+    expect(result.socialContribution).toBeCloseTo(266.94, 1)
+    expect(Math.abs(result.balance - 2_040.68)).toBeLessThan(0.05)
+  })
 })
 
 describe("special social security contribution", () => {
