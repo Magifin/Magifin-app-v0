@@ -30,6 +30,7 @@ import { track } from "@/lib/track"
 import { formatDeclarationYear } from "@/lib/format-declaration-year"
 import { generateDefaultSimulationName } from "@/lib/generateDefaultSimulationName"
 import { Button } from "@/components/ui/button"
+import { EditAnswers } from "@/components/results/edit-answers"
 import { OptimisationSections } from "@/components/results/optimisation-sections"
 import { SaveSimulationDialog } from "@/components/results/save-simulation-dialog"
 import { cn } from "@/lib/utils"
@@ -421,6 +422,10 @@ export function ResultsContent() {
         </div>
 
         {/* Cards grid - Left: Optimizations | Right: Insurance */}
+        {(!simulationId || simulationAnswers) && (
+          <EditAnswers answers={activeAnswers} simulationId={simulationId ?? undefined} />
+        )}
+
         <div className="grid gap-6 sm:grid-cols-2">
           {/* Left: Unlock optimisations */}
           <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">

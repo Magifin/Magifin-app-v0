@@ -497,11 +497,10 @@ function WizardContent() {
           {!isLastStep && (
             <div className="flex justify-center">
               <Button
-                variant="ghost"
+                variant={canViewResults ? "outline" : "ghost"}
                 size="sm"
                 onClick={handleViewResults}
                 disabled={!canViewResults}
-                className="text-muted-foreground hover:text-foreground"
               >
                 <Eye className="mr-2 h-4 w-4" />
                 {"Voir mes résultats"}

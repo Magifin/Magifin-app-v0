@@ -1,0 +1,35 @@
+import Link from "next/link"
+import { Edit3 } from "lucide-react"
+import { buildResumeUrl } from "@/lib/resume-url"
+import { getAvailableSteps, type WizardAnswers } from "@/lib/wizard-store"
+
+interface EditAnswersProps {
+  answers: WizardAnswers
+  simulationId?: string
+}
+
+/** Goes straight to one question of the wizard, to change only that answer */
+export function EditAnswers({ answers, simulationId }: EditAnswersProps) {
+  return (
+    <section className="mb-6 rounded-2xl border border-border bg-card p-6 shadow-sm">
+      <h2 className="flex items-center gap-2 font-[family-name:var(--font-heading)] font-bold text-card-foreground">
+        <Edit3 className="h-4 w-4 text-accent" />
+        Modifier mes réponses
+      </h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Choisissez ce que vous voulez changer, puis revenez à vos résultats.
+      </p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        {getAvailableSteps(answers).map((step) => (
+          <Link
+            key={step.id}
+            href={buildResumeUrl(step.id, answers, simulationId)}
+            className="rounded-lg border border-border px-3 py-2 text-sm font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-muted/50"
+          >
+            {step.shortTitle}
+          </Link>
+        ))}
+      </div>
+    </section>
+  )
+}
