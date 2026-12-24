@@ -29,7 +29,7 @@ export function StepRevenu({ incomeBracket, onIncomeBracketChange, people }: Ste
   return (
     <div>
       <StepHeading
-        hint="Prenez la fiche fiscale 281.10 de votre employeur. Vous y trouverez ces montants à côté des mêmes codes."
+        hint="Prenez la fiche fiscale 281.10 de votre employeur. Vous y trouverez ces trois montants."
         title="Votre salaire et les impôts déjà retenus"
         text="Plus vos montants sont exacts, plus l'estimation est précise."
       />

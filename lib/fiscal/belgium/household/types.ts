@@ -140,7 +140,7 @@ export interface HouseholdInput {
   dependants66?: number
   /** 1032 */
   otherDependants?: number
-  /** Childcare: total cost and days of care, all children together */
+  /** 1384: childcare, total cost and days of care, all children together */
   childcare?: { cost: number; days: number }
   /** 1394 */
   donations?: number

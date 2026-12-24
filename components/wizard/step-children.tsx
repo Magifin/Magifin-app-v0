@@ -57,7 +57,6 @@ export function StepChildren({ answers, onChange }: StepChildrenProps) {
       <div className="mt-8 divide-y divide-border/60 rounded-xl border border-border bg-card">
         <Counter
           label="Enfants à charge"
-          help="Code 1030"
           value={answers.children}
           onChange={(v) => changeGroup("children", ["childrenDisabled", "childrenUnderThree"], v)}
         />
@@ -65,7 +64,7 @@ export function StepChildren({ answers, onChange }: StepChildrenProps) {
           childDetails("childrenDisabled", "childrenUnderThree", answers.children)}
         <Counter
           label="Enfants en garde alternée"
-          help="Code 1034 ou 1036. L'avantage est partagé entre les deux parents. Ne les comptez pas ci-dessus."
+          help="L'avantage est partagé entre les deux parents. Ne les comptez pas ci-dessus."
           value={answers.sharedChildren}
           onChange={(v) =>
             changeGroup("sharedChildren", ["sharedChildrenDisabled", "sharedChildrenUnderThree"], v)
@@ -75,13 +74,12 @@ export function StepChildren({ answers, onChange }: StepChildrenProps) {
           childDetails("sharedChildrenDisabled", "sharedChildrenUnderThree", answers.sharedChildren)}
         <Counter
           label="Parents de 66 ans ou plus en situation de dépendance"
-          help="Code 1027. Aussi vos grands-parents, frères et sœurs."
+          help="Aussi vos grands-parents, frères et sœurs."
           value={answers.dependants66}
           onChange={(v) => onChange("dependants66", v)}
         />
         <Counter
           label="Autres personnes à charge"
-          help="Code 1032"
           value={answers.otherDependants}
           onChange={(v) => onChange("otherDependants", v)}
         />

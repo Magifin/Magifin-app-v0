@@ -28,15 +28,9 @@ export function PersonAmount({ field, ...people }: PeopleProps & { field: Person
       </div>
       {field.help && <p className="mt-0.5 text-xs text-muted-foreground">{field.help}</p>}
       <div className="mt-2 flex flex-wrap gap-x-6 gap-y-3">
-        {columns.map(({ name, details, onChange }, i) => (
+        {columns.map(({ name, details, onChange }) => (
           <div key={name}>
-            {(people.partner || field.codes) && (
-              <p className="mb-1 text-xs text-muted-foreground">
-                {people.partner && <span className="font-medium text-foreground">{name}</span>}
-                {people.partner && field.codes && " · "}
-                {field.codes && `code ${field.codes[i]}`}
-              </p>
-            )}
+            {people.partner && <p className="mb-1 text-xs font-medium text-foreground">{name}</p>}
             <AmountInput
               value={details[field.id]}
               onChange={(value) => onChange(field.id, value)}

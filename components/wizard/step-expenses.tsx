@@ -30,7 +30,6 @@ export function StepExpenses({ donations, onDonationsChange, people, rules }: St
         <div>
           <p className="text-sm font-semibold text-foreground">Dons à des associations agréées</p>
           <p className="mb-2 mt-0.5 text-xs text-muted-foreground">
-            Code 1394.{" "}
             {rules && `Au moins ${rules.donation_min} € par association, avec une attestation fiscale.`}
           </p>
           <AmountInput

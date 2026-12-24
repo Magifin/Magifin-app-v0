@@ -102,13 +102,13 @@ export function getIncompleteItems(saved: WizardAnswers): IncompleteItem[] {
   const items: (IncompleteItem | false)[] = [
     paid.some((p) => !p.taxWithheld) && {
       id: "tax_withheld",
-      label: "Précompte professionnel (code 286)",
+      label: "Précompte professionnel",
       reason: "Sans ce montant, le remboursement ou le solde à payer n'est pas correct.",
       stepId: "revenu",
     },
     paid.some((p) => p.taxWithheld && p.socialContributionWithheld === undefined) && {
       id: "social_contribution",
-      label: "Cotisation spéciale de sécurité sociale (code 287)",
+      label: "Cotisation spéciale de sécurité sociale",
       reason: "Sans ce montant, elle est comptée comme encore à payer. Indiquez 0 si rien n'a été retenu.",
       stepId: "revenu",
     },
@@ -152,7 +152,7 @@ export function getIncompleteItems(saved: WizardAnswers): IncompleteItem[] {
     needsOldLoanDetails(answers) &&
       answers.ownCadastralIncome === null && {
         id: "own_cadastral_income",
-        label: "Revenu cadastral de votre logement (code 3100)",
+        label: "Revenu cadastral de votre logement",
         reason: "Les intérêts de votre prêt peuvent donner un avantage dans cette limite.",
         stepId: "mortgage",
       },
