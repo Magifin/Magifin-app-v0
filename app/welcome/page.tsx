@@ -1,23 +1,24 @@
 import Link from "next/link"
 import { ArrowRight, ShieldCheck, TrendingUp, Lock, FileText, ExternalLink } from "lucide-react"
+import { AccountDropdown } from "@/components/account-dropdown"
 import { Button } from "@/components/ui/button"
 
 const recommendations = [
   {
     icon: FileText,
-    category: "Fiscalite",
-    title: "Optimisation fiscale incomplete",
-    text: "Un gain estime entre 100\u00A0\u20AC et 400\u00A0\u20AC reste possible.",
-    cta: "Completer mon analyse",
-    href: "/dashboard",
+    category: "Fiscalité",
+    title: "Optimisation fiscale",
+    text: "Voyez les avantages déjà comptés dans votre simulation et ceux que vous pouvez encore utiliser.",
+    cta: "Voir mes optimisations",
+    href: "/dashboard/optimisation",
     disabled: false,
     external: false,
   },
   {
     icon: ShieldCheck,
     category: "Assurance",
-    title: "Protection financiere a optimiser",
-    text: "Certaines assurances peuvent ameliorer votre protection et votre fiscalite.",
+    title: "Protection financière",
+    text: "Certaines assurances peuvent améliorer votre protection et votre fiscalite.",
     cta: "Analyser mes assurances",
     href: "https://www.assurances-maron.be/devis-epargne-pension?utm_source=magifin&utm_medium=welcome&utm_campaign=insurance",
     disabled: false,
@@ -25,7 +26,7 @@ const recommendations = [
   },
   {
     icon: TrendingUp,
-    category: "Epargne & Investissement",
+    category: "Épargne & Investissement",
     title: "Plan d'investissement",
     text: "Définissez vos objectifs et recevez des recommandations adaptées.",
     cta: "Construire mon plan",
@@ -36,8 +37,6 @@ const recommendations = [
 ]
 
 export default function WelcomePage() {
-  const score = 62
-
   return (
     <div className="flex min-h-screen flex-col bg-background">
       {/* Header bar */}
@@ -51,12 +50,15 @@ export default function WelcomePage() {
               Magifin
             </span>
           </Link>
-          <Link
-            href="/dashboard"
-            className="text-sm text-muted-foreground transition-colors hover:text-foreground"
-          >
-            {"Aller au tableau de bord"}
-          </Link>
+          <div className="flex items-center gap-4">
+            <Link
+              href="/dashboard"
+              className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+            >
+              Tableau de bord
+            </Link>
+            <AccountDropdown />
+          </div>
         </div>
       </header>
 
@@ -68,33 +70,28 @@ export default function WelcomePage() {
             {"Bonjour \uD83D\uDC4B"}
           </h1>
           <p className="mt-2 max-w-lg text-base leading-relaxed text-muted-foreground">
-            {"Voici les premieres optimisations detectees pour votre situation financiere."}
+            {"Voici par où commencer pour optimiser votre situation financière."}
           </p>
         </div>
 
         {/* Score section */}
         <div className="mb-14 rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
           <p className="mb-4 text-xs font-medium uppercase tracking-widest text-muted-foreground">
-            {"Votre optimisation financiere"}
+            {"Votre optimisation financière"}
           </p>
-          <div className="flex items-end gap-3">
-            <span className="font-[family-name:var(--font-heading)] text-5xl font-extrabold tracking-tight text-primary sm:text-6xl">
-              {score}%
-            </span>
-            <span className="mb-2 text-sm text-muted-foreground">
-              {"d'efficacite fiscale"}
-            </span>
-          </div>
-          {/* Progress bar */}
-          <div className="mt-5 h-2.5 w-full overflow-hidden rounded-full bg-muted">
-            <div
-              className="h-full rounded-full bg-accent transition-all"
-              style={{ width: `${score}%` }}
-            />
-          </div>
-          <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
-            {"Plusieurs ameliorations simples peuvent augmenter votre efficacite financiere."}
+          <p className="font-[family-name:var(--font-heading)] text-xl font-bold text-foreground">
+            Votre estimation dépend de vos réponses
           </p>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            Répondez au questionnaire fiscal pour voir votre remboursement ou votre solde à payer, et les avantages
+            auxquels vous avez droit.
+          </p>
+          <Button className="mt-5" asChild>
+            <Link href="/wizard">
+              Répondre au questionnaire
+              <ArrowRight className="ml-2 h-4 w-4" />
+            </Link>
+          </Button>
         </div>
 
         {/* Recommendation cards */}
@@ -158,12 +155,12 @@ export default function WelcomePage() {
         <div className="flex flex-col items-center gap-4 text-center">
           <Button size="lg" className="h-12 px-8 text-base" asChild>
             <Link href="/dashboard">
-              {"Acceder a mon espace complet"}
+              {"Accéder à mon espace complet"}
               <ArrowRight className="ml-2 h-4 w-4" />
             </Link>
           </Button>
           <p className="max-w-sm text-xs leading-relaxed text-muted-foreground/70">
-            {"Estimation indicative basee sur les informations fournies. Magifin ne remplace pas un conseiller fiscal."}
+            {"Estimation indicative basée sur les informations fournies. Magifin ne remplace pas un conseiller fiscal."}
           </p>
         </div>
       </main>

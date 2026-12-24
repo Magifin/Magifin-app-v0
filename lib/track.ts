@@ -18,14 +18,8 @@ export type TrackEvent =
 export function track(eventName: TrackEvent, payload?: Record<string, unknown>) {
   if (typeof window === "undefined") return
 
-  const event = {
-    event: eventName,
-    timestamp: new Date().toISOString(),
-    ...payload,
-  }
-
-  // Log to console in development
-  console.log("[track]", eventName, payload ?? {})
+  // For now only visible to a developer. No answer of a person may go in the payload.
+  console.debug("[track]", eventName, payload ?? {})
 
   // Future: Send to analytics service
   // Example: window.analytics?.track(eventName, payload)

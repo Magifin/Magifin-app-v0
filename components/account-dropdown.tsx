@@ -1,108 +1,72 @@
 "use client"
 
-import { useState, useRef, useEffect } from "react"
 import Link from "next/link"
-import { LogOut, User, FileText, Settings, LayoutDashboard } from "lucide-react"
+import { ChevronDown, FileText, LayoutDashboard, LogOut, User } from "lucide-react"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { useAuth } from "@/lib/auth-context"
 
+const LINKS = [
+  { label: "Tableau de bord", href: "/dashboard", icon: LayoutDashboard },
+  { label: "Mes simulations", href: "/dashboard/simulations", icon: FileText },
+  { label: "Mon profil", href: "/dashboard/profil", icon: User },
+]
+
+/** The same account button on every page. Empty for a visitor. */
 export function AccountDropdown() {
-  const { user, signOut, isSigningOut, signOutError } = useAuth()
-  const [isOpen, setIsOpen] = useState(false)
-  const dropdownRef = useRef<HTMLDivElement>(null)
-
-  // Close dropdown when clicking outside
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setIsOpen(false)
-      }
-    }
-
-    if (isOpen) {
-      document.addEventListener("mousedown", handleClickOutside)
-      return () => document.removeEventListener("mousedown", handleClickOutside)
-    }
-  }, [isOpen])
-
+  const { user, profile, signOut, isSigningOut, signOutError } = useAuth()
   if (!user) return null
 
-  // Extract first letter of email for avatar
-  const initial = user.email?.charAt(0).toUpperCase() ?? "U"
+  const initial = (profile?.first_name || user.email || "U").charAt(0).toUpperCase()
 
   return (
-    <div className="relative" ref={dropdownRef}>
-      <button
-        onClick={() => setIsOpen(!isOpen)}
-        className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-80"
-        aria-label="Ouvrir le menu compte"
-        title={user.email ?? "Compte"}
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger
+        className="flex h-10 shrink-0 items-center gap-2 rounded-full border border-border bg-background pl-1 pr-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        aria-label="Mon compte"
       >
-        {initial}
-      </button>
-
-      {isOpen && (
-        <div className="absolute right-0 mt-2 w-56 rounded-lg border border-border bg-background shadow-lg z-50">
-          <div className="border-b border-border px-4 py-3 overflow-hidden">
-            <p className="text-sm font-medium text-foreground truncate">{user.email}</p>
-          </div>
-
-          <nav className="py-1">
-            <Link
-              href="/dashboard"
-              className="flex items-center gap-3 px-4 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              onClick={() => setIsOpen(false)}
-            >
-              <LayoutDashboard className="h-4 w-4" />
-              Tableau de bord
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary font-semibold text-primary-foreground">
+          {initial}
+        </span>
+        <span className="hidden sm:inline">Mon compte</span>
+        <ChevronDown className="h-4 w-4 text-muted-foreground" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-60">
+        <DropdownMenuLabel className="truncate">{user.email}</DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        {LINKS.map(({ label, href, icon: Icon }) => (
+          <DropdownMenuItem key={href} className="py-2.5" asChild>
+            <Link href={href}>
+              <Icon className="h-4 w-4" />
+              {label}
             </Link>
-
-            <Link
-              href="/dashboard/profil"
-              className="flex items-center gap-3 px-4 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              onClick={() => setIsOpen(false)}
-            >
-              <User className="h-4 w-4" />
-              Mon profil
-            </Link>
-
-            <Link
-              href="/dashboard/simulations"
-              className="flex items-center gap-3 px-4 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              onClick={() => setIsOpen(false)}
-            >
-              <FileText className="h-4 w-4" />
-              Mes simulations
-            </Link>
-
-            <Link
-              href="/dashboard/profil"
-              className="flex items-center gap-3 px-4 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              onClick={() => setIsOpen(false)}
-            >
-              <Settings className="h-4 w-4" />
-              Paramètres
-            </Link>
-
-            <div className="border-t border-border py-1">
-              <button
-                type="button"
-                onClick={signOut}
-                disabled={isSigningOut}
-                aria-busy={isSigningOut}
-                className="flex w-full items-center gap-3 px-4 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <LogOut className="h-4 w-4" />
-                Se déconnecter
-              </button>
-              {signOutError && (
-                <p role="alert" className="px-4 pb-2 text-xs text-destructive">
-                  {signOutError}
-                </p>
-              )}
-            </div>
-          </nav>
-        </div>
-      )}
-    </div>
+          </DropdownMenuItem>
+        ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          className="py-2.5"
+          disabled={isSigningOut}
+          onSelect={(event) => {
+            // The menu stays open, so a failure is visible
+            event.preventDefault()
+            void signOut()
+          }}
+        >
+          <LogOut className="h-4 w-4" />
+          Se déconnecter
+        </DropdownMenuItem>
+        {signOutError && (
+          <p role="alert" className="px-2 pb-2 text-xs text-destructive">
+            {signOutError}
+          </p>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

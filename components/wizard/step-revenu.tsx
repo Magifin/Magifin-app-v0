@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { ChevronDown } from "lucide-react"
+import { NoIncome, type NoIncomeProps } from "@/components/wizard/no-income"
 import { PersonAmount, type PeopleProps } from "@/components/wizard/person-amounts"
 import { StepHeading } from "@/components/wizard/step-heading"
 import { cn } from "@/lib/utils"
@@ -12,6 +13,8 @@ interface StepRevenuProps {
   incomeBracket: IncomeBracket
   onIncomeBracketChange: (value: IncomeBracket) => void
   people: PeopleProps
+  /** Null as soon as an income is filled in */
+  noIncome: NoIncomeProps | null
 }
 
 const BRACKETS: { value: NonNullable<IncomeBracket>; label: string }[] = [
@@ -22,7 +25,7 @@ const BRACKETS: { value: NonNullable<IncomeBracket>; label: string }[] = [
   { value: "80000+", label: "Plus de 80 000 €" },
 ]
 
-export function StepRevenu({ incomeBracket, onIncomeBracketChange, people }: StepRevenuProps) {
+export function StepRevenu({ incomeBracket, onIncomeBracketChange, people, noIncome }: StepRevenuProps) {
   const hasSalary = (people.you.salary ?? 0) > 0
   const [showBrackets, setShowBrackets] = useState(incomeBracket !== null && !hasSalary)
 
@@ -39,7 +42,9 @@ export function StepRevenu({ incomeBracket, onIncomeBracketChange, people }: Ste
           <PersonAmount key={field.id} field={field} {...people} />
         ))}
 
-        {!hasSalary && (
+        {noIncome && <NoIncome {...noIncome} />}
+
+        {!hasSalary && !noIncome?.value && (
           <div className="border-t border-border pt-6">
             <button
               type="button"

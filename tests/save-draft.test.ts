@@ -1,0 +1,103 @@
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
+const saved = (id: string, updated_at: string) => reply(200, { simulation: { id, updated_at } })
+
+async function load() {
+  vi.resetModules()
+  const { wizardStore } = await import("@/lib/wizard-store")
+  const save = await import("@/lib/save-draft")
+  return { store: wizardStore, ...save }
+}
+
+describe("saving a simulation", () => {
+  const server = vi.fn<(url: string, init: RequestInit) => Promise<Response>>()
+  const sent = (call: number) => JSON.parse(String(server.mock.calls[call][1].body))
+
+  beforeEach(() => {
+    const storage = new Map<string, string>()
+    server.mockReset()
+    vi.stubGlobal("window", {})
+    vi.stubGlobal("fetch", server)
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+      removeItem: (key: string) => storage.delete(key),
+    })
+  })
+
+  it("sends the version the changes start from, and then continues from the new one", async () => {
+    const { store, saveDraft } = await load()
+    store.editSimulation({ id: "s1", savedAt: "v1", answers: { annualGrossIncome: 1 } })
+    store.setAnswer("annualGrossIncome", 2)
+    server.mockResolvedValueOnce(saved("s1", "v2")).mockResolvedValueOnce(saved("s1", "v3"))
+    await saveDraft()
+    expect(sent(0)).toMatchObject({ simulation_id: "s1", saved_at: "v1", name: null })
+    expect(store.hasUnsavedChanges()).toBe(false)
+    store.setAnswer("annualGrossIncome", 3)
+    await saveDraft("Nouveau nom")
+    expect(sent(1)).toMatchObject({ simulation_id: "s1", saved_at: "v2", name: "Nouveau nom" })
+  })
+
+  it("keeps the answers when another tab saved first, and can keep both versions", async () => {
+    const { store, saveDraft, saveDraftAsNew, SaveConflictError } = await load()
+    store.editSimulation({ id: "s1", savedAt: "v1", answers: { annualGrossIncome: 1 } })
+    store.setAnswer("annualGrossIncome", 2)
+    server.mockResolvedValueOnce(reply(409, { error: "modifiée ailleurs" }))
+    await expect(saveDraft()).rejects.toBeInstanceOf(SaveConflictError)
+    expect(store.getSnapshot()).toMatchObject({ editingSimulationId: "s1", savedAt: "v1" })
+    expect(store.getSnapshot().answers.annualGrossIncome).toBe(2)
+
+    server.mockResolvedValueOnce(saved("s2", "v1"))
+    expect(await saveDraftAsNew()).toBe("s2")
+    expect(sent(1)).toMatchObject({ simulation_id: null, saved_at: null })
+    expect(sent(1).wizard_answers.annualGrossIncome).toBe(2)
+  })
+
+  it("tells that another tab saved, before anything is saved here", async () => {
+    const { store, saveDraft, checkSaved } = await load()
+    expect(await checkSaved()).toBeNull()
+    store.editSimulation({ id: "s1", savedAt: "v1", answers: {} })
+    const found = (updated_at: string) => reply(200, { simulation: { id: "s1", name: "Test", updated_at } })
+    server.mockResolvedValueOnce(found("v1"))
+    expect(await checkSaved()).toEqual({ name: "Test", changedElsewhere: false })
+    server.mockResolvedValueOnce(found("v2"))
+    expect(await checkSaved()).toEqual({ name: "Test", changedElsewhere: true })
+
+    // A save of this tab is not a change made elsewhere
+    store.setAnswer("annualGrossIncome", 2)
+    server.mockResolvedValueOnce(found("v3")).mockResolvedValueOnce(saved("s1", "v3"))
+    const check = checkSaved()
+    await saveDraft()
+    expect(await check).toMatchObject({ changedElsewhere: false })
+  })
+
+  it("saves the answers as new when the simulation was deleted in the meantime", async () => {
+    const { store, saveDraft } = await load()
+    store.editSimulation({ id: "s1", savedAt: "v1", answers: {} })
+    store.setAnswer("annualGrossIncome", 2)
+    server.mockResolvedValueOnce(reply(404, { error: "x" })).mockResolvedValueOnce(saved("s2", "v1"))
+    expect(await saveDraft()).toBe("s2")
+    expect(sent(1).simulation_id).toBeNull()
+  })
+
+  it("creates one simulation when two pages save at the same moment", async () => {
+    const { store, saveDraft } = await load()
+    store.setAnswer("annualGrossIncome", 2)
+    server.mockResolvedValueOnce(saved("s1", "v1"))
+    expect(await Promise.all([saveDraft(), saveDraft()])).toEqual(["s1", "s1"])
+    expect(server).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ["the message of the server", () => Promise.resolve(reply(422, { error: "Indiquez vos revenus." })), "Indiquez vos revenus."],
+    ["plain words without a connection", () => Promise.reject(new TypeError("fetch failed")), "Pas de connexion"],
+    ["plain words for an answer it cannot read", () => Promise.resolve(new Response("<html>", { status: 502 })), "Une erreur est survenue"],
+  ])("explains a failure with %s", async (_, answer, message) => {
+    const { store, saveDraft } = await load()
+    store.setAnswer("annualGrossIncome", 2)
+    server.mockImplementationOnce(answer)
+    await expect(saveDraft()).rejects.toThrow(message)
+    expect(store.hasUnsavedChanges()).toBe(true)
+  })
+})

@@ -19,5 +19,7 @@ jobs:
       - run: npx --yes pnpm@9 install --frozen-lockfile
       - name: Types
         run: npx tsc --noEmit
+      - name: Code quality
+        run: npx eslint .
       - name: Tests
         run: npx vitest run

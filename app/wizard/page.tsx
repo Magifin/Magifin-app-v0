@@ -8,6 +8,7 @@ import { ArrowLeft, Eye, LayoutDashboard, Save } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { WizardProgress } from "@/components/wizard/wizard-progress"
 import { AccountDropdown } from "@/components/account-dropdown"
+import { SaveConflict } from "@/components/results/save-conflict"
 import { SaveSimulationDialog } from "@/components/results/save-simulation-dialog"
 import { StepTaxYear } from "@/components/wizard/step-tax-year"
 import { StepRegion } from "@/components/wizard/step-region"
@@ -39,15 +40,16 @@ import {
   wizardStore,
 } from "@/lib/wizard-store"
 import { useAuth } from "@/lib/auth-context"
-import { mapWizardAnswers } from "@/lib/fiscal/belgium/household/from-wizard"
+import { hasIncome, mapWizardAnswers } from "@/lib/fiscal/belgium/household/from-wizard"
 import { peopleOf } from "@/lib/wizard/people"
 import { useFiscalRules } from "@/lib/wizard/use-fiscal-rules"
+import { checkSaved } from "@/lib/save-draft"
 import { track } from "@/lib/track"
 
 function WizardContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { state, setAnswer, goToStep, markStepComplete, resetWizard, markAsSaved, setCompletedStepIds } = useWizard()
+  const { state, setAnswer, goToStep, markStepComplete, resetWizard, setCompletedStepIds } = useWizard()
   const { user: authUser, profile, isLoading: authLoading } = useAuth()
   const { answers, currentStepId, completedStepIds, editingSimulationId } = state
 
@@ -56,11 +58,19 @@ function WizardContent() {
   const totalSteps = availableSteps.length
   const people = peopleOf(answers, setAnswer)
   const rules = useFiscalRules(answers.taxYear)
+  const noIncome = hasIncome(answers)
+    ? null
+    : {
+        value: answers.noIncome,
+        onChange: (value: boolean) => setAnswer("noIncome", value),
+        incomeYear: answers.taxYear && answers.taxYear - 1,
+      }
 
   // Track if we've already processed the resume/reset logic
   const hasProcessedResume = useRef(false)
   const [isReady, setIsReady] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [changedElsewhere, setChangedElsewhere] = useState(false)
 
   // Decide once what to open: a new simulation, a saved one, or the draft in this browser
   useEffect(() => {
@@ -78,8 +88,11 @@ function WizardContent() {
           setLoadError(data?.error ?? "Cette simulation n'a pas pu être ouverte.")
           return
         }
-        const { wizard_answers: saved, tax_year } = data.simulation
-        wizardStore.editSimulation(simulationId, { ...saved, taxYear: saved.taxYear ?? tax_year }, stepId)
+        const { wizard_answers: saved, tax_year, updated_at } = data.simulation
+        wizardStore.editSimulation(
+          { id: simulationId, savedAt: updated_at, answers: { ...saved, taxYear: saved.taxYear ?? tax_year } },
+          stepId,
+        )
       } else if (searchParams.get("new") === "true") {
         resetWizard()
       } else {
@@ -96,6 +109,23 @@ function WizardContent() {
     }
     open().catch(() => setLoadError("Erreur de connexion. Rechargez la page pour réessayer."))
   }, [searchParams, resetWizard, setCompletedStepIds, goToStep])
+
+  // Coming back to this tab: warn before more is filled in when another tab saved this simulation
+  useEffect(() => {
+    if (!isReady || !authUser) return
+    const check = () => {
+      if (document.visibilityState !== "visible") return
+      checkSaved()
+        .then((saved) => setChangedElsewhere(saved?.changedElsewhere ?? false))
+        .catch(() => {}) // Saving checks it again
+    }
+    window.addEventListener("focus", check)
+    document.addEventListener("visibilitychange", check)
+    return () => {
+      window.removeEventListener("focus", check)
+      document.removeEventListener("visibilitychange", check)
+    }
+  }, [isReady, authUser])
 
   // Track wizard start
   useEffect(() => {
@@ -129,11 +159,12 @@ function WizardContent() {
         return answers.status !== null
       case "situation":
         return answers.householdSituation !== null
-      case "revenu":
-      case "otherIncome":
+      case "revenu": // A pension or another income can still follow in the next step
       case "children":
       case "expenses":
-        return true // Nothing to fill in is a valid answer. The results page asks for income when there is none.
+        return true // Nothing to fill in is a valid answer
+      case "otherIncome":
+        return noIncome === null || noIncome.value
       case "childcare":
         return answers.childcare !== null
       case "services":
@@ -236,10 +267,11 @@ function WizardContent() {
             people={
               bothHaveSalary(answers) ? people : { ...people, partner: null }
             }
+            noIncome={noIncome}
           />
         )
       case "otherIncome":
-        return <StepOtherIncome {...people} />
+        return <StepOtherIncome {...people} noIncome={noIncome} />
       case "children":
         return <StepChildren answers={answers} onChange={setAnswer} />
       case "childcare":
@@ -379,14 +411,14 @@ function WizardContent() {
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <header className="border-b border-border/50 px-6 py-4">
-        <div className="mx-auto flex max-w-3xl items-center justify-between">
+      <header className="border-b border-border/50 px-4 py-4 sm:px-6">
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-2">
           <Link
             href="/"
             className="flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="h-4 w-4" />
-            Retour
+            <span className="sr-only sm:not-sr-only">Retour</span>
           </Link>
           
           {/* Logo - clickable with auth-aware navigation */}
@@ -398,7 +430,7 @@ function WizardContent() {
             <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary">
               <span className="text-xs font-bold text-primary-foreground">M</span>
             </div>
-            <span className="font-[family-name:var(--font-heading)] text-lg font-bold tracking-tight">
+            <span className="sr-only font-[family-name:var(--font-heading)] text-lg font-bold tracking-tight sm:not-sr-only">
               Magifin
             </span>
           </Link>
@@ -408,11 +440,11 @@ function WizardContent() {
             {/* Save button - reuses the same SaveSimulationDialog as results page */}
             {editingSimulationId && authUser && !authLoading && (
               <SaveSimulationDialog
-                wizardAnswers={answers}
+                taxYear={answers.taxYear}
                 editingSimulationId={editingSimulationId}
-                onSaved={markAsSaved}
+                onSaved={() => setChangedElsewhere(false)}
                 trigger={
-                  <Button variant="outline" size="sm" className="gap-2">
+                  <Button variant="outline" size="sm" className="gap-2" aria-label="Sauvegarder">
                     <Save className="h-4 w-4" />
                     <span className="hidden sm:inline">Sauvegarder</span>
                   </Button>
@@ -443,6 +475,7 @@ function WizardContent() {
                   href="/dashboard"
                   className="flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
                   title="Aller au tableau de bord"
+                  aria-label="Tableau de bord"
                 >
                   <LayoutDashboard className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">Tableau de bord</span>
@@ -478,6 +511,12 @@ function WizardContent() {
             </p>
           )}
         </div>
+
+        {changedElsewhere && (
+          <div className="mb-8">
+            <SaveConflict onSolved={() => setChangedElsewhere(false)} />
+          </div>
+        )}
 
         <div className="flex-1">{renderStep()}</div>
 

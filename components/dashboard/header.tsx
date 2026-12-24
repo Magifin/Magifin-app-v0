@@ -20,9 +20,9 @@ export function DashboardHeader({
   return (
     <div className="mb-8">
       {/* Top row with title and top-right actions */}
-      <div className="mb-4 flex items-start justify-between gap-4 sm:items-center">
-        <div>
-          <h1 className="font-[family-name:var(--font-heading)] text-2xl font-bold text-foreground sm:text-3xl">
+      <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="break-words font-[family-name:var(--font-heading)] text-2xl font-bold text-foreground sm:text-3xl">
             {title}
           </h1>
           {description && (
@@ -30,14 +30,17 @@ export function DashboardHeader({
           )}
         </div>
         {/* Top-right actions: Nouvelle simulation + Avatar */}
-        <div className="flex shrink-0 items-center gap-3">
-          <Button asChild size="sm" className="h-9">
+        <div className="flex items-center gap-3 sm:shrink-0">
+          <Button asChild className="w-full sm:w-auto">
             <Link href="/wizard?new=true">
               <Plus className="mr-2 h-4 w-4" />
               Nouvelle simulation
             </Link>
           </Button>
-          <AccountDropdown />
+          {/* On smaller screens the bar at the top of the page has it */}
+          <div className="hidden lg:block">
+            <AccountDropdown />
+          </div>
         </div>
       </div>
 

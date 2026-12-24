@@ -31,11 +31,12 @@ import { buildResumeUrl } from "@/lib/resume-url"
 import { useTaxResult } from "@/lib/use-tax-result"
 import { track } from "@/lib/track"
 import { formatDeclarationYear } from "@/lib/format-declaration-year"
-import { saveDraft } from "@/lib/save-draft"
+import { SaveConflictError, saveDraft } from "@/lib/save-draft"
 import { Button } from "@/components/ui/button"
 import { NextStep } from "@/components/results/next-step"
 import { EditAnswers } from "@/components/results/edit-answers"
 import { OptimisationSections } from "@/components/results/optimisation-sections"
+import { SaveConflict } from "@/components/results/save-conflict"
 import { SaveSimulationDialog } from "@/components/results/save-simulation-dialog"
 import { cn } from "@/lib/utils"
 
@@ -54,11 +55,11 @@ export function ResultsContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const simulationId = searchParams.get("simulationId")
-  const { state, markAsSaved, hasUnsavedChanges } = useWizard()
+  const { state, setAnswer, hasUnsavedChanges } = useWizard()
   const { answers, completedStepIds, editingSimulationId } = state
   const { user: authUser, isLoading: authLoading } = useAuth()
   const [savedSuccess, setSavedSuccess] = useState(false)
-  const [saveFailed, setSaveFailed] = useState(false)
+  const [saveError, setSaveError] = useState<Error | null>(null)
   const authInitialized = !authLoading
 
   // Saved simulation mode: local state only — NEVER written to wizard store
@@ -75,6 +76,7 @@ export function ResultsContent() {
     loading: taxLoading,
     error: taxError,
   } = useTaxResult(simulationId ? simulationAnswers : answers)
+  const isIncomeMissing = mapping?.status === "incomplete" && mapping.stepId === "revenu"
   const savings = getSavings(taxResult)
   const missingParts = getMissingParts(taxResult)
   const taxWithheldMissing = getIncompleteItems(activeAnswers).some((item) => item.id === "tax_withheld")
@@ -130,18 +132,18 @@ export function ResultsContent() {
   const canAutosave = !simulationId && !!taxResult && !!authUser
 
   const autosave = useCallback(async () => {
-    setSaveFailed(false)
+    setSaveError(null)
     try {
       await saveDraft()
-    } catch {
-      setSaveFailed(true)
+    } catch (e) {
+      setSaveError(e as Error)
     }
   }, [])
 
   useEffect(() => {
     // Not again after a failure: the person can then save with the button
-    if (canAutosave && !saveFailed && hasUnsavedChanges()) void autosave()
-  }, [canAutosave, saveFailed, hasUnsavedChanges, autosave, answers])
+    if (canAutosave && !saveError && hasUnsavedChanges()) void autosave()
+  }, [canAutosave, saveError, hasUnsavedChanges, autosave, answers])
 
   // Consistent auth check used throughout the app
   const isAuthenticated = authInitialized && !!authUser
@@ -163,8 +165,8 @@ export function ResultsContent() {
   }
 
   const handleSimulationSaved = () => {
+    setSaveError(null)
     setSavedSuccess(true)
-    markAsSaved()
     track("simulation_saved")
     setTimeout(() => setSavedSuccess(false), 3000)
   }
@@ -184,8 +186,8 @@ export function ResultsContent() {
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <header className="border-b border-border/50 px-6 py-4">
-        <div className="mx-auto flex max-w-4xl flex-col gap-4 sm:items-center sm:justify-between sm:flex-row">
+      <header className="border-b border-border/50 px-4 py-4 sm:px-6">
+        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-x-4 gap-y-3">
           <Link href="/" className="flex items-center gap-2 transition-opacity hover:opacity-80">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary">
               <span className="text-sm font-bold text-primary-foreground">M</span>
@@ -195,7 +197,7 @@ export function ResultsContent() {
             </span>
           </Link>
 
-          <div className="flex items-center gap-4">
+          <div className="order-last flex w-full items-center gap-4 sm:order-none sm:w-auto">
             <button
               onClick={handleModifyAnswers}
               disabled={!!simulationId && simulationAnswers === null}
@@ -230,12 +232,12 @@ export function ResultsContent() {
             {/* Save button for authenticated users */}
             {editingSimulationId && !!authUser && taxResult && !simulationId && (
               <SaveSimulationDialog
-                wizardAnswers={answers}
+                taxYear={answers.taxYear}
                 taxResult={taxResult}
                 editingSimulationId={editingSimulationId}
                 onSaved={handleSimulationSaved}
                 trigger={
-                  <Button variant="outline" size="sm" className="gap-2">
+                  <Button variant="outline" size="sm" className="gap-2" aria-label="Sauvegarder">
                     <Save className="h-4 w-4" />
                     <span className="hidden sm:inline">Sauvegarder</span>
                   </Button>
@@ -287,7 +289,9 @@ export function ResultsContent() {
           {taxResult && !taxLoading && (
             <>
               <h1 className="font-[family-name:var(--font-heading)] text-3xl font-bold text-foreground sm:text-4xl text-balance mb-2">
-                {taxResult.refundOrBalance >= 0
+                {taxResult.refundOrBalance === 0
+                  ? "Rien à payer ni à récupérer"
+                  : taxResult.refundOrBalance > 0
                   ? "Remboursement estimé"
                   : taxWithheldMissing
                     ? "Impôt estimé, avant déduction du précompte"
@@ -322,12 +326,19 @@ export function ResultsContent() {
               </h1>
               <p className="mt-3 text-muted-foreground">{mapping.message}</p>
               {mapping.status === "incomplete" && (
-                <Button className="mt-5" asChild>
-                  <Link href={buildResumeUrl(mapping.stepId, simulationId ?? undefined)}>
-                    Compléter
-                    <ArrowRight className="ml-2 h-4 w-4" />
-                  </Link>
-                </Button>
+                <div className="mt-5 flex flex-wrap justify-center gap-3">
+                  <Button asChild>
+                    <Link href={buildResumeUrl(mapping.stepId, simulationId ?? undefined)}>
+                      {isIncomeMissing ? "Indiquer mes revenus" : "Compléter"}
+                      <ArrowRight className="ml-2 h-4 w-4" />
+                    </Link>
+                  </Button>
+                  {isIncomeMissing && !simulationId && (
+                    <Button variant="outline" onClick={() => setAnswer("noIncome", true)}>
+                      Je n&apos;ai eu aucun revenu{answers.taxYear ? ` en ${answers.taxYear - 1}` : ""}
+                    </Button>
+                  )}
+                </div>
               )}
             </>
           )}
@@ -346,9 +357,20 @@ export function ResultsContent() {
             </p>
           )}
 
-          {saveFailed && (
-            <div className="mt-6 flex w-full max-w-xl items-center justify-between gap-4 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-left">
-              <p className="text-sm text-destructive">Votre simulation n&apos;a pas pu être sauvegardée.</p>
+          {saveError instanceof SaveConflictError && (
+            <div className="mt-6 w-full max-w-xl">
+              <SaveConflict onSolved={handleSimulationSaved} />
+            </div>
+          )}
+
+          {saveError && !(saveError instanceof SaveConflictError) && (
+            <div
+              role="alert"
+              className="mt-6 flex w-full max-w-xl items-center justify-between gap-4 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-left"
+            >
+              <p className="text-sm text-destructive">
+                Votre simulation n&apos;est pas encore sauvegardée. {saveError.message}
+              </p>
               <Button size="sm" variant="outline" onClick={() => void autosave()}>
                 Réessayer
               </Button>

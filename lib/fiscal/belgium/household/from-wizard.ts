@@ -26,6 +26,7 @@ const BRACKET_MIDDLE: Record<NonNullable<IncomeBracket>, number> = {
 /** Social security contributions of an employee: gross pay is not taxable pay */
 const EMPLOYEE_CONTRIBUTION = 0.1307
 
+// Without interest and dividends: someone who only fills those in may have forgotten their salary
 const INCOME_FIELDS: PersonFieldId[] = [
   "salary",
   "holidayPay",
@@ -41,7 +42,28 @@ const INCOME_FIELDS: PersonFieldId[] = [
   "sickness",
   "otherReplacement",
   "pension",
+  "alimonyReceived",
+  "foreignIncome",
 ]
+
+/** True when the salary comes from the range the person chose, not from an exact amount */
+const usesBracket = (answers: WizardAnswers) => !(answers.annualGrossIncome > 0) && answers.incomeBracket !== null
+
+/** The amounts of each person on the declaration */
+function detailsOf(answers: WizardAnswers): PersonDetails[] {
+  const you = firstPerson(answers)
+  if (usesBracket(answers)) you.salary = BRACKET_MIDDLE[answers.incomeBracket!] * (1 - EMPLOYEE_CONTRIBUTION)
+  if (!isCouple(answers)) return [you]
+  const partner: PersonDetails = bothHaveSalary(answers)
+    ? answers.partner
+    : { ...answers.partner, salary: 0, taxWithheld: 0, socialContributionWithheld: 0 }
+  return [you, partner]
+}
+
+/** Whether anyone on the declaration has an income */
+export function hasIncome(answers: WizardAnswers): boolean {
+  return detailsOf(answers).some((d) => INCOME_FIELDS.some((id) => (d[id] ?? 0) > 0))
+}
 
 function person(details: PersonDetails): PersonInput {
   const {
@@ -169,25 +191,16 @@ export function mapWizardAnswers(answers: WizardAnswers): WizardMapping {
     businessRent: property ? details.businessRent : undefined,
   })
 
-  const approximate = !(answers.annualGrossIncome > 0) && answers.incomeBracket !== null
-  const you = firstPerson(answers)
-  if (approximate) you.salary = BRACKET_MIDDLE[answers.incomeBracket!] * (1 - EMPLOYEE_CONTRIBUTION)
-  const partner: PersonDetails =
-    bothHaveSalary(answers)
-      ? answers.partner
-      : { ...answers.partner, salary: 0, taxWithheld: 0, socialContributionWithheld: 0 }
-
-  const details = couple ? [you, partner] : [you]
-  if (!details.some((d) => INCOME_FIELDS.some((id) => (d[id] ?? 0) > 0))) {
-    return incomplete("revenu", "Indiquez vos revenus.")
+  if (!hasIncome(answers) && !answers.noIncome) {
+    return incomplete("revenu", "Indiquez vos revenus, ou confirmez que vous n'en avez pas eu.")
   }
 
-  const people = details.map((d) => person(onlyWhatApplies(d)))
+  const people = detailsOf(answers).map((d) => person(onlyWhatApplies(d)))
   addHomeLoan(answers, people)
 
   return {
     status: "ready",
-    approximate,
+    approximate: usesBracket(answers),
     request: {
       municipality: answers.municipality,
       input: {

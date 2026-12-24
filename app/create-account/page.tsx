@@ -10,9 +10,8 @@ function CreateAccountRedirect() {
 
   useEffect(() => {
     // Redirect to sign-up with the same query params preserved
-    const from = searchParams.get("from")
-    const redirectUrl = from ? `/auth/sign-up?from=${from}` : "/auth/sign-up"
-    router.push(redirectUrl)
+    const query = searchParams.toString()
+    router.push(query ? `/auth/sign-up?${query}` : "/auth/sign-up")
   }, [router, searchParams])
 
   // Show loading state while redirecting

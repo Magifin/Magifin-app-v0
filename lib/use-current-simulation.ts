@@ -1,8 +1,23 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { requestJson } from "@/lib/request-json"
 import type { Simulation } from "@/lib/supabase/types"
 import { LAST_VIEWED_KEY } from "@/lib/wizard-store"
+
+async function loadCurrent() {
+  const { simulations, total } = await requestJson<{ simulations: Simulation[]; total: number }>(
+    "/api/simulations/list?limit=1",
+  )
+  const newest = simulations[0] ?? null
+  const lastViewed = localStorage.getItem(LAST_VIEWED_KEY)
+  if (!newest || !lastViewed || lastViewed === newest.id) return { simulation: newest, count: total }
+  // The one viewed last can be deleted since then
+  const viewed = await requestJson<{ simulation: Simulation }>(
+    `/api/simulations/${encodeURIComponent(lastViewed)}`,
+  ).catch(() => null)
+  return { simulation: viewed?.simulation ?? newest, count: total }
+}
 
 /** The saved simulation viewed last, or else the newest one */
 export function useCurrentSimulation() {
@@ -15,13 +30,9 @@ export function useCurrentSimulation() {
 
   useEffect(() => {
     let active = true
-    fetch("/api/simulations/list")
-      .then(async (res) => {
-        if (!res.ok) throw new Error(String(res.status))
-        const simulations: Simulation[] = (await res.json()).simulations ?? []
-        const lastViewed = localStorage.getItem(LAST_VIEWED_KEY)
-        const simulation = simulations.find((s) => s.id === lastViewed) ?? simulations[0] ?? null
-        if (active) setState({ simulation, count: simulations.length, loading: false, failed: false })
+    loadCurrent()
+      .then((current) => {
+        if (active) setState({ ...current, loading: false, failed: false })
       })
       .catch(() => {
         if (active) setState({ simulation: null, count: 0, loading: false, failed: true })

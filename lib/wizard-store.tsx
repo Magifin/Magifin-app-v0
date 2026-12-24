@@ -17,6 +17,8 @@ export interface WizardState {
   completedStepIds: string[]
   editingSimulationId: string | null
   lastSavedAnswers: WizardAnswers | null  // Track saved state to detect unsaved changes
+  /** When the version these changes start from was saved. Another tab may have saved a newer one. */
+  savedAt: string | null
   /** Account that filled in this draft. Null for a visitor. */
   ownerId: string | null
   /** The result of exactly these answers was shown */
@@ -29,6 +31,7 @@ const defaultState: WizardState = {
   completedStepIds: [],
   editingSimulationId: null,
   lastSavedAnswers: null,
+  savedAt: null,
   ownerId: null,
   resultSeen: false,
 }
@@ -92,6 +95,7 @@ function createWizardStore() {
       completedStepIds: draft.completedStepIds || [],
       editingSimulationId: draft.editingSimulationId ?? null,
       lastSavedAnswers: draft.lastSavedAnswers ? withDefaultAnswers(draft.lastSavedAnswers) : null,
+      savedAt: draft.savedAt ?? null,
       ownerId: ownerOf(draft),
       resultSeen: draft.resultSeen ?? false,
     }
@@ -164,15 +168,19 @@ function createWizardStore() {
   }
 
   /** Opens a saved simulation in the wizard, at one question */
-  const editSimulation = (simulationId: string, saved: Partial<WizardAnswers>, stepId = "taxYear") => {
-    const answers = withDefaultAnswers(saved)
+  const editSimulation = (
+    saved: { id: string; savedAt: string; answers: Partial<WizardAnswers> },
+    stepId = "taxYear",
+  ) => {
+    const answers = withDefaultAnswers(saved.answers)
     isHydrated = true
     state = {
       answers,
       currentStepId: stepId,
       completedStepIds: getAvailableSteps(answers).map((step) => step.id),
-      editingSimulationId: simulationId,
+      editingSimulationId: saved.id,
       lastSavedAnswers: answers,
+      savedAt: saved.savedAt,
       ownerId: currentUser ?? state.ownerId,
       resultSeen: false,
     }
@@ -180,11 +188,9 @@ function createWizardStore() {
     emit()
   }
 
-  const setEditingSimulationId = (simulationId: string | null) => {
-    state = {
-      ...state,
-      editingSimulationId: simulationId,
-    }
+  /** The next save creates a new simulation instead of changing the one that was opened */
+  const detachFromSaved = () => {
+    state = { ...state, editingSimulationId: null, lastSavedAnswers: null, savedAt: null }
     persist()
     emit()
   }
@@ -196,28 +202,23 @@ function createWizardStore() {
     emit()
   }
 
-  const markAsSaved = () => {
-    // Snapshot current answers as the "saved" baseline
-    state = {
-      ...state,
-      lastSavedAnswers: { ...state.answers },
-    }
-    persist()
-    emit()
-  }
-
   /**
    * Links the draft to the simulation it was saved as. Does nothing if another draft was opened
    * while the save was running.
    */
-  const linkToSaved = (sent: WizardState, simulationId: string) => {
+  const linkToSaved = (sent: WizardState, saved: { id: string; savedAt: string }) => {
     const isSameDraft =
       state.ownerId === sent.ownerId &&
       state.editingSimulationId === sent.editingSimulationId &&
       state.answers !== defaultAnswers
     if (!isSameDraft) return
-    state = { ...state, editingSimulationId: simulationId, lastSavedAnswers: sent.answers }
-    localStorage.setItem(LAST_VIEWED_KEY, simulationId)
+    state = {
+      ...state,
+      editingSimulationId: saved.id,
+      lastSavedAnswers: sent.answers,
+      savedAt: saved.savedAt,
+    }
+    localStorage.setItem(LAST_VIEWED_KEY, saved.id)
     persist()
     emit()
   }
@@ -245,8 +246,7 @@ function createWizardStore() {
     markStepComplete,
     setCompletedStepIds,
     resetWizard,
-    setEditingSimulationId,
-    markAsSaved,
+    detachFromSaved,
     linkToSaved,
     markResultSeen,
     hasUnsavedChanges,
@@ -267,8 +267,6 @@ interface WizardContextValue {
   markStepComplete: (stepId: string) => void
   setCompletedStepIds: (stepIds: string[]) => void
   resetWizard: () => void
-  setEditingSimulationId: (simulationId: string | null) => void
-  markAsSaved: () => void
   hasUnsavedChanges: () => boolean
 }
 
@@ -308,21 +306,13 @@ export function WizardProvider({ children }: { children: ReactNode }) {
     store.resetWizard()
   }, [])
 
-  const setEditingSimulationId = useCallback((simulationId: string | null) => {
-    store.setEditingSimulationId(simulationId)
-  }, [])
-
-  const markAsSaved = useCallback(() => {
-    store.markAsSaved()
-  }, [])
-
   const hasUnsavedChanges = useCallback(() => {
     return store.hasUnsavedChanges()
   }, [])
 
   return (
     <WizardContext.Provider
-      value={{ state, setAnswer, goToStep, markStepComplete, setCompletedStepIds, resetWizard, setEditingSimulationId, markAsSaved, hasUnsavedChanges }}
+      value={{ state, setAnswer, goToStep, markStepComplete, setCompletedStepIds, resetWizard, hasUnsavedChanges }}
     >
       {children}
     </WizardContext.Provider>

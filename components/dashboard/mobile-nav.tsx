@@ -1,9 +1,8 @@
 "use client"
 
+import { useEffect, useRef } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Plus } from "lucide-react"
-import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { AccountDropdown } from "@/components/account-dropdown"
 import {
@@ -20,7 +19,7 @@ const navItems = [
   { label: "Accueil", href: "/", icon: Home },
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "Simulations", href: "/dashboard/simulations", icon: FolderOpen },
-  { label: "Fiscalite", href: "/dashboard/optimisation", icon: Calculator },
+  { label: "Fiscalité", href: "/dashboard/optimisation", icon: Calculator },
   { label: "Documents", href: "/dashboard/documents", icon: FileText },
   { label: "Assistant", href: "/dashboard/assistant", icon: MessageCircle },
   { label: "Profil", href: "/dashboard/profil", icon: User },
@@ -28,6 +27,12 @@ const navItems = [
 
 export function DashboardMobileNav() {
   const pathname = usePathname()
+  const activeRef = useRef<HTMLAnchorElement>(null)
+
+  // The row is wider than a phone: the page that is open must not be hidden at its end
+  useEffect(() => {
+    activeRef.current?.scrollIntoView({ inline: "center", block: "nearest" })
+  }, [pathname])
 
   return (
     <div className="border-b border-border/50 lg:hidden">
@@ -42,11 +47,6 @@ export function DashboardMobileNav() {
           </span>
         </Link>
         <div className="flex items-center gap-2">
-          <Button asChild size="sm" className="hidden sm:flex">
-            <Link href="/wizard?new=true">
-              <Plus className="h-4 w-4" />
-            </Link>
-          </Button>
           <AccountDropdown />
         </div>
       </div>
@@ -61,6 +61,8 @@ export function DashboardMobileNav() {
             <Link
               key={item.href}
               href={item.href}
+              ref={isActive ? activeRef : undefined}
+              aria-current={isActive ? "page" : undefined}
               className={cn(
                 "flex shrink-0 flex-col items-center gap-1 rounded-lg px-3 py-2 text-xs font-medium transition-colors",
                 isActive

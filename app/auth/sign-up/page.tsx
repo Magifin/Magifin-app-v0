@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { createClient } from "@/lib/supabase/client"
 import { track } from "@/lib/track"
-import { DEFAULT_REDIRECT, getSafeRedirect } from "@/lib/safe-redirect"
+import { DEFAULT_REDIRECT, getSafeRedirect, withRedirect } from "@/lib/safe-redirect"
 
 function SignUpForm() {
   const router = useRouter()
@@ -84,7 +84,7 @@ function SignUpForm() {
       track("user_signed_up")
       // Small delay to allow Supabase to fully establish the session
       await new Promise(resolve => setTimeout(resolve, 100))
-      router.push("/auth/sign-up-success")
+      router.push(withRedirect("/auth/sign-up-success", redirectTo))
       return
     }
 
@@ -134,7 +134,7 @@ function SignUpForm() {
         </p>
 
         {error && (
-          <div className="mt-6 w-full rounded-lg border border-destructive/20 bg-destructive/5 p-3">
+          <div role="alert" className="mt-6 w-full rounded-lg border border-destructive/20 bg-destructive/5 p-3">
             <p className="text-sm text-destructive">{error}</p>
           </div>
         )}
@@ -243,7 +243,7 @@ function SignUpForm() {
           <p className="text-sm text-muted-foreground">
             Déjà un compte ?{" "}
             <Link
-              href="/auth/login"
+              href={withRedirect("/auth/login", redirectTo)}
               className="font-medium text-accent hover:underline"
             >
               Se connecter

@@ -14,13 +14,13 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
+import { SaveConflict } from "@/components/results/save-conflict"
 import { generateDefaultSimulationName } from "@/lib/generateDefaultSimulationName"
-import { LAST_VIEWED_KEY, useWizard } from "@/lib/wizard-store"
-import type { WizardAnswers } from "@/lib/wizard-store"
+import { SaveConflictError, checkSaved, saveDraft } from "@/lib/save-draft"
 import type { TaxResult } from "@/lib/fiscal/belgium/types"
 
 interface SaveSimulationDialogProps {
-  wizardAnswers: WizardAnswers
+  taxYear: number | null
   /** Only shown here: the server calculates the tax again when it saves */
   taxResult?: TaxResult | null
   editingSimulationId?: string | null
@@ -29,30 +29,29 @@ interface SaveSimulationDialogProps {
 }
 
 export function SaveSimulationDialog({
-  wizardAnswers,
+  taxYear,
   taxResult,
   editingSimulationId,
   onSaved,
   trigger,
 }: SaveSimulationDialogProps) {
-  const { markAsSaved } = useWizard()
   const [open, setOpen] = useState(false)
   const [name, setName] = useState("")
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [hasConflict, setHasConflict] = useState(false)
   const [isLoadingName, setIsLoadingName] = useState(false)
 
-  // Fetch existing simulation name when dialog opens in edit mode
+  // The saved name, and a warning before anything is saved when another tab changed this simulation
   useEffect(() => {
     if (!open || !editingSimulationId) return
 
     setIsLoadingName(true)
-    fetch(`/api/simulations/${editingSimulationId}`)
-      .then(res => res.json())
-      .then(data => {
-        if (data.simulation?.name) {
-          setName(data.simulation.name)
-        }
+    checkSaved()
+      .then((saved) => {
+        if (!saved) return
+        setName(saved.name)
+        setHasConflict(saved.changedElsewhere)
       })
       .catch(err => {
         console.error("[save-dialog] failed to fetch simulation name", err)
@@ -62,45 +61,24 @@ export function SaveSimulationDialog({
 
   const handleSave = async () => {
     setError(null)
+    setHasConflict(false)
     setIsSaving(true)
-
     try {
-      const response = await fetch("/api/simulations/save", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          // Pass simulation_id for update, or null for create
-          simulation_id: editingSimulationId ?? null,
-          name: name.trim() || generateDefaultSimulationName(wizardAnswers.taxYear ?? undefined),
-          wizard_answers: wizardAnswers,
-        }),
-      })
-
-      const data = await response.json()
-
-      if (!response.ok) {
-        setError(data.error || "Erreur lors de la sauvegarde")
-        setIsSaving(false)
-        return
-      }
-
-      // Track the saved/updated simulation as the last viewed so that
-      // dashboard and optimisation immediately reflect the correct context.
-      if (data.simulation?.id && typeof window !== "undefined") {
-        localStorage.setItem(LAST_VIEWED_KEY, data.simulation.id)
-      }
-
-      // Mark as saved to clear the "unsaved draft" state
-      markAsSaved()
-
-      setOpen(false)
-      setName("")
+      await saveDraft(name.trim() || undefined)
+      close()
       onSaved?.()
-    } catch {
-      setError("Erreur de connexion. Veuillez réessayer.")
+    } catch (e) {
+      if (e instanceof SaveConflictError) setHasConflict(true)
+      else setError((e as Error).message)
     } finally {
       setIsSaving(false)
     }
+  }
+
+  const close = () => {
+    setOpen(false)
+    setName("")
+    setHasConflict(false)
   }
 
   return (
@@ -125,8 +103,17 @@ export function SaveSimulationDialog({
         </DialogHeader>
 
         <div className="space-y-4 py-4">
+          {hasConflict && (
+            <SaveConflict
+              onSolved={() => {
+                close()
+                onSaved?.()
+              }}
+            />
+          )}
+
           {error && (
-            <div className="rounded-lg border border-destructive/20 bg-destructive/5 p-3">
+            <div role="alert" className="rounded-lg border border-destructive/20 bg-destructive/5 p-3">
               <p className="text-sm text-destructive">{error}</p>
             </div>
           )}
@@ -138,7 +125,7 @@ export function SaveSimulationDialog({
             </Label>
             <Input
               id="simulation-name"
-              placeholder={generateDefaultSimulationName(wizardAnswers.taxYear ?? undefined)}
+              placeholder={generateDefaultSimulationName(taxYear ?? undefined)}
               value={name}
               onChange={(e) => setName(e.target.value)}
               disabled={isLoadingName}
@@ -150,7 +137,7 @@ export function SaveSimulationDialog({
             <Calendar className="h-4 w-4 text-muted-foreground" />
             <span className="text-muted-foreground">Déclaration</span>
             <strong className="ml-auto">
-              {wizardAnswers.taxYear}
+              {taxYear}
             </strong>
           </div>
 
@@ -188,7 +175,7 @@ export function SaveSimulationDialog({
           <Button variant="outline" onClick={() => setOpen(false)} disabled={isSaving}>
             Annuler
           </Button>
-          <Button onClick={handleSave} disabled={isSaving}>
+          <Button onClick={handleSave} disabled={isSaving || hasConflict}>
             {isSaving ? (editingSimulationId ? "Mise à jour..." : "Sauvegarde...") : (editingSimulationId ? "Mettre à jour" : "Sauvegarder")}
           </Button>
         </DialogFooter>
