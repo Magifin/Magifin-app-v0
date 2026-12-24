@@ -39,9 +39,6 @@ export function OptionalAmounts({ groups, ...people }: PeopleProps & { groups: F
                     <label className="flex flex-1 cursor-pointer items-center gap-3">
                       <Checkbox checked={open} onCheckedChange={(on) => toggle(field.id, on === true)} />
                       <span className="flex-1 text-sm text-foreground">{field.label}</span>
-                      {field.codes && (
-                        <span className="text-xs text-muted-foreground">code {field.codes[0]}</span>
-                      )}
                     </label>
                     {field.info && <InfoTip term={field.label} text={field.info} />}
                   </div>

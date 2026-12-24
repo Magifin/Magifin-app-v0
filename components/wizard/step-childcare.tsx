@@ -66,7 +66,7 @@ export function StepChildcare({
               onChange={(v) => onCostChange(v ?? 0)}
             />
             <p className="mt-2 text-xs text-muted-foreground">
-              Code 1384. Crèche, gardienne, garderie, stages et plaines de vacances.
+              Crèche, gardienne, garderie, stages et plaines de vacances.
             </p>
           </div>
           <div>

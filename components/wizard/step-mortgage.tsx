@@ -155,7 +155,7 @@ export function StepMortgage({
                   onChange={(v) => oldLoan.onCadastralIncomeChange(v ?? null)}
                 />
                 <p className="mt-2 text-xs text-muted-foreground">
-                  Code 3100, montant non indexé. Il figure sur votre avertissement-extrait de rôle du
+                  Montant non indexé. Il figure sur votre avertissement-extrait de rôle du
                   précompte immobilier.
                 </p>
               </div>

@@ -53,7 +53,6 @@ export function StepSituation({ answers, onChange, onAnswer }: StepSituationProp
       ? [
           {
             label: `Vous vous êtes mariés, ou déclarés cohabitants légaux, en ${incomeYear ?? "cours d'année"}`,
-            code: "code 1003",
             checked: answers.marriedThisYear,
             onChange: (on: boolean) => onAnswer({ marriedThisYear: on }),
           },
@@ -61,7 +60,6 @@ export function StepSituation({ answers, onChange, onAnswer }: StepSituationProp
       : []),
     {
       label: couple ? "Vous avez un handicap lourd reconnu" : "J'ai un handicap lourd reconnu",
-      code: "code 1028",
       checked: answers.you.severeDisability === true,
       onChange: (on: boolean) => onAnswer({ you: { ...answers.you, severeDisability: on } }),
     },
@@ -69,14 +67,12 @@ export function StepSituation({ answers, onChange, onAnswer }: StepSituationProp
       ? [
           {
             label: "Votre partenaire a un handicap lourd reconnu",
-            code: "code 2028",
             checked: answers.partner.severeDisability === true,
             onChange: (on: boolean) =>
               onAnswer({ partner: { ...answers.partner, severeDisability: on } }),
           },
           {
             label: "Vous avez tous les deux 66 ans ou plus",
-            code: undefined,
             checked: answers.bothAged66,
             onChange: (on: boolean) => onAnswer({ bothAged66: on }),
           },
@@ -133,7 +129,6 @@ export function StepSituation({ answers, onChange, onAnswer }: StepSituationProp
                 onCheckedChange={(on) => detail.onChange(on === true)}
               />
               <span className="text-sm text-foreground">{detail.label}</span>
-              {detail.code && <span className="text-xs text-muted-foreground">{detail.code}</span>}
             </label>
           ))}
           {hasLegalPartner(answers) && (
