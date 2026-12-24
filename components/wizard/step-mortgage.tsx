@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import { CreditCard } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { AmountInput } from "@/components/wizard/amount-input"
+import { Counter } from "@/components/wizard/counter"
 import { StepHeading } from "@/components/wizard/step-heading"
 import { YesNoChoice } from "@/components/wizard/yes-no-choice"
 import { cn } from "@/lib/utils"
@@ -15,6 +16,14 @@ interface StepMortgageProps {
   mortgageInterest: number | null
   mortgageCapital: number | null
   /** Null when the person files alone */
+  /** Null when this loan does not need them */
+  loanAmount: { value: number | null; onChange: (value: number | null) => void } | null
+  oldLoan: {
+    children: number
+    onChildrenChange: (value: number) => void
+    cadastralIncome: number | null
+    onCadastralIncomeChange: (value: number | null) => void
+  } | null
   borrowers: { value: MortgageBorrowers; onChange: (value: MortgageBorrowers) => void } | null
   onHasChange: (value: YesNo) => void
   onYearChange: (value: number | null) => void
@@ -66,6 +75,8 @@ export function StepMortgage({
   mortgageYear,
   mortgageInterest,
   mortgageCapital,
+  loanAmount,
+  oldLoan,
   borrowers,
   onHasChange,
   onYearChange,
@@ -103,12 +114,53 @@ export function StepMortgage({
                 de 2025.
               </p>
             )}
-            {mortgageYear !== null && mortgageYear < 2005 && (
+            {mortgageYear !== null && mortgageYear < 1989 && (
               <p className="mt-2 text-sm text-foreground">
-                L&apos;avantage des prêts conclus avant 2005 n&apos;est pas encore compris dans le calcul.
+                L&apos;avantage des prêts conclus avant 1989 n&apos;est pas compris dans le calcul.
               </p>
             )}
           </div>
+
+          {loanAmount && (
+            <div>
+              <label htmlFor="mortgage-amount" className="mb-2 block text-sm font-medium text-foreground">
+                Montant total emprunté au départ
+              </label>
+              <AmountInput
+                id="mortgage-amount"
+                value={loanAmount.value}
+                onChange={(v) => loanAmount.onChange(v ?? null)}
+              />
+              <p className="mt-2 text-xs text-muted-foreground">
+                Pour ce prêt, seule une première partie du montant emprunté donne un avantage. Pour un prêt
+                en francs belges, divisez par 40,3399.
+              </p>
+            </div>
+          )}
+
+          {oldLoan && (
+            <>
+              <Counter
+                label={`Enfants à votre charge le 1er janvier ${(mortgageYear ?? 0) + 1}`}
+                value={oldLoan.children}
+                onChange={oldLoan.onChildrenChange}
+              />
+              <div>
+                <label htmlFor="own-cadastral" className="mb-2 block text-sm font-medium text-foreground">
+                  Revenu cadastral de votre logement
+                </label>
+                <AmountInput
+                  id="own-cadastral"
+                  value={oldLoan.cadastralIncome}
+                  onChange={(v) => oldLoan.onCadastralIncomeChange(v ?? null)}
+                />
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Code 3100, montant non indexé. Il figure sur votre avertissement-extrait de rôle du
+                  précompte immobilier.
+                </p>
+              </div>
+            </>
+          )}
 
           <div>
             <label htmlFor="mortgage-interest" className="mb-2 block text-sm font-medium text-foreground">

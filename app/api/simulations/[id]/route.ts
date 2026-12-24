@@ -110,10 +110,19 @@ export async function PATCH(
     )
   }
 
+  // Only these two: the answers and the tax are changed by the save route
+  const changes: { name?: string; description?: string | null } = {}
+  if (typeof body?.name === "string" && body.name.trim()) changes.name = body.name.trim().slice(0, 120)
+  if (typeof body?.description === "string") changes.description = body.description.slice(0, 1000)
+  if (body?.description === null) changes.description = null
+  if (Object.keys(changes).length === 0) {
+    return NextResponse.json({ error: "Rien à modifier." }, { status: 400 })
+  }
+
   const { data, error } = await supabase
     .from("simulations")
     .update({
-      ...body,
+      ...changes,
       updated_at: new Date().toISOString(),
     })
     .eq("id", id)

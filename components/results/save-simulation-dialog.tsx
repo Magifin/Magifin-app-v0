@@ -14,16 +14,14 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { getDefaultTaxYear } from "@/lib/fiscal/tax-year"
 import { generateDefaultSimulationName } from "@/lib/generateDefaultSimulationName"
-import { useWizard } from "@/lib/wizard-store"
+import { LAST_VIEWED_KEY, useWizard } from "@/lib/wizard-store"
 import type { WizardAnswers } from "@/lib/wizard-store"
-import { calculateTax } from "@/lib/use-tax-result"
 import type { TaxResult } from "@/lib/fiscal/belgium/types"
 
 interface SaveSimulationDialogProps {
   wizardAnswers: WizardAnswers
-  /** Calculated when saving if it is not known yet */
+  /** Only shown here: the server calculates the tax again when it saves */
   taxResult?: TaxResult | null
   editingSimulationId?: string | null
   onSaved?: () => void
@@ -67,22 +65,14 @@ export function SaveSimulationDialog({
     setIsSaving(true)
 
     try {
-      const result = taxResult ?? (await calculateTax(wizardAnswers))
-      if (!result) {
-        setError("Il manque une réponse pour calculer l'impôt. Complétez le questionnaire, puis sauvegardez.")
-        return
-      }
-
       const response = await fetch("/api/simulations/save", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           // Pass simulation_id for update, or null for create
           simulation_id: editingSimulationId ?? null,
-          tax_year: wizardAnswers.taxYear ?? getDefaultTaxYear(),
           name: name.trim() || generateDefaultSimulationName(wizardAnswers.taxYear ?? undefined),
           wizard_answers: wizardAnswers,
-          tax_result: result,
         }),
       })
 
@@ -97,7 +87,7 @@ export function SaveSimulationDialog({
       // Track the saved/updated simulation as the last viewed so that
       // dashboard and optimisation immediately reflect the correct context.
       if (data.simulation?.id && typeof window !== "undefined") {
-        localStorage.setItem("magifin_last_viewed_simulation_id", data.simulation.id)
+        localStorage.setItem(LAST_VIEWED_KEY, data.simulation.id)
       }
 
       // Mark as saved to clear the "unsaved draft" state
@@ -160,7 +150,7 @@ export function SaveSimulationDialog({
             <Calendar className="h-4 w-4 text-muted-foreground" />
             <span className="text-muted-foreground">Déclaration</span>
             <strong className="ml-auto">
-              {wizardAnswers.taxYear ?? getDefaultTaxYear()}
+              {wizardAnswers.taxYear}
             </strong>
           </div>
 

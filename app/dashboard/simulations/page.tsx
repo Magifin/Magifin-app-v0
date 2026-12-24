@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, useCallback } from "react"
+import { useEffect, useRef, useState, useCallback } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
@@ -42,7 +42,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { useAuth } from "@/lib/auth-context"
 import { getDefaultTaxYear } from "@/lib/supabase/types"
-import { useWizard } from "@/lib/wizard-store"
+import { buildResumeUrl } from "@/lib/resume-url"
 import { cn } from "@/lib/utils"
 import { UnsavedSimulationBanner } from "@/components/unsaved-simulation-banner"
 import { DashboardHeader } from "@/components/dashboard/header"
@@ -66,7 +66,6 @@ interface SimulationListItem {
 export default function SimulationsPage() {
   const router = useRouter()
   const { user, isLoading: authLoading } = useAuth()
-  const { state } = useWizard()
 
   const [simulations, setSimulations] = useState<SimulationListItem[]>([])
   const [availableYears, setAvailableYears] = useState<number[]>([])
@@ -100,129 +99,76 @@ export default function SimulationsPage() {
     }
   }, [])
 
-  // Fetch simulations for selected year
+  // Only the answer to the last request is shown, also when an older one arrives later
+  const lastRequest = useRef(0)
   const fetchSimulations = useCallback(async () => {
-    if (!selectedYear) {
-      return
-    }
+    if (!selectedYear) return
+    const request = ++lastRequest.current
+    const isCurrent = () => request === lastRequest.current
 
     setIsLoading(true)
     setError(null)
-
     try {
-      const url = `/api/simulations/list?tax_year=${selectedYear}`
-      const res = await fetch(url)
+      const res = await fetch(`/api/simulations/list?tax_year=${selectedYear}`)
       const data = await res.json()
-
-      if (!res.ok) {
-        if (res.status === 401) {
-          router.push("/auth/login?redirect=/dashboard/simulations")
-          return
-        }
-        setError(data.error || "Erreur lors du chargement")
-        setIsLoading(false)
-        setInitialized(true)
+      if (!isCurrent()) return
+      if (res.status === 401) {
+        router.push("/auth/login?redirect=/dashboard/simulations")
         return
       }
-
-      setSimulations(data.simulations || [])
-      setIsLoading(false)
-      setInitialized(true)
-    } catch (e) {
-      setError("Erreur de connexion")
-      setIsLoading(false)
-      setInitialized(true)
+      if (res.ok) setSimulations(data.simulations || [])
+      else setError(data.error || "Erreur lors du chargement")
+    } catch {
+      if (isCurrent()) setError("Erreur de connexion")
+    } finally {
+      if (isCurrent()) {
+        setIsLoading(false)
+        setInitialized(true)
+      }
     }
   }, [selectedYear, router])
 
-  // Delete simulation - preserve selected year filter
-  const deleteSimulation = async (id: string) => {
+  /** Runs a change on the server. Says so when it fails, instead of doing nothing. */
+  const change = async (message: string, url: string, init: RequestInit) => {
+    setError(null)
     try {
-      const res = await fetch(`/api/simulations/${id}`, { method: "DELETE" })
-      if (res.ok) {
-        // Remove from local state immediately
-        setSimulations((prev) => prev.filter((s) => s.id !== id))
-        
-        // Refresh available years
-        try {
-          const yearsRes = await fetch("/api/simulations/years")
-          const yearsData = await yearsRes.json()
-          if (yearsRes.ok && yearsData.years) {
-            setAvailableYears(yearsData.years)
-          }
-        } catch {
-          // Silently fail
-        }
-        
-        // Re-fetch simulations for the CURRENT selected year (preserves filter)
-        if (selectedYear !== null) {
-          try {
-            const simRes = await fetch(`/api/simulations/list?tax_year=${selectedYear}`)
-            const simData = await simRes.json()
-            if (simRes.ok) {
-              setSimulations(simData.simulations || [])
-            }
-          } catch {
-            // Silently fail
-          }
-        }
-      }
+      const res = await fetch(url, { headers: { "Content-Type": "application/json" }, ...init })
+      if (res.ok) return true
     } catch {
-      // Silently fail
+      // Same message as a refusal of the server
     }
+    setError(message)
+    return false
   }
 
-  // Duplicate simulation - creates a new simulation immediately and refreshes list
+  const deleteSimulation = async (id: string) => {
+    const done = await change("La simulation n'a pas pu être supprimée.", `/api/simulations/${id}`, {
+      method: "DELETE",
+    })
+    if (!done) return
+    setSimulations((prev) => prev.filter((s) => s.id !== id))
+    const data = await fetch("/api/simulations/years")
+      .then((res) => res.json())
+      .catch(() => null)
+    if (data?.years) setAvailableYears(data.years)
+  }
+
   const duplicateSimulation = async (id: string) => {
-    try {
-      const res = await fetch("/api/simulations/duplicate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ simulationId: id }),
-      })
-
-      if (!res.ok) {
-        console.error("Failed to duplicate simulation")
-        return
-      }
-
-      // Refresh the simulations list to show the duplicated simulation
-      if (selectedYear !== null) {
-        try {
-          const simRes = await fetch(`/api/simulations/list?tax_year=${selectedYear}`)
-          const simData = await simRes.json()
-          if (simRes.ok) {
-            setSimulations(simData.simulations || [])
-          }
-        } catch {
-          // Silently fail - list won't update but duplication succeeded
-        }
-      }
-    } catch (error) {
-      console.error("Error duplicating simulation:", error)
-    }
+    const done = await change("La simulation n'a pas pu être dupliquée.", "/api/simulations/duplicate", {
+      method: "POST",
+      body: JSON.stringify({ simulationId: id }),
+    })
+    if (done) await fetchSimulations()
   }
 
-  // Rename simulation
   const renameSimulation = async (id: string, newName: string) => {
-    if (!newName.trim()) return
-
-    try {
-      const res = await fetch(`/api/simulations/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: newName.trim() }),
-      })
-
-      if (res.ok) {
-        // Update local state
-        setSimulations((prev) =>
-          prev.map((s) => (s.id === id ? { ...s, name: newName.trim() } : s))
-        )
-      }
-    } catch (error) {
-      console.error("Error renaming simulation:", error)
-    }
+    const name = newName.trim()
+    if (!name) return
+    const done = await change("La simulation n'a pas pu être renommée.", `/api/simulations/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ name }),
+    })
+    if (done) setSimulations((prev) => prev.map((s) => (s.id === id ? { ...s, name } : s)))
   }
 
   const handleRenameSimulation = (id: string, currentName: string) => {
@@ -263,17 +209,6 @@ export default function SimulationsPage() {
       router.push("/auth/login?redirect=/dashboard/simulations")
     }
   }, [authLoading, user, router])
-
-  // Timeout fallback: if still loading after 2 seconds, force initialized state
-  useEffect(() => {
-    if (isLoading && !initialized) {
-      const timeout = setTimeout(() => {
-        setIsLoading(false)
-        setInitialized(true)
-      }, 2000)
-      return () => clearTimeout(timeout)
-    }
-  }, [isLoading, initialized])
 
   // Show auth spinner while checking auth
   if (authLoading) {
@@ -380,7 +315,7 @@ export default function SimulationsPage() {
       )}
 
       {/* Simulations list */}
-      {!isLoading && !error && simulations.length > 0 && initialized && (
+      {!isLoading && simulations.length > 0 && initialized && (
         <div className="flex flex-col gap-4">
           {simulations.map((sim) => (
             <div
@@ -449,7 +384,7 @@ export default function SimulationsPage() {
                     asChild
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <Link href={`/wizard?resume=${btoa(JSON.stringify(sim.wizard_answers))}&simulationId=${sim.id}`}>
+                    <Link href={buildResumeUrl(undefined, sim.id)}>
                       Modifier
                     </Link>
                   </Button>

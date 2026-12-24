@@ -2,11 +2,13 @@
 
 import { useState, type ReactNode } from "react"
 import Link from "next/link"
-import { AlertCircle, CheckCircle2, ChevronDown } from "lucide-react"
+import { AlertCircle, CheckCircle2, ChevronDown, Lightbulb } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { formatMoney } from "@/lib/formatMoney"
 import type { TaxResult } from "@/lib/fiscal/belgium/types"
 import { getIncompleteItems, getSavings } from "@/lib/optimisations"
+import { getTips } from "@/lib/tips"
+import { useFiscalRules } from "@/lib/wizard/use-fiscal-rules"
 import { buildResumeUrl } from "@/lib/resume-url"
 import type { WizardAnswers } from "@/lib/wizard-store"
 import { cn } from "@/lib/utils"
@@ -45,6 +47,8 @@ function Section({ title, subtitle, total, defaultOpen = true, children }: Secti
   )
 }
 
+const LOCKED = "Créez votre espace pour voir combien et comment."
+
 const row = "flex items-start gap-3 rounded-lg border border-border/50 bg-card/50 p-3"
 
 interface OptimisationSectionsProps {
@@ -68,7 +72,8 @@ export function OptimisationSections({
   const savings = getSavings(result)
   const incomplete = getIncompleteItems(answers)
   const suggestions = result?.suggestions ?? []
-  if (savings.length + incomplete.length + suggestions.length === 0) return null
+  const tips = getTips(answers, useFiscalRules(answers.taxYear))
+  if (savings.length + incomplete.length + suggestions.length + tips.length === 0) return null
 
   const total = savings.reduce((sum, item) => sum + item.amount, 0)
   const gain = suggestions.reduce((sum, item) => sum + item.additionalGain, 0)
@@ -76,7 +81,7 @@ export function OptimisationSections({
   return (
     <div className="overflow-hidden rounded-lg border border-border/50">
       {savings.length > 0 && (
-        <Section title="Vos avantages déjà compris dans le calcul" total={formatMoney(total)}>
+        <Section title="Vos avantages déjà compris dans le calcul" total={detailed ? formatMoney(total) : undefined}>
           {notice}
           {savings.map((item) => (
             <div key={item.id} className={row}>
@@ -84,7 +89,7 @@ export function OptimisationSections({
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-card-foreground">{item.title}</p>
                 <p className="mt-0.5 text-xs text-muted-foreground">
-                  {detailed ? item.reason : "Détails masqués"}
+                  {detailed ? item.reason : LOCKED}
                 </p>
               </div>
               {detailed && (
@@ -107,7 +112,7 @@ export function OptimisationSections({
                 <p className="mt-0.5 text-xs text-muted-foreground">{item.reason}</p>
               </div>
               <Button variant="outline" size="sm" asChild>
-                <Link href={buildResumeUrl(item.stepId, answers, simulationId)}>Compléter</Link>
+                <Link href={buildResumeUrl(item.stepId, simulationId)}>Compléter</Link>
               </Button>
             </div>
           ))}
@@ -118,21 +123,38 @@ export function OptimisationSections({
         <Section
           title="Économies supplémentaires possibles"
           subtitle="Selon votre situation, pour une prochaine année."
-          total={`+${formatMoney(gain)}/an`}
-          defaultOpen={false}
+          total={detailed ? `+${formatMoney(gain)}/an` : undefined}
+          defaultOpen={!detailed}
         >
           {suggestions.map((item) => (
             <div key={item.id} className={row}>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-foreground">{item.label}</p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Versez {formatMoney(item.additionalBase)} de plus pour atteindre le plafond de{" "}
-                  {formatMoney(item.maxAmount)} par personne.
+                  {detailed
+                    ? `Versez ${formatMoney(item.additionalBase)} de plus pour atteindre le plafond de ${formatMoney(item.maxAmount)} par personne.`
+                    : LOCKED}
                 </p>
               </div>
-              <p className="shrink-0 text-sm font-bold text-emerald-600">
-                +{formatMoney(item.additionalGain)}/an
-              </p>
+              {detailed && (
+                <p className="shrink-0 text-sm font-bold text-emerald-600">
+                  +{formatMoney(item.additionalGain)}/an
+                </p>
+              )}
+            </div>
+          ))}
+        </Section>
+      )}
+
+      {tips.length > 0 && (
+        <Section title="Le saviez-vous ?">
+          {tips.map((tip) => (
+            <div key={tip.id} className={row}>
+              <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium text-card-foreground">{tip.title}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">{detailed ? tip.detail : LOCKED}</p>
+              </div>
             </div>
           ))}
         </Section>

@@ -1,7 +1,7 @@
 "use client"
 
 // Cache invalidation: TrendingUp icon fix
-import { useEffect, useState, useRef } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import {
@@ -20,7 +20,7 @@ import {
 } from "lucide-react"
 import { useAuth } from "@/lib/auth-context"
 import { AccountDropdown } from "@/components/account-dropdown"
-import { useWizard, wizardStore, getLastCompletedStepId, withDefaultAnswers } from "@/lib/wizard-store"
+import { LAST_VIEWED_KEY, useWizard, wizardStore, getLastCompletedStepId, withDefaultAnswers } from "@/lib/wizard-store"
 import type { WizardAnswers } from "@/lib/wizard-store"
 import { formatMoney } from "@/lib/formatMoney"
 import { isProvisionalTaxYear } from "@/lib/fiscal/tax-year"
@@ -29,7 +29,7 @@ import { buildResumeUrl } from "@/lib/resume-url"
 import { useTaxResult } from "@/lib/use-tax-result"
 import { track } from "@/lib/track"
 import { formatDeclarationYear } from "@/lib/format-declaration-year"
-import { generateDefaultSimulationName } from "@/lib/generateDefaultSimulationName"
+import { saveDraft } from "@/lib/save-draft"
 import { Button } from "@/components/ui/button"
 import { EditAnswers } from "@/components/results/edit-answers"
 import { OptimisationSections } from "@/components/results/optimisation-sections"
@@ -43,15 +43,17 @@ export function ResultsContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const simulationId = searchParams.get("simulationId")
-  const { state, markAsSaved, setEditingSimulationId } = useWizard()
+  const { state, markAsSaved, hasUnsavedChanges } = useWizard()
   const { answers, completedStepIds, editingSimulationId } = state
   const { user: authUser, isLoading: authLoading } = useAuth()
   const [savedSuccess, setSavedSuccess] = useState(false)
-  const [authInitialized, setAuthInitialized] = useState(false)
+  const [saveFailed, setSaveFailed] = useState(false)
+  const authInitialized = !authLoading
 
   // Saved simulation mode: local state only — NEVER written to wizard store
   const [simulationAnswers, setSimulationAnswers] = useState<WizardAnswers | null>(null)
   const [simulationLoading, setSimulationLoading] = useState(false)
+  const [simulationError, setSimulationError] = useState<string | null>(null)
 
   // Effective answers: saved simulation or current wizard session
   const activeAnswers = simulationAnswers ?? answers
@@ -79,114 +81,66 @@ export function ResultsContent() {
       setSimulationAnswers(null)
       return
     }
+    let active = true
     setSimulationLoading(true)
     setSimulationAnswers(null)
+    setSimulationError(null)
     fetch(`/api/simulations/${simulationId}`)
       .then((res) => res.json())
       .then((data) => {
+        if (!active) return
         if (data.simulation) {
           setSimulationAnswers(withDefaultAnswers(data.simulation.wizard_answers))
           // Track last viewed simulation
           if (typeof window !== "undefined") {
-            localStorage.setItem("magifin_last_viewed_simulation_id", simulationId)
+            localStorage.setItem(LAST_VIEWED_KEY, simulationId)
           }
+        } else {
+          setSimulationError(data.error ?? "Cette simulation n'a pas pu être ouverte.")
         }
       })
-      .catch(() => {})
-      .finally(() => setSimulationLoading(false))
+      .catch(() => {
+        if (active) setSimulationError("Erreur de connexion. Rechargez la page pour réessayer.")
+      })
+      .finally(() => {
+        if (active) setSimulationLoading(false)
+      })
+    return () => {
+      active = false
+    }
   }, [simulationId])
 
-  // Ensure auth initializes within reasonable time (max 2 seconds)
+  // A visitor who signs in later finds this simulation in their account
   useEffect(() => {
-    if (!authLoading) {
-      setAuthInitialized(true)
-    } else {
-      setAuthInitialized(false)
-    }
-    
-    const timeout = setTimeout(() => {
-      setAuthInitialized(true)
-    }, 2000)
-    
-    return () => clearTimeout(timeout)
-  }, [authLoading, authUser])
+    if (!simulationId && taxResult && !taxLoading) wizardStore.markResultSeen()
+  }, [simulationId, taxResult, taxLoading])
 
-  // AUTOSAVE: Results page is source of truth for persisted tax_result
-  // Support both CREATE (new simulations) and UPDATE (existing simulations)
-  const autosaveInProgressRef = useRef(false)
-  const hasCreatedRef = useRef(false)
+  // Saves the draft of a signed-in user. The server calculates the tax again before it saves.
+  const canAutosave = !simulationId && !!taxResult && !!authUser
+
+  const autosave = useCallback(async () => {
+    setSaveFailed(false)
+    try {
+      await saveDraft()
+    } catch {
+      setSaveFailed(true)
+    }
+  }, [])
 
   useEffect(() => {
-    // Skip if viewing a saved simulation directly (read-only URL param)
-    if (simulationId) return
-    // Skip if prerequisites not met
-    if (!taxResult || !authUser || authLoading || !answers.taxYear) return
-    // Skip if we already created a new simulation this session
-    if (!editingSimulationId && hasCreatedRef.current) return
-    // Skip if a save is already in progress
-    if (autosaveInProgressRef.current) return
-
-    autosaveInProgressRef.current = true
-
-    // Mark create intent before async fetch to prevent double CREATE
-    if (!editingSimulationId) {
-      hasCreatedRef.current = true
-    }
-
-    fetch("/api/simulations/save", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        simulation_id: editingSimulationId ?? null,
-        tax_year: answers.taxYear,
-        // For new simulations: create a default name
-        // For updates: preserve existing name
-        name: editingSimulationId
-          ? null
-          : generateDefaultSimulationName(answers.taxYear ?? undefined),
-        wizard_answers: answers,
-        tax_result: taxResult,
-      }),
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.simulation?.id) {
-          if (!editingSimulationId) {
-            // New simulation created �� store ID so next autosaves use UPDATE
-            setEditingSimulationId(data.simulation.id)
-            if (typeof window !== "undefined") {
-              localStorage.setItem("magifin_last_viewed_simulation_id", data.simulation.id)
-            }
-          }
-          markAsSaved()
-        }
-      })
-      .catch((err) => console.error("[autosave] Failed:", err))
-      .finally(() => {
-        autosaveInProgressRef.current = false
-      })
-  }, [simulationId, editingSimulationId, taxResult, authUser, authLoading, answers, markAsSaved, setEditingSimulationId])
+    // Not again after a failure: the person can then save with the button
+    if (canAutosave && !saveFailed && hasUnsavedChanges()) void autosave()
+  }, [canAutosave, saveFailed, hasUnsavedChanges, autosave, answers])
 
   // Consistent auth check used throughout the app
   const isAuthenticated = authInitialized && !!authUser
 
   const handleModifyAnswers = () => {
-    if (simulationId) {
-      // Saved simulation mode: pass only wizard_answers (old format)
-      // The wizard will auto-compute completedStepIds based on answers
-      router.push(`/wizard?resume=${encodeURIComponent(btoa(JSON.stringify(simulationAnswers)))}&simulationId=${simulationId}`)
-    } else {
-      // Session mode: pass full state structure to preserve edit mode context
-      const resumeData = {
-        answers,
-        currentStepId: editingSimulationId
-          ? "taxYear"
-          : getLastCompletedStepId(completedStepIds, answers),
-        completedStepIds,
-      }
-
-      router.push(`/wizard?resume=${encodeURIComponent(btoa(JSON.stringify(resumeData)))}`)
-    }
+    const stepId =
+      simulationId || editingSimulationId
+        ? "taxYear"
+        : (getLastCompletedStepId(completedStepIds, answers) ?? undefined)
+    router.push(buildResumeUrl(stepId, simulationId ?? undefined))
   }
 
   const handleCreateSpace = () => {
@@ -255,7 +209,7 @@ export function ResultsContent() {
           <div className="flex items-center gap-3">
             {isAuthenticated && <AccountDropdown />}
             {/* Save button for authenticated users */}
-            {authInitialized && !!authUser && taxResult && !simulationId && (
+            {editingSimulationId && !!authUser && taxResult && !simulationId && (
               <SaveSimulationDialog
                 wizardAnswers={answers}
                 taxResult={taxResult}
@@ -329,7 +283,7 @@ export function ResultsContent() {
                 <p className="mt-4 max-w-xl text-sm text-foreground">
                   Votre employeur a déjà retenu une partie de cet impôt.{" "}
                   <Link
-                    href={buildResumeUrl("revenu", activeAnswers, simulationId ?? undefined)}
+                    href={buildResumeUrl("revenu", simulationId ?? undefined)}
                     className="font-semibold text-primary underline"
                   >
                     Indiquez le précompte professionnel
@@ -340,6 +294,8 @@ export function ResultsContent() {
             </>
           )}
 
+          {simulationError && <p className="text-sm text-destructive">{simulationError}</p>}
+
           {mapping && mapping.status !== "ready" && !simulationLoading && (
             <>
               <h1 className="font-[family-name:var(--font-heading)] text-3xl font-bold text-foreground sm:text-4xl text-balance">
@@ -348,7 +304,7 @@ export function ResultsContent() {
               <p className="mt-3 text-muted-foreground">{mapping.message}</p>
               {mapping.status === "incomplete" && (
                 <Button className="mt-5" asChild>
-                  <Link href={buildResumeUrl(mapping.stepId, activeAnswers, simulationId ?? undefined)}>
+                  <Link href={buildResumeUrl(mapping.stepId, simulationId ?? undefined)}>
                     Compléter
                     <ArrowRight className="ml-2 h-4 w-4" />
                   </Link>
@@ -371,6 +327,15 @@ export function ResultsContent() {
             </p>
           )}
 
+          {saveFailed && (
+            <div className="mt-6 flex w-full max-w-xl items-center justify-between gap-4 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-left">
+              <p className="text-sm text-destructive">Votre simulation n&apos;a pas pu être sauvegardée.</p>
+              <Button size="sm" variant="outline" onClick={() => void autosave()}>
+                Réessayer
+              </Button>
+            </div>
+          )}
+
           {missingParts.length > 0 && (
             <div className="mt-6 w-full max-w-xl rounded-xl border border-amber-500/40 bg-amber-500/5 p-4 text-left">
               <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
@@ -385,7 +350,7 @@ export function ResultsContent() {
             </div>
           )}
 
-          {!isAuthenticated && (
+          {authInitialized && !authUser && (
             <>
               <Button
                 size="lg"
@@ -430,10 +395,37 @@ export function ResultsContent() {
           )}
         </div>
 
-        {/* Cards grid - Left: Optimizations | Right: Insurance */}
         {(!simulationId || simulationAnswers) && (
           <EditAnswers answers={activeAnswers} simulationId={simulationId ?? undefined} />
         )}
+
+        <div className="mb-6">
+          <OptimisationSections
+            answers={activeAnswers}
+            result={taxResult}
+            simulationId={simulationId ?? undefined}
+            detailed={isAuthenticated}
+            notice={
+              !isAuthenticated && (
+                <div className="flex items-start gap-3 rounded-lg border border-border bg-card/50 p-4">
+                  <Lock className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+                  <div>
+                    <p className="text-sm font-semibold text-card-foreground">Débloquez le détail complet</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Accédez aux explications et aux prochaines actions.
+                    </p>
+                    <Button size="sm" asChild className="mt-2" onClick={handleCreateSpace}>
+                      <Link href="/auth/sign-up?from=results">
+                        Créer mon espace
+                        <ArrowRight className="ml-2 h-3 w-3" />
+                      </Link>
+                    </Button>
+                  </div>
+                </div>
+              )
+            }
+          />
+        </div>
 
         <div className="grid gap-6 sm:grid-cols-2">
           {/* Left: Unlock optimisations */}
@@ -550,7 +542,32 @@ export function ResultsContent() {
             <p className="text-sm text-destructive">{taxError}</p>
           )}
 
-          {taxResult && !taxLoading && (
+          {taxResult && !taxLoading && !isAuthenticated && (
+            <div className="space-y-2">
+              {!!activeAnswers.annualGrossIncome && (
+                <div className="flex items-center justify-between text-sm">
+                  <span className="font-medium text-muted-foreground">Votre salaire imposable</span>
+                  <span className="font-[family-name:var(--font-heading)] font-semibold text-card-foreground">
+                    {formatMoney(activeAnswers.annualGrossIncome)}
+                  </span>
+                </div>
+              )}
+              <div className="flex items-center justify-between text-sm">
+                <span className="font-medium text-muted-foreground">
+                  {taxResult.refundOrBalance >= 0 ? "Remboursement estimé" : "Montant estimé à payer"}
+                </span>
+                <span className="font-[family-name:var(--font-heading)] text-base font-bold text-primary">
+                  {formatMoney(Math.abs(taxResult.refundOrBalance))}
+                </span>
+              </div>
+              <p className="flex items-center gap-2 border-t border-border pt-3 text-sm text-muted-foreground">
+                <Lock className="h-4 w-4 shrink-0 text-accent" />
+                Créez votre espace pour voir le calcul étape par étape.
+              </p>
+            </div>
+          )}
+
+          {taxResult && !taxLoading && isAuthenticated && (
             <div className="space-y-4">
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-sm">
@@ -644,34 +661,6 @@ export function ResultsContent() {
           {mapping && mapping.status !== "ready" && (
             <p className="text-sm text-muted-foreground">{mapping.message}</p>
           )}
-        </div>
-
-        <div className="mt-10">
-          <OptimisationSections
-            answers={activeAnswers}
-            result={taxResult}
-            simulationId={simulationId ?? undefined}
-            detailed={isAuthenticated}
-            notice={
-              !isAuthenticated && (
-                <div className="flex items-start gap-3 rounded-lg border border-border bg-card/50 p-4">
-                  <Lock className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-                  <div>
-                    <p className="text-sm font-semibold text-card-foreground">Débloquez le détail complet</p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Accédez aux explications et aux prochaines actions.
-                    </p>
-                    <Button size="sm" asChild className="mt-2" onClick={handleCreateSpace}>
-                      <Link href="/auth/sign-up?from=results">
-                        Créer mon espace
-                        <ArrowRight className="ml-2 h-3 w-3" />
-                      </Link>
-                    </Button>
-                  </div>
-                </div>
-              )
-            }
-          />
         </div>
 
         {/* Disclaimer */}

@@ -4,6 +4,8 @@ import { useEffect, useState } from "react"
 import Link from "next/link"
 import { AlertCircle, ArrowRight, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { useIsSavingDraft } from "@/components/dashboard/draft-saver"
+import { buildResumeUrl } from "@/lib/resume-url"
 import { useWizard, wizardStore } from "@/lib/wizard-store"
 
 /**
@@ -16,6 +18,7 @@ import { useWizard, wizardStore } from "@/lib/wizard-store"
  */
 export function UnsavedSimulationBanner() {
   const { state, hasUnsavedChanges, resetWizard } = useWizard()
+  const isSaving = useIsSavingDraft()
   const [isHydrated, setIsHydrated] = useState(false)
   const [isDismissed, setIsDismissed] = useState(false)
 
@@ -27,7 +30,7 @@ export function UnsavedSimulationBanner() {
   }, [])
 
   // Only show banner if there's a REAL unsaved draft and it hasn't been dismissed
-  const hasUnsavedDraft = isHydrated && hasUnsavedChanges() && !isDismissed
+  const hasUnsavedDraft = isHydrated && hasUnsavedChanges() && !isDismissed && !isSaving
 
   if (!hasUnsavedDraft) {
     return null
@@ -40,22 +43,7 @@ export function UnsavedSimulationBanner() {
     setIsDismissed(true)
   }
 
-  // Smart resume logic:
-  // 1. If currentStepId is "taxYear", user was viewing results → go to /results (state in localStorage)
-  // 2. If currentStepId is anything else, user was in wizard → go to /wizard with state encoded in URL
-  //    (ensures state persists even if localStorage is cleared)
-  const resumeHref = (() => {
-    if (state.currentStepId === "taxYear" && state.completedStepIds.length > 0) {
-      return "/results"
-    }
-    // Encode full state in URL so wizard can restore it
-    const resumeData = {
-      answers: state.answers,
-      currentStepId: state.currentStepId,
-      completedStepIds: state.completedStepIds,
-    }
-    return `/wizard?resume=${btoa(JSON.stringify(resumeData))}`
-  })()
+  const resumeHref = state.resultSeen ? "/results" : buildResumeUrl()
 
   return (
     <div className="mb-6 flex items-center justify-between rounded-lg border border-accent/20 bg-accent/5 p-4">

@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server"
-import { buildTaxResult } from "@/lib/fiscal/belgium/household/result"
-import { UnsupportedFiscalYearError, createRuleBook } from "@/lib/fiscal/belgium/household/rule-book"
-import { fetchMunicipalities, fetchRules } from "@/lib/fiscal/belgium/household/rules-database"
+import { UnknownMunicipalityError, calculateHousehold } from "@/lib/fiscal/belgium/household/calculate"
+import { UnsupportedFiscalYearError } from "@/lib/fiscal/belgium/household/rule-book"
 import type { HouseholdInput } from "@/lib/fiscal/belgium/household/types"
 
 const error = (message: string, status: number) =>
@@ -36,18 +35,10 @@ export async function POST(request: Request) {
   }
 
   try {
-    const [{ rules, origin }, municipalities] = await Promise.all([
-      fetchRules(input.filingYear),
-      fetchMunicipalities(input.filingYear),
-    ])
-    const municipality = municipalities.find((m) => m.ins_code === body.municipality)
-    if (!municipality) return error("Cette commune n'est pas reconnue.", 400)
-    const result = buildTaxResult(
-      { ...input, municipalRate: municipality.rate },
-      createRuleBook(rules, "wallonia"),
-    )
+    const { origin, result } = await calculateHousehold({ municipality: body.municipality, input })
     return NextResponse.json({ ok: true, origin, result })
   } catch (e) {
+    if (e instanceof UnknownMunicipalityError) return error("Cette commune n'est pas reconnue.", 400)
     if (e instanceof UnsupportedFiscalYearError) {
       return error("Cette année de déclaration n'est pas encore disponible.", 422)
     }

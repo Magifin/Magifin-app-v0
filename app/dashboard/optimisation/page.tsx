@@ -7,7 +7,7 @@ import { Calculator, AlertCircle, ArrowLeft } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { getMissingParts } from "@/lib/optimisations"
 import { useTaxResult } from "@/lib/use-tax-result"
-import { useWizard } from "@/lib/wizard-store"
+import { LAST_VIEWED_KEY, useWizard } from "@/lib/wizard-store"
 import { OptimisationSections } from "@/components/results/optimisation-sections"
 import type { Simulation } from "@/lib/supabase/types"
 import { UnsavedSimulationBanner } from "@/components/unsaved-simulation-banner"
@@ -29,7 +29,7 @@ function OptimisationContent() {
         
         // If no simulationId in URL, try to use lastViewedSimulationId
         if (!idToFetch && typeof window !== "undefined") {
-          idToFetch = localStorage.getItem("magifin_last_viewed_simulation_id")
+          idToFetch = localStorage.getItem(LAST_VIEWED_KEY)
         }
         
         if (idToFetch) {
@@ -39,7 +39,7 @@ function OptimisationContent() {
           if (res.ok && data.simulation) {
             setCurrentSimulation(data.simulation)
             // Update last viewed when fetching by ID
-            localStorage.setItem("magifin_last_viewed_simulation_id", idToFetch)
+            localStorage.setItem(LAST_VIEWED_KEY, idToFetch)
           } else {
             // Fallback to latest if ID is invalid
             const listRes = await fetch("/api/simulations/list")

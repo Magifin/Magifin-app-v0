@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
+import { DraftSaver } from "@/components/dashboard/draft-saver"
 import { DashboardSidebar } from "@/components/dashboard/sidebar"
 import { DashboardMobileNav } from "@/components/dashboard/mobile-nav"
 
@@ -28,7 +29,9 @@ export default async function DashboardLayout({
         <DashboardMobileNav />
 
         <main className="flex-1 px-6 py-8 lg:px-10">
-          <div className="mx-auto max-w-6xl">{children}</div>
+          <div className="mx-auto max-w-6xl">
+            <DraftSaver>{children}</DraftSaver>
+          </div>
         </main>
       </div>
     </div>
