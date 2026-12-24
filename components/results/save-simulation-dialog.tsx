@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/dialog"
 import { SaveConflict } from "@/components/results/save-conflict"
 import { generateDefaultSimulationName } from "@/lib/generateDefaultSimulationName"
-import { SaveConflictError, saveDraft } from "@/lib/save-draft"
+import { SaveConflictError, checkSaved, saveDraft } from "@/lib/save-draft"
 import type { TaxResult } from "@/lib/fiscal/belgium/types"
 
 interface SaveSimulationDialogProps {
@@ -42,17 +42,16 @@ export function SaveSimulationDialog({
   const [hasConflict, setHasConflict] = useState(false)
   const [isLoadingName, setIsLoadingName] = useState(false)
 
-  // Fetch existing simulation name when dialog opens in edit mode
+  // The saved name, and a warning before anything is saved when another tab changed this simulation
   useEffect(() => {
     if (!open || !editingSimulationId) return
 
     setIsLoadingName(true)
-    fetch(`/api/simulations/${editingSimulationId}`)
-      .then(res => res.json())
-      .then(data => {
-        if (data.simulation?.name) {
-          setName(data.simulation.name)
-        }
+    checkSaved()
+      .then((saved) => {
+        if (!saved) return
+        setName(saved.name)
+        setHasConflict(saved.changedElsewhere)
       })
       .catch(err => {
         console.error("[save-dialog] failed to fetch simulation name", err)

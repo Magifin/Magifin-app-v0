@@ -4,10 +4,12 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { buildResumeUrl } from "@/lib/resume-url"
 import { saveDraftAsNew } from "@/lib/save-draft"
-import { wizardStore } from "@/lib/wizard-store"
+import { useWizard, wizardStore } from "@/lib/wizard-store"
 
 /** Shown instead of overwriting a simulation that was changed in another tab */
 export function SaveConflict({ onSolved }: { onSolved: () => void }) {
+  const { hasUnsavedChanges } = useWizard()
+  const hasOwnChanges = hasUnsavedChanges()
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -34,13 +36,16 @@ export function SaveConflict({ onSolved }: { onSolved: () => void }) {
       <p className="text-sm font-semibold text-foreground">Cette simulation a été modifiée ailleurs</p>
       <p className="mt-1 text-sm text-muted-foreground">
         Elle a été sauvegardée dans un autre onglet ou sur un autre appareil. Rien n&apos;a été écrasé.
+        {!hasOwnChanges && " Ouvrez la version la plus récente avant de continuer."}
       </p>
       {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button size="sm" onClick={keepBoth} disabled={isSaving}>
-          Garder les deux versions
-        </Button>
-        <Button size="sm" variant="outline" onClick={openOther} disabled={isSaving}>
+        {hasOwnChanges && (
+          <Button size="sm" onClick={keepBoth} disabled={isSaving}>
+            Garder les deux versions
+          </Button>
+        )}
+        <Button size="sm" variant={hasOwnChanges ? "outline" : "default"} onClick={openOther} disabled={isSaving}>
           Ouvrir l&apos;autre version
         </Button>
       </div>

@@ -55,7 +55,7 @@ export function ResultsContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const simulationId = searchParams.get("simulationId")
-  const { state, hasUnsavedChanges } = useWizard()
+  const { state, setAnswer, hasUnsavedChanges } = useWizard()
   const { answers, completedStepIds, editingSimulationId } = state
   const { user: authUser, isLoading: authLoading } = useAuth()
   const [savedSuccess, setSavedSuccess] = useState(false)
@@ -76,6 +76,7 @@ export function ResultsContent() {
     loading: taxLoading,
     error: taxError,
   } = useTaxResult(simulationId ? simulationAnswers : answers)
+  const isIncomeMissing = mapping?.status === "incomplete" && mapping.stepId === "revenu"
   const savings = getSavings(taxResult)
   const missingParts = getMissingParts(taxResult)
   const taxWithheldMissing = getIncompleteItems(activeAnswers).some((item) => item.id === "tax_withheld")
@@ -325,12 +326,19 @@ export function ResultsContent() {
               </h1>
               <p className="mt-3 text-muted-foreground">{mapping.message}</p>
               {mapping.status === "incomplete" && (
-                <Button className="mt-5" asChild>
-                  <Link href={buildResumeUrl(mapping.stepId, simulationId ?? undefined)}>
-                    Compléter
-                    <ArrowRight className="ml-2 h-4 w-4" />
-                  </Link>
-                </Button>
+                <div className="mt-5 flex flex-wrap justify-center gap-3">
+                  <Button asChild>
+                    <Link href={buildResumeUrl(mapping.stepId, simulationId ?? undefined)}>
+                      {isIncomeMissing ? "Indiquer mes revenus" : "Compléter"}
+                      <ArrowRight className="ml-2 h-4 w-4" />
+                    </Link>
+                  </Button>
+                  {isIncomeMissing && !simulationId && (
+                    <Button variant="outline" onClick={() => setAnswer("noIncome", true)}>
+                      Je n&apos;ai eu aucun revenu{answers.taxYear ? ` en ${answers.taxYear - 1}` : ""}
+                    </Button>
+                  )}
+                </div>
               )}
             </>
           )}

@@ -164,6 +164,11 @@ describe("a person without income", () => {
   it("is asked for an income, or to say there was none", () => {
     expect(mapWizardAnswers(wizard(nothing))).toMatchObject({ status: "incomplete", stepId: "revenu" })
   })
+  it("is not asked again when another income is filled in", () => {
+    expect(mapWizardAnswers(wizard({ ...nothing, you: { alimonyReceived: 5_000 } })).status).toBe("ready")
+    // Dividends alone: the salary may have been forgotten
+    expect(mapWizardAnswers(wizard({ ...nothing, you: { dividendTaxWithheld: 300 } })).status).toBe("incomplete")
+  })
   it("gets a result of zero", () => {
     expect(result({ ...nothing, noIncome: true })).toMatchObject({ taxableIncome: 0, estimatedTax: 0, refundOrBalance: 0 })
   })

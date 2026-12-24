@@ -50,6 +50,26 @@ export function saveDraft(name?: string): Promise<string> {
   return save
 }
 
+/**
+ * Looks up the saved version of the simulation that is open here. `changedElsewhere` is true when
+ * another tab or device saved it after it was opened. Null for a simulation that was never saved.
+ */
+export async function checkSaved(): Promise<{ name: string; changedElsewhere: boolean } | null> {
+  await running?.catch(() => {})
+  const { editingSimulationId: id, savedAt } = wizardStore.getSnapshot()
+  if (!id) return null
+  const { simulation } = await requestJson<{ simulation: { name: string; updated_at: string } }>(
+    `/api/simulations/${id}`,
+  )
+  // This tab may have saved, or opened something else, while the server was answering
+  const now = wizardStore.getSnapshot()
+  const isSameVersion = !running && now.editingSimulationId === id && now.savedAt === savedAt
+  return {
+    name: simulation.name,
+    changedElsewhere: isSameVersion && savedAt !== null && simulation.updated_at !== savedAt,
+  }
+}
+
 /** Keeps the answers of this tab next to the version saved elsewhere */
 export function saveDraftAsNew(): Promise<string> {
   wizardStore.detachFromSaved()

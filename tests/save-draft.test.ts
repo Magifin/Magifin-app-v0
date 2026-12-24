@@ -54,6 +54,24 @@ describe("saving a simulation", () => {
     expect(sent(1).wizard_answers.annualGrossIncome).toBe(2)
   })
 
+  it("tells that another tab saved, before anything is saved here", async () => {
+    const { store, saveDraft, checkSaved } = await load()
+    expect(await checkSaved()).toBeNull()
+    store.editSimulation({ id: "s1", savedAt: "v1", answers: {} })
+    const found = (updated_at: string) => reply(200, { simulation: { id: "s1", name: "Test", updated_at } })
+    server.mockResolvedValueOnce(found("v1"))
+    expect(await checkSaved()).toEqual({ name: "Test", changedElsewhere: false })
+    server.mockResolvedValueOnce(found("v2"))
+    expect(await checkSaved()).toEqual({ name: "Test", changedElsewhere: true })
+
+    // A save of this tab is not a change made elsewhere
+    store.setAnswer("annualGrossIncome", 2)
+    server.mockResolvedValueOnce(found("v3")).mockResolvedValueOnce(saved("s1", "v3"))
+    const check = checkSaved()
+    await saveDraft()
+    expect(await check).toMatchObject({ changedElsewhere: false })
+  })
+
   it("saves the answers as new when the simulation was deleted in the meantime", async () => {
     const { store, saveDraft } = await load()
     store.editSimulation({ id: "s1", savedAt: "v1", answers: {} })

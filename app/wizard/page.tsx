@@ -8,6 +8,7 @@ import { ArrowLeft, Eye, LayoutDashboard, Save } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { WizardProgress } from "@/components/wizard/wizard-progress"
 import { AccountDropdown } from "@/components/account-dropdown"
+import { SaveConflict } from "@/components/results/save-conflict"
 import { SaveSimulationDialog } from "@/components/results/save-simulation-dialog"
 import { StepTaxYear } from "@/components/wizard/step-tax-year"
 import { StepRegion } from "@/components/wizard/step-region"
@@ -42,6 +43,7 @@ import { useAuth } from "@/lib/auth-context"
 import { hasIncome, mapWizardAnswers } from "@/lib/fiscal/belgium/household/from-wizard"
 import { peopleOf } from "@/lib/wizard/people"
 import { useFiscalRules } from "@/lib/wizard/use-fiscal-rules"
+import { checkSaved } from "@/lib/save-draft"
 import { track } from "@/lib/track"
 
 function WizardContent() {
@@ -56,11 +58,19 @@ function WizardContent() {
   const totalSteps = availableSteps.length
   const people = peopleOf(answers, setAnswer)
   const rules = useFiscalRules(answers.taxYear)
+  const noIncome = hasIncome(answers)
+    ? null
+    : {
+        value: answers.noIncome,
+        onChange: (value: boolean) => setAnswer("noIncome", value),
+        incomeYear: answers.taxYear && answers.taxYear - 1,
+      }
 
   // Track if we've already processed the resume/reset logic
   const hasProcessedResume = useRef(false)
   const [isReady, setIsReady] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [changedElsewhere, setChangedElsewhere] = useState(false)
 
   // Decide once what to open: a new simulation, a saved one, or the draft in this browser
   useEffect(() => {
@@ -100,6 +110,23 @@ function WizardContent() {
     open().catch(() => setLoadError("Erreur de connexion. Rechargez la page pour réessayer."))
   }, [searchParams, resetWizard, setCompletedStepIds, goToStep])
 
+  // Coming back to this tab: warn before more is filled in when another tab saved this simulation
+  useEffect(() => {
+    if (!isReady || !authUser) return
+    const check = () => {
+      if (document.visibilityState !== "visible") return
+      checkSaved()
+        .then((saved) => setChangedElsewhere(saved?.changedElsewhere ?? false))
+        .catch(() => {}) // Saving checks it again
+    }
+    window.addEventListener("focus", check)
+    document.addEventListener("visibilitychange", check)
+    return () => {
+      window.removeEventListener("focus", check)
+      document.removeEventListener("visibilitychange", check)
+    }
+  }, [isReady, authUser])
+
   // Track wizard start
   useEffect(() => {
     if (completedStepIds.length === 0) {
@@ -132,11 +159,12 @@ function WizardContent() {
         return answers.status !== null
       case "situation":
         return answers.householdSituation !== null
-      case "revenu":
-      case "otherIncome":
+      case "revenu": // A pension or another income can still follow in the next step
       case "children":
       case "expenses":
-        return true // Nothing to fill in is a valid answer. The results page asks for income when there is none.
+        return true // Nothing to fill in is a valid answer
+      case "otherIncome":
+        return noIncome === null || noIncome.value
       case "childcare":
         return answers.childcare !== null
       case "services":
@@ -239,16 +267,11 @@ function WizardContent() {
             people={
               bothHaveSalary(answers) ? people : { ...people, partner: null }
             }
-            noIncome={
-              hasIncome(answers)
-                ? null
-                : { value: answers.noIncome, onChange: (v) => setAnswer("noIncome", v) }
-            }
-            incomeYear={answers.taxYear && answers.taxYear - 1}
+            noIncome={noIncome}
           />
         )
       case "otherIncome":
-        return <StepOtherIncome {...people} />
+        return <StepOtherIncome {...people} noIncome={noIncome} />
       case "children":
         return <StepChildren answers={answers} onChange={setAnswer} />
       case "childcare":
@@ -419,6 +442,7 @@ function WizardContent() {
               <SaveSimulationDialog
                 taxYear={answers.taxYear}
                 editingSimulationId={editingSimulationId}
+                onSaved={() => setChangedElsewhere(false)}
                 trigger={
                   <Button variant="outline" size="sm" className="gap-2" aria-label="Sauvegarder">
                     <Save className="h-4 w-4" />
@@ -487,6 +511,12 @@ function WizardContent() {
             </p>
           )}
         </div>
+
+        {changedElsewhere && (
+          <div className="mb-8">
+            <SaveConflict onSolved={() => setChangedElsewhere(false)} />
+          </div>
+        )}
 
         <div className="flex-1">{renderStep()}</div>
 

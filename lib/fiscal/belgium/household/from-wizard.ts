@@ -26,6 +26,7 @@ const BRACKET_MIDDLE: Record<NonNullable<IncomeBracket>, number> = {
 /** Social security contributions of an employee: gross pay is not taxable pay */
 const EMPLOYEE_CONTRIBUTION = 0.1307
 
+// Without interest and dividends: someone who only fills those in may have forgotten their salary
 const INCOME_FIELDS: PersonFieldId[] = [
   "salary",
   "holidayPay",
@@ -41,6 +42,8 @@ const INCOME_FIELDS: PersonFieldId[] = [
   "sickness",
   "otherReplacement",
   "pension",
+  "alimonyReceived",
+  "foreignIncome",
 ]
 
 /** True when the salary comes from the range the person chose, not from an exact amount */
@@ -189,7 +192,7 @@ export function mapWizardAnswers(answers: WizardAnswers): WizardMapping {
   })
 
   if (!hasIncome(answers) && !answers.noIncome) {
-    return incomplete("revenu", "Indiquez vos revenus, ou cochez que vous n'en avez pas eu.")
+    return incomplete("revenu", "Indiquez vos revenus, ou confirmez que vous n'en avez pas eu.")
   }
 
   const people = detailsOf(answers).map((d) => person(onlyWhatApplies(d)))
