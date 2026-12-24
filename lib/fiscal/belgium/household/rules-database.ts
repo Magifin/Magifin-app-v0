@@ -38,6 +38,15 @@ async function readOrCopy<T>(query: string, copy: () => T[]) {
   }
 }
 
+/** A year can be in the database before the app has its own copy */
+function copyOf(filingYear: number): FiscalRule[] {
+  try {
+    return fiscalRules(filingYear)
+  } catch {
+    return []
+  }
+}
+
 /** Rules of one filing year, for the whole country and for each region */
 export async function fetchRules(filingYear: number) {
   const { rows, origin } = await readOrCopy<Omit<FiscalRule, "id"> & { rule_id: string }>(
@@ -50,7 +59,10 @@ export async function fetchRules(filingYear: number) {
     id: rule_id,
     value: Number(rule.value),
   }))
-  return { rules, origin }
+  // Just after a release, the cached answer can be older than the code and miss new rules
+  const known = new Set(rules.map((rule) => `${rule.region}/${rule.id}`))
+  const added = copyOf(filingYear).filter((rule) => !known.has(`${rule.region}/${rule.id}`))
+  return { rules: [...rules, ...added], origin }
 }
 
 /** Municipalities of Wallonia with their tax rate: 0.08 is 8% */
