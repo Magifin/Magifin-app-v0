@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils"
 import { User, Users, Heart, UserPlus } from "lucide-react"
 import { MagiHint } from "@/components/wizard/magi-hint"
 import { Checkbox } from "@/components/ui/checkbox"
-import { isCouple, type HouseholdSituation, type WizardAnswers } from "@/lib/wizard-store"
+import { hasLegalPartner, isCouple, type HouseholdSituation, type WizardAnswers } from "@/lib/wizard-store"
 
 interface StepSituationProps {
   answers: WizardAnswers
@@ -21,7 +21,7 @@ const situations: {
   {
     value: "Isole",
     label: "Isolé(e)",
-    description: "Célibataire, divorcé(e) ou veuf(ve), avec ou sans enfants",
+    description: "Célibataire, divorcé(e), veuf(ve) ou séparé(e) depuis une année précédente, avec ou sans enfants",
     icon: User,
   },
   {
@@ -47,7 +47,18 @@ const situations: {
 export function StepSituation({ answers, onChange, onAnswer }: StepSituationProps) {
   const value = answers.householdSituation
   const couple = isCouple(answers)
+  const incomeYear = answers.taxYear ? answers.taxYear - 1 : null
   const details = [
+    ...(hasLegalPartner(answers)
+      ? [
+          {
+            label: `Vous vous êtes mariés, ou déclarés cohabitants légaux, en ${incomeYear ?? "cours d'année"}`,
+            code: "code 1003",
+            checked: answers.marriedThisYear,
+            onChange: (on: boolean) => onAnswer({ marriedThisYear: on }),
+          },
+        ]
+      : []),
     {
       label: couple ? "Vous avez un handicap lourd reconnu" : "J'ai un handicap lourd reconnu",
       code: "code 1028",
@@ -125,6 +136,13 @@ export function StepSituation({ answers, onChange, onAnswer }: StepSituationProp
               {detail.code && <span className="text-xs text-muted-foreground">{detail.code}</span>}
             </label>
           ))}
+          {hasLegalPartner(answers) && (
+            <p className="text-sm text-muted-foreground">
+              {answers.marriedThisYear
+                ? "Cette année-là, chacun remplit sa propre déclaration. Répondez pour vous seul(e), et n'indiquez vos enfants communs que dans une des deux. Décochez la case si vous étiez déjà cohabitants légaux avant votre mariage."
+                : `Séparés ou veuf(ve) depuis ${incomeYear ?? "cette année"} : après une séparation sans divorce, la déclaration reste commune pour cette année-là. Après un décès, vous choisissez entre une déclaration commune (ce calcul) et deux séparées (Isolé(e)).`}
+            </p>
+          )}
         </div>
       )}
     </div>

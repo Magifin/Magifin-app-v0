@@ -1,4 +1,4 @@
-import { hasChildren, isCouple, type IncomeBracket, type WizardAnswers } from "@/lib/wizard-store"
+import { bothHaveSalary, hasChildren, hasLegalPartner, isCouple, type IncomeBracket, type WizardAnswers } from "@/lib/wizard-store"
 import type { PersonDetails, PersonFieldId } from "@/lib/wizard/person-fields"
 import { firstPerson } from "@/lib/wizard/people"
 import type { HouseholdInput, PersonInput } from "./types"
@@ -32,6 +32,11 @@ const INCOME_FIELDS: PersonFieldId[] = [
   "arrears",
   "severancePay",
   "casualWork",
+  "flexiJob",
+  "youngAthletePay",
+  "sportPay",
+  "foreignSalaryNeighbour",
+  "foreignSalaryOther",
   "unemployment",
   "sickness",
   "otherReplacement",
@@ -46,6 +51,8 @@ function person(details: PersonDetails): PersonInput {
     businessCadastralIncome,
     businessRent,
     foreignIncome,
+    foreignSalaryNeighbour,
+    foreignSalaryOther,
     investmentIncome,
     salary = 0,
     ...same
@@ -59,6 +66,7 @@ function person(details: PersonDetails): PersonInput {
     businessRent: businessRent
       ? { rent: businessRent, cadastralIncome: businessCadastralIncome ?? 0 }
       : undefined,
+    foreignSalary: { neighbour: foreignSalaryNeighbour, other: foreignSalaryOther },
     unsupportedIncome: { foreignIncome, investmentIncome },
   }
 }
@@ -143,7 +151,7 @@ export function mapWizardAnswers(answers: WizardAnswers): WizardMapping {
   const you = firstPerson(answers)
   if (approximate) you.salary = BRACKET_MIDDLE[answers.incomeBracket!] * (1 - EMPLOYEE_CONTRIBUTION)
   const partner: PersonDetails =
-    answers.householdSituation === "CoupleDeuxRevenus"
+    bothHaveSalary(answers)
       ? answers.partner
       : { ...answers.partner, salary: 0, taxWithheld: 0, socialContributionWithheld: 0 }
 
@@ -164,7 +172,8 @@ export function mapWizardAnswers(answers: WizardAnswers): WizardMapping {
         filingYear: answers.taxYear,
         people: people as HouseholdInput["people"],
         bothAged66: couple && answers.bothAged66,
-        otherAdult: answers.householdSituation === "Cohabitant",
+        otherAdult:
+          answers.householdSituation === "Cohabitant" || (hasLegalPartner(answers) && !couple),
         children: {
           count: answers.children,
           severeDisability: Math.min(answers.childrenDisabled, answers.children),

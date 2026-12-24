@@ -69,6 +69,8 @@ export interface WizardAnswers {
   you: PersonDetails
   partner: PersonDetails
   bothAged66: boolean
+  /** Code 1003: married or registered as legal cohabitants during the income year */
+  marriedThisYear: boolean
   childrenDisabled: number
   childrenUnderThree: number
   /** Children in equal shared custody, not included in `children` */
@@ -85,8 +87,18 @@ export interface WizardAnswers {
 }
 
 /** Married or legal cohabitants file one declaration together */
-export function isCouple(answers: WizardAnswers): boolean {
+/** Married or legal cohabitants */
+export function hasLegalPartner(answers: WizardAnswers): boolean {
   return answers.householdSituation === "Couple" || answers.householdSituation === "CoupleDeuxRevenus"
+}
+
+/** Two people on one declaration. In the year of the marriage each partner files alone. */
+export function isCouple(answers: WizardAnswers): boolean {
+  return hasLegalPartner(answers) && !answers.marriedThisYear
+}
+
+export function bothHaveSalary(answers: WizardAnswers): boolean {
+  return isCouple(answers) && answers.householdSituation === "CoupleDeuxRevenus"
 }
 
 export function hasChildren(answers: WizardAnswers): boolean {
@@ -188,6 +200,7 @@ const defaultAnswers: WizardAnswers = {
   you: {},
   partner: {},
   bothAged66: false,
+  marriedThisYear: false,
   childrenDisabled: 0,
   childrenUnderThree: 0,
   sharedChildren: 0,

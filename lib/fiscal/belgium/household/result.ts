@@ -26,6 +26,7 @@ const ADVANTAGES: { id: string; remove: (input: HouseholdInput) => HouseholdInpu
   { id: "longTermSavings", remove: (i) => mapPeople(i, (p) => ({ ...p, longTermSavings: 0 })) },
   { id: "serviceVouchers", remove: (i) => mapPeople(i, (p) => ({ ...p, serviceVouchers: 0 })) },
   { id: "donations", remove: (i) => ({ ...i, donations: 0 }) },
+  { id: "dividends", remove: (i) => mapPeople(i, (p) => ({ ...p, dividendTaxWithheld: 0 })) },
 ]
 
 function appliedOptimizations(savings: Saving[]): AppliedOptimizations {

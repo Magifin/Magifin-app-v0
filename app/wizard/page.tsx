@@ -32,6 +32,7 @@ import {
   getStepIndex,
   getNextStepId,
   getPreviousStepId,
+  bothHaveSalary,
   isCouple,
   resolveWizardMode,
 } from "@/lib/wizard-store"
@@ -263,7 +264,7 @@ function WizardContent() {
             incomeBracket={answers.incomeBracket}
             onIncomeBracketChange={(v) => setAnswer("incomeBracket", v)}
             people={
-              answers.householdSituation === "CoupleDeuxRevenus" ? people : { ...people, partner: null }
+              bothHaveSalary(answers) ? people : { ...people, partner: null }
             }
           />
         )

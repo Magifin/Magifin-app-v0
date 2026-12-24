@@ -36,6 +36,24 @@ export interface PersonInput {
   resultBonus?: number
   /** 1263: casual work in hotels and restaurants, taxed at a fixed rate */
   casualWork?: number
+  /** 1262: flexi-job of someone who is not retired, exempt up to a maximum */
+  flexiJob?: number
+  /** 1273: pay of an athlete under 23, taxed at a low rate up to a maximum */
+  youngAthletePay?: number
+  /** 1273 from 23 years old, and 1277: athletes, referees and trainers with a higher main income */
+  sportPay?: number
+  /** Salary taxed abroad and exempt in Belgium, which still raises the rate on other income */
+  foreignSalary?: {
+    /** Germany, France, Luxembourg and the Netherlands: municipal tax is still due (art. 466bis) */
+    neighbour?: number
+    other?: number
+  }
+  /** 1437: tax withheld on dividends that are exempt */
+  dividendTaxWithheld?: number
+  /** 1444: investment income without tax withheld, at the standard rate */
+  investmentStandard?: number
+  /** 1445 and 1151: at the reduced rate, interest on savings accounts above the exempt part */
+  investmentReduced?: number
   /** 1251: holiday pay received when leaving an employer */
   holidayPay?: number
   /** 1252 */
@@ -104,7 +122,7 @@ export interface PersonResult {
   taxFreeAmount: number
   taxFreeCredit: number
   reductions: Record<string, number>
-  /** Holiday pay, arrears, severance pay and casual work, taxed at their own rate */
+  /** Holiday pay, arrears, severance pay, sport and casual work, taxed at their own rate */
   separateTax: number
   tax: number
 }
@@ -113,6 +131,8 @@ export interface HouseholdResult {
   people: PersonResult[]
   maritalShare: number
   incomeTax: number
+  /** On interest and dividends, without municipal tax */
+  investmentTax: number
   municipalTax: number
   refundableCredits: Record<string, number>
   /** Negative when the refundable credits exceed the tax */

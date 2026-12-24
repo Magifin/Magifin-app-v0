@@ -23,6 +23,7 @@ import { AccountDropdown } from "@/components/account-dropdown"
 import { useWizard, wizardStore, getLastCompletedStepId, withDefaultAnswers } from "@/lib/wizard-store"
 import type { WizardAnswers } from "@/lib/wizard-store"
 import { formatMoney } from "@/lib/formatMoney"
+import { isProvisionalTaxYear } from "@/lib/fiscal/tax-year"
 import { getIncompleteItems, getMissingParts, getSavings } from "@/lib/optimisations"
 import { buildResumeUrl } from "@/lib/resume-url"
 import { useTaxResult } from "@/lib/use-tax-result"
@@ -361,6 +362,14 @@ export function ResultsContent() {
               ? "Résultat approximatif, calculé à partir d'une tranche de salaire. Indiquez votre salaire imposable pour un résultat plus précis."
               : "*Estimation basée sur les informations fournies. Le montant réel peut varier."}
           </p>
+
+          {taxResult && isProvisionalTaxYear(activeAnswers.taxYear) && (
+            <p className="mt-4 w-full max-w-xl rounded-xl border border-border bg-muted/50 p-4 text-left text-sm text-muted-foreground">
+              <strong className="text-foreground">Résultat provisoire.</strong> Les règles définitives pour la
+              déclaration {activeAnswers.taxYear} (revenus de {activeAnswers.taxYear! - 1}) ne sont pas encore
+              publiées. Magifin les mettra à jour dès leur publication.
+            </p>
+          )}
 
           {missingParts.length > 0 && (
             <div className="mt-6 w-full max-w-xl rounded-xl border border-amber-500/40 bg-amber-500/5 p-4 text-left">

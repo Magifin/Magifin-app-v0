@@ -182,3 +182,46 @@ describe("safety", () => {
     }
   })
 })
+
+describe("sport, flexi-job, foreign and investment income", () => {
+  const with_ = (extra: Partial<HouseholdInput["people"][0]>) =>
+    computeHouseholdTax({ ...single, people: [{ salary: 45_930, ...extra }] })
+
+  it("taxes a flexi-job only above the maximum", () => {
+    expect(with_({ flexiJob: 18_000 }).totalTax).toBeCloseTo(total(single), 2)
+    // 1,000 more salary at 45%, plus 8% municipal tax. The standard expenses are already at the maximum.
+    expect(with_({ flexiJob: 19_000 }).totalTax - total(single)).toBeCloseTo(1_000 * 0.45 * 1.08, 2)
+  })
+  it("taxes sport income at 33% next to a higher salary", () => {
+    const { people } = with_({ sportPay: 5_000 })
+    const net = 50_930 - 5_930
+    expect(people[0].separateTax).toBeCloseTo((net * 5_000 * 0.33) / 50_930, 2)
+  })
+  it("taxes sport income normally when it is the main income", () => {
+    const { people } = computeHouseholdTax({ ...single, people: [{ salary: 1_000, sportPay: 40_000 }] })
+    expect(people[0].separateTax).toBe(0)
+    expect(people[0].taxableIncome).toBeCloseTo(41_000 - 5_930, 2)
+  })
+  it("a salary taxed abroad gives no Belgian tax when it is the only income", () => {
+    const abroad = (foreignSalary: { neighbour?: number; other?: number }) =>
+      computeHouseholdTax({ ...single, people: [{ salary: 0, foreignSalary }] })
+    expect(abroad({ other: 45_930 }).totalTax).toBeCloseTo(0, 2)
+    // Luxembourg: no income tax, but 8% municipal tax on the tax that would be due
+    expect(abroad({ neighbour: 45_930 }).totalTax).toBeCloseTo(11_384.5 * 0.08, 1)
+  })
+  it("a salary taxed abroad raises the rate on the Belgian salary", () => {
+    const half = computeHouseholdTax({
+      ...single,
+      people: [{ salary: 22_965, foreignSalary: { other: 22_965 } }],
+    })
+    expect(half.totalTax).toBeCloseTo(total(single) / 2, 1)
+  })
+  it("gives back the tax on dividends up to the maximum", () => {
+    expect(total(single) - with_({ dividendTaxWithheld: 100 }).totalTax).toBeCloseTo(100, 2)
+    expect(total(single) - with_({ dividendTaxWithheld: 900 }).totalTax).toBeCloseTo(249.9, 2)
+  })
+  it("taxes investment income without municipal tax", () => {
+    const { totalTax } = with_({ investmentStandard: 1_000, investmentReduced: 100 })
+    expect(totalTax - total(single)).toBeCloseTo(315, 2)
+  })
+})
