@@ -7,8 +7,7 @@
 import type { TaxBracket } from "@/lib/fiscal/core/types"
 import { clampNonNegative } from "@/lib/fiscal/core/validation"
 import { getFederalBrackets, getRegionalSurchargeRate, type BelgiumRegion } from "../rules/brackets"
-import { getQuotiteCredit } from "../rules/credits"
-import { getChildTaxFreeAllowanceSupplement } from "../rules/deductions"
+import { getChildSupplement, getYearRules } from "../rules/year-rules"
 
 /**
  * Calculate progressive tax using tax brackets
@@ -44,15 +43,15 @@ export function calculateProgressiveTax(
 }
 
 /**
- * Calculate federal income tax using 2024 brackets
+ * Calculate federal income tax
  * 
  * @param taxableIncome - The taxable income after deductions
- * @param fiscalYear - The fiscal year (defaults to 2024)
+ * @param fiscalYear - Declaration year
  * @returns The federal tax amount
  */
 export function calculateFederalTax(
   taxableIncome: number,
-  fiscalYear?: number
+  fiscalYear: number
 ): number {
   const brackets = getFederalBrackets(fiscalYear)
   return calculateProgressiveTax(taxableIncome, brackets)
@@ -76,23 +75,23 @@ export function calculateRegionalSurcharge(
 /**
  * Calculate total income tax (federal + regional + quotité credit)
  *
- * Method B: Quotité exemptée is applied as a FIXED TAX CREDIT after brackets.
+ * The tax-free amount is converted into a credit with its own scale (art. 134 CIR 92).
  * 
  * Calculation order:
  * 1. Calculate federal tax on full taxable income (no income reduction)
- * 2. Apply quotité as fixed credit: federalTax - quotiteCredit = netFederal
+ * 2. Subtract the credit for the tax-free amount: federalTax - quotiteCredit = netFederal
  * 3. Apply regional surcharge on netFederal (post-credit)
  * 4. Return netFederal + surcharge as totalTax
  *
  * @param taxableIncome - Taxable income BEFORE any quotité reduction
  * @param region        - The taxpayer's region
- * @param fiscalYear    - Declaration year. Defaults to 2026.
+ * @param fiscalYear    - Declaration year
  * @returns Federal tax, quotité credit, net federal, surcharge, and total
  */
 export function calculateTotalIncomeTax(
   taxableIncome: number,
   region: BelgiumRegion,
-  fiscalYear?: number,
+  fiscalYear: number,
   dependents?: number,
 ): {
   federalTax: number
@@ -103,12 +102,13 @@ export function calculateTotalIncomeTax(
 } {
   const federalTax = calculateFederalTax(taxableIncome, fiscalYear)
 
-  // Apply quotité exemptée as a fixed tax credit (Method B)
-  // Base personal allowance + child supplement
-  // Supplement converted to credit at 25% (lowest federal bracket rate)
-  const baseCredit = getQuotiteCredit(fiscalYear)
-  const childSupplement = getChildTaxFreeAllowanceSupplement(dependents ?? 0)
-  const quotiteCredit = baseCredit + childSupplement * 0.25
+  // Tax-free amount: base plus children, limited to the taxable income
+  const { exemptBase, exemptBrackets } = getYearRules(fiscalYear)
+  const exemptAmount = exemptBase + getChildSupplement(dependents ?? 0, fiscalYear)
+  const quotiteCredit = calculateProgressiveTax(
+    Math.min(exemptAmount, clampNonNegative(taxableIncome)),
+    exemptBrackets
+  )
 
   const netFederal = Math.max(0, federalTax - quotiteCredit)
 
@@ -135,7 +135,7 @@ export function calculateTotalIncomeTax(
  */
 export function getMarginalTaxRate(
   taxableIncome: number,
-  fiscalYear?: number
+  fiscalYear: number
 ): number {
   const brackets = getFederalBrackets(fiscalYear)
   const safeIncome = clampNonNegative(taxableIncome)

@@ -110,7 +110,7 @@ export function StepServices({
             <span className="text-sm text-muted-foreground">titres</span>
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
-            {"Maximum 170 titres par personne (ou 340 par ménage)."}
+            {"En Wallonie\u00A0: 0,90\u00A0€ par titre, pour maximum 150 titres par personne."}
           </p>
         </div>
       )}

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { TaxInput } from "@/lib/fiscal/belgium/types";
 import { computeBelgiumTax } from "@/lib/fiscal/belgium/computeBelgiumTax";
+import { isSupportedFiscalYear } from "@/lib/fiscal/belgium/rules/year-rules";
 
 function isObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null;
@@ -20,6 +21,13 @@ export async function POST(req: Request) {
       return NextResponse.json(
         { ok: false, error: "Missing required fields: region, salaryIncome (number)" },
         { status: 400 }
+      );
+    }
+
+    if (!isSupportedFiscalYear(input.fiscalYear)) {
+      return NextResponse.json(
+        { ok: false, error: "Cette année de déclaration n'est pas encore disponible." },
+        { status: 422 }
       );
     }
 

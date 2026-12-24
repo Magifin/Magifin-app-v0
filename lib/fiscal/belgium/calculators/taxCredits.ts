@@ -6,16 +6,20 @@
  */
 
 import { clampNonNegative } from "@/lib/fiscal/core/validation"
-import { calculatePensionTaxCredit, PENSION_SAVINGS_RULE, calculateChildcareDeductionBenefit } from "../rules/deductions"
-import { calculateServiceVouchersCredit } from "../rules/credits"
+import { calculateChildcareDeductionBenefit } from "../rules/deductions"
+import { getPensionCredit, getServiceVouchersCredit } from "../rules/year-rules"
+import type { BelgiumRegion } from "../rules/brackets"
 
 /**
  * Input for tax credit calculation
  */
 export interface TaxCreditInput {
+  /** Declaration year */
+  fiscalYear: number
+  region: BelgiumRegion
   pensionContribution?: number
-  /** Total annual cost paid for service vouchers (euros). */
-  serviceVouchersCost?: number
+  /** Number of service vouchers bought in the income year */
+  serviceVouchersCount?: number
   /** Total annual childcare expenses (euros). */
   childcareCost?: number
 }
@@ -26,9 +30,9 @@ export interface TaxCreditInput {
 export interface TaxCreditResult {
   /** Total tax credits */
   totalCredits: number
-  /** Pension savings credit (30% of contribution) */
+  /** Pension savings credit (30% or 25% of the contribution) */
   pensionCredit: number
-  /** Service vouchers credit (30% of cost, max 163 vouchers/year) */
+  /** Service vouchers credit (fixed amount per voucher, by region) */
   serviceVouchersCredit: number
   /** Childcare deduction benefit (45% of eligible cost) */
   childcareDeduction: number
@@ -37,22 +41,20 @@ export interface TaxCreditResult {
 /**
  * Calculate all applicable tax credits for Belgium
  * 
- * P2: Pension savings is now applied as a tax credit (30% of contribution)
- * instead of as a deduction before tax.
- * 
  * Childcare expenses are deductible at 45% rate up to yearly max.
  * 
  * @param input - Tax credit inputs
  * @returns Total credits and breakdown
  */
 export function calculateAllTaxCredits(input: TaxCreditInput): TaxCreditResult {
-  // Pension savings tax credit (30% of contribution)
-  const pensionCredit = calculatePensionTaxCredit(
-    clampNonNegative(input.pensionContribution ?? 0)
+  const pensionCredit = getPensionCredit(
+    clampNonNegative(input.pensionContribution ?? 0),
+    input.fiscalYear
   )
 
-  const serviceVouchersCredit = calculateServiceVouchersCredit(
-    clampNonNegative(input.serviceVouchersCost ?? 0)
+  const serviceVouchersCredit = getServiceVouchersCredit(
+    clampNonNegative(input.serviceVouchersCount ?? 0),
+    input.region
   )
 
   // Childcare deduction benefit (45% of eligible cost)

@@ -274,6 +274,7 @@ function WizardContent() {
       case "pension":
         return (
           <StepPension
+            taxYear={answers.taxYear}
             hasPension={answers.pensionSaving}
             pensionAmount={answers.pensionSavingAmount}
             onHasChange={(v) => setAnswer("pensionSaving", v)}

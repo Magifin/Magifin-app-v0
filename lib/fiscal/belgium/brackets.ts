@@ -5,7 +5,6 @@
 
 export {
   type BelgiumRegion,
-  FEDERAL_BRACKETS_2024,
   REGION_SURCHARGE,
   getRegionalSurchargeRate,
   getFederalBrackets,

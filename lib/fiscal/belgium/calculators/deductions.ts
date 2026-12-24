@@ -9,11 +9,8 @@ import { clampNonNegative } from "@/lib/fiscal/core/validation"
 import {
   calculateDonationsDeduction,
   calculateDependentDeduction,
-  getChildTaxFreeAllowanceSupplement,
-  calculatePensionTaxCredit,
   DONATIONS_RULE,
   DEPENDENT_DEDUCTION_RULE,
-  PENSION_SAVINGS_RULE,
 } from "../rules/deductions"
 
 /**
@@ -85,41 +82,4 @@ export function calculateAllDeductions(input: DeductionInput): DeductionResult {
     totalDeductions: clampNonNegative(totalDeductions),
     appliedDeductions,
   }
-}
-
-/**
- * Calculate potential additional deductions the user could claim
- * 
- * @param input - Current deduction inputs
- * @returns Array of potential optimizations
- */
-export function calculatePotentialDeductions(input: DeductionInput): Array<{
-  key: string
-  label: string
-  currentAmount: number
-  maxAmount: number
-  additionalPotential: number
-}> {
-  const potentials: Array<{
-    key: string
-    label: string
-    currentAmount: number
-    maxAmount: number
-    additionalPotential: number
-  }> = []
-
-  // Check pension savings potential
-  const currentPension = clampNonNegative(input.pensionContribution ?? 0)
-  const maxPension = PENSION_SAVINGS_RULE.maxAmount ?? 0
-  if (currentPension < maxPension) {
-    potentials.push({
-      key: PENSION_SAVINGS_RULE.key,
-      label: PENSION_SAVINGS_RULE.label,
-      currentAmount: currentPension,
-      maxAmount: maxPension,
-      additionalPotential: maxPension - currentPension,
-    })
-  }
-
-  return potentials
 }

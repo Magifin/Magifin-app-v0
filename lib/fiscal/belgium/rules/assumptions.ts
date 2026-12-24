@@ -138,11 +138,6 @@ export function getMvpAssumptions(): Array<{
 }
 
 /**
- * Fiscal years supported by the engine
- */
-export const SUPPORTED_FISCAL_YEARS = [2024, 2025, 2026]
-
-/**
  * MVP version identifier
  */
 export const ENGINE_VERSION = "1.0.0-mvp"

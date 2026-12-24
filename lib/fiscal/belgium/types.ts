@@ -14,6 +14,7 @@ import type { BelgiumRegion } from "./rules/brackets"
  * @example
  * ```ts
  * const input: TaxInput = {
+ *   fiscalYear: 2027,
  *   region: "flanders",
  *   salaryIncome: 45000,
  *   dependents: 2,
@@ -24,24 +25,22 @@ import type { BelgiumRegion } from "./rules/brackets"
  * ```
  */
 export interface TaxInput extends BaseTaxInput {
+  /** Declaration year: 2027 covers the income of 2026 */
+  fiscalYear: number
   /** Belgian region (affects communal tax rate) */
   region: BelgiumRegion
   /** Annual salary income (treated as taxable base in MVP) */
   salaryIncome: number
   /** Number of dependents (children, etc.) */
   dependents: number
-  /** Annual pension savings contribution (max €990 for 2024) */
+  /** Annual pension savings contribution (ceilings per year in rules/year-rules.ts) */
   pensionContribution?: number
   /** Annual charitable donations */
   donations?: number
   /** Taxes already paid at source (precompte, withholding, etc.) */
   taxesAlreadyPaid?: number
-  /**
-   * Total annual cost paid for service vouchers (titres-services), in euros.
-   * Mapper caps at SERVICE_VOUCHERS_MAX_UNITS × SERVICE_VOUCHERS_COST_PER_UNIT.
-   * Art. 145/21 CIR 92 — 30% tax credit applied post-brackets.
-   */
-  serviceVouchersCost?: number
+  /** Number of service vouchers (titres-services) bought in the income year */
+  serviceVouchersCount?: number
   /**
    * Total annual childcare expenses (frais de garde), in euros.
    * Deductible at 45% rate up to yearly max (€4,100 for 2024).

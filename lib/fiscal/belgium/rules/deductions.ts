@@ -28,37 +28,6 @@ export interface DeductionRule {
 }
 
 /**
- * Pension savings deduction rule (Épargne-pension / Pensioensparen)
- * 
- * Reference: Art. 1451, 1° CIR 92
- * Tax year 2024: Maximum €990 (standard) or €1270 (extended system)
- * 
- * P2 Implementation: Pension is now a TAX CREDIT (30% of contribution)
- * instead of a direct deduction. The credit is applied after tax calculation.
- * 
- * MVP: Using standard maximum of €990
- */
-export const PENSION_SAVINGS_RULE: DeductionRule = {
-  key: "pension_savings",
-  label: "Épargne-pension (crédit fiscal)",
-  maxAmount: 990, // Standard maximum for 2024
-  hasCap: true,
-  certainty: "confirmed",
-  reference: "Art. 1451, 1° CIR 92",
-  eligibilityConditions: "Taxpayer aged 18-64 with taxable professional income",
-}
-
-/**
- * Calculate pension savings TAX CREDIT (30% of contribution)
- * P2: Pension is now applied as a credit after tax, not as a deduction before tax
- */
-export function calculatePensionTaxCredit(contribution: number): number {
-  if (contribution <= 0) return 0
-  const cappedContribution = Math.min(contribution, PENSION_SAVINGS_RULE.maxAmount ?? contribution)
-  return cappedContribution * 0.30
-}
-
-/**
  * Charitable donations deduction rule (Dons / Giften)
  * 
  * Reference: Art. 104, 3° CIR 92
@@ -107,10 +76,7 @@ export const CHILDCARE_EXPENSES_RULE: DeductionRule = {
  * P2 Implementation: Children at charge increase the tax-free allowance
  * instead of being treated as deductions.
  * 
- * Tax-free allowance supplements for dependents:
- * - 1 child: €1,650
- * - 2 children: €4,240
- * - 3 children: €9,510
+ * Amounts per year are in year-rules.ts.
  */
 export const DEPENDENT_DEDUCTION_RULE: DeductionRule = {
   key: "dependents",
@@ -123,34 +89,8 @@ export const DEPENDENT_DEDUCTION_RULE: DeductionRule = {
 }
 
 /**
- * Tax-free allowance supplements for children at charge
- * These values are added to the base tax-free allowance
- */
-export const CHILD_TAX_FREE_ALLOWANCE: Record<number, number> = {
-  1: 1650,
-  2: 4240,
-  3: 9510,
-}
-
-/**
- * Calculate tax-free allowance supplement for children
- * Uses table lookups for 1-3 children, then adds €6,270 per additional child
- */
-export function getChildTaxFreeAllowanceSupplement(numChildren: number): number {
-  if (numChildren <= 0) return 0
-  if (numChildren <= 3) {
-    return CHILD_TAX_FREE_ALLOWANCE[numChildren] ?? 0
-  }
-  // For 4+ children: base for 3 + (numChildren - 3) * additional increment
-  const base3Children = CHILD_TAX_FREE_ALLOWANCE[3]
-  const additionalChildren = numChildren - 3
-  const additionalPerChild = 6270
-  return base3Children + (additionalChildren * additionalPerChild)
-}
-
-/**
  * Per-dependent deduction amount (MVP simplified - DEPRECATED)
- * Kept for backwards compatibility; should use getChildTaxFreeAllowanceSupplement instead
+ * Kept for backwards compatibility; use getChildSupplement in year-rules.ts instead
  */
 export const DEPENDENT_DEDUCTION_AMOUNT = 1200
 export const MAX_DEPENDENTS_MVP = 6
@@ -167,7 +107,7 @@ export function calculateDonationsDeduction(donations: number): number {
 
 /**
  * Calculate dependent deduction (DEPRECATED - now handled as tax-free allowance)
- * Kept for backwards compatibility only; use getChildTaxFreeAllowanceSupplement instead
+ * Kept for backwards compatibility only; use getChildSupplement in year-rules.ts instead
  */
 export function calculateDependentDeduction(dependents: number): number {
   if (dependents <= 0) return 0

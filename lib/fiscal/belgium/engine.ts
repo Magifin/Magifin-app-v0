@@ -14,16 +14,15 @@ import { calculateTotalIncomeTax } from "./calculators/incomeTax"
 import { calculateAllDeductions } from "./calculators/deductions"
 import { calculateAllTaxCredits } from "./calculators/taxCredits"
 import { calculateEffectiveRate } from "./calculators/effectiveRate"
-import { ENGINE_VERSION, SUPPORTED_FISCAL_YEARS } from "./rules/assumptions"
+import { ENGINE_VERSION } from "./rules/assumptions"
+import { SUPPORTED_FISCAL_YEARS } from "./rules/year-rules"
 import { calculateProfessionalExpenses } from "./rules/brackets"
 
 /**
  * Compute Belgium tax with basic result
  * 
- * Method B Implementation:
- * Quotité exemptée is a fixed tax credit applied AFTER federal brackets.
- * Children are NOT included in deductions.
- * Pension is a 30% tax credit.
+ * The tax-free amount, children included, is a credit applied after the federal brackets.
+ * Pension savings are a tax credit.
  * 
  * @param input - Tax computation input
  * @returns Tax computation result
@@ -34,7 +33,7 @@ export function computeBelgiumTax(input: TaxInput): TaxResult {
   // === Stage 1: Sanitize and normalize inputs ===
   const grossIncome = clampNonNegative(input.salaryIncome)
   const pensionContribution = clampNonNegative(input.pensionContribution ?? 0)
-  const serviceVouchersCost = clampNonNegative(input.serviceVouchersCost ?? 0)
+  const serviceVouchersCount = clampNonNegative(input.serviceVouchersCount ?? 0)
   const childcareCost = clampNonNegative(input.childcareCost ?? 0)
   const donations = clampNonNegative(input.donations ?? 0)
   const taxesAlreadyPaid = clampNonNegative(input.taxesAlreadyPaid ?? 0)
@@ -77,8 +76,13 @@ export function computeBelgiumTax(input: TaxInput): TaxResult {
   const childrenCredit = Math.max(0, taxBeforeCreditsNoChildren - taxBeforeCredits)
 
   // === Stage 6: Apply non-quotité tax credits ===
-  // Pension is applied as 30% credit
-  const taxCredits = calculateAllTaxCredits({ pensionContribution, serviceVouchersCost, childcareCost })
+  const taxCredits = calculateAllTaxCredits({
+    fiscalYear: input.fiscalYear,
+    region,
+    pensionContribution,
+    serviceVouchersCount,
+    childcareCost,
+  })
   const estimatedTax = clampNonNegative(taxBeforeCredits - taxCredits.totalCredits)
 
   // === Stage 7: Calculate effective rate and balance ===
@@ -122,7 +126,7 @@ export function computeBelgiumTaxDetailed(input: TaxInput): DetailedTaxResult {
   // === Stage 1: Sanitize and normalize inputs ===
   const grossIncome = clampNonNegative(input.salaryIncome)
   const pensionContribution = clampNonNegative(input.pensionContribution ?? 0)
-  const serviceVouchersCost = clampNonNegative(input.serviceVouchersCost ?? 0)
+  const serviceVouchersCount = clampNonNegative(input.serviceVouchersCount ?? 0)
   const childcareCost = clampNonNegative(input.childcareCost ?? 0)
   const donations = clampNonNegative(input.donations ?? 0)
 
@@ -160,7 +164,13 @@ export function computeBelgiumTaxDetailed(input: TaxInput): DetailedTaxResult {
   const childrenCredit = Math.max(0, taxNoChildren - totalTax)
 
   // === Stage 6: Apply tax credits ===
-  const taxCredits = calculateAllTaxCredits({ pensionContribution, serviceVouchersCost, childcareCost })
+  const taxCredits = calculateAllTaxCredits({
+    fiscalYear: input.fiscalYear,
+    region,
+    pensionContribution,
+    serviceVouchersCount,
+    childcareCost,
+  })
   const finalTax = clampNonNegative(totalTax - taxCredits.totalCredits)
 
   // === Stage 7: Build detailed result ===

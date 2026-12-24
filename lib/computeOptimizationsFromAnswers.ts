@@ -1,10 +1,9 @@
 import type { WizardAnswers } from "./wizard-store"
 import {
   getPensionMaxContribution,
-  getPensionCreditRate,
-  getServiceVouchersMaxAmount,
-  getServiceVouchersCreditRate,
-  getServiceVouchersUnusedHeuristicAmount,
+  getPensionReduction,
+  getServiceVouchersMax,
+  getServiceVouchersReduction,
   getChildcareMaxEligibleAmount,
   getChildcareDeductionRate,
 } from "./fiscal/belgium/taxRules"
@@ -194,25 +193,21 @@ export function computeOptimizationsFromAnswers(
   // 2. Pension saving
   if (answers.pensionSaving === "Oui") {
     // User indicated they have pension savings
-    const pensionMaxAmount = getPensionMaxContribution(answers.taxYear)
-    
     if (answers.pensionSavingAmount > 0) {
-      // Normalize amount: cap at max and round properly
-      const normalizedAmount = Math.min(
-        Math.round(answers.pensionSavingAmount),
-        pensionMaxAmount
+      const reduction = Math.round(
+        getPensionReduction(answers.pensionSavingAmount, answers.taxYear)
       )
-      
+
       // Amount provided → potential (can calculate benefit)
       legacyItems.push({
         key: "pension_credit",
         title: "Crédit d'impôt épargne pension",
         category: "pension",
-        amountMin: Math.round(normalizedAmount * getPensionCreditRate()),
-        amountMax: Math.round(normalizedAmount * getPensionCreditRate()),
+        amountMin: reduction,
+        amountMax: reduction,
         available: true,
         precision: "estimated",
-        reason: "Crédit d'impôt estimé sur votre épargne pension (30%).",
+        reason: "Crédit d'impôt estimé sur votre épargne pension.",
       })
     } else {
       // No amount provided → incomplete
@@ -287,7 +282,7 @@ export function computeOptimizationsFromAnswers(
 
   // 4. Childcare expenses
   if (answers.childcare === "Oui") {
-    const childcareMaxAmount = getChildcareMaxEligibleAmount(answers.taxYear)
+    const childcareMaxAmount = getChildcareMaxEligibleAmount()
     const deductionRate = getChildcareDeductionRate()
 
     if (answers.childcareCost > 0) {
@@ -316,18 +311,11 @@ export function computeOptimizationsFromAnswers(
   // However, if user indicates they use them but hasn't entered the amount,
   // we show an incomplete item to prompt for the missing data.
   if (answers.serviceVouchers === "Oui") {
-    const serviceVouchersMaxAmount = getServiceVouchersMaxAmount(answers.taxYear)
-    const creditRate = getServiceVouchersCreditRate()
-
     if (answers.serviceVouchersAmount > 0) {
-      // Normalize: cap at max and round properly
-      const normalizedAmount = Math.min(
-        Math.round(answers.serviceVouchersAmount),
-        serviceVouchersMaxAmount
-      )
-      
       // Amount provided → applied/detected
-      const benefit = Math.round(normalizedAmount * creditRate)
+      const benefit = Math.round(
+        getServiceVouchersReduction(answers.serviceVouchersAmount, answers.region)
+      )
 
       legacyItems.push({
         key: "service_vouchers",
@@ -337,7 +325,7 @@ export function computeOptimizationsFromAnswers(
         amountMax: benefit,
         available: true,
         precision: "estimated",
-        reason: "Réduction d'impôt estimée pour titres-services (30%).",
+        reason: "Réduction d'impôt estimée pour titres-services.",
       })
     } else {
       // User confirmed but amount missing → incomplete
@@ -517,7 +505,10 @@ export function computeOptimizationsFromAnswers(
     
     // Prevent useless upgrades
     if (remainingBase > 1) {
-      const additionalGain = Math.round(remainingBase * getPensionCreditRate())
+      const additionalGain = Math.round(
+        getPensionReduction(pensionMaxAmount, answers.taxYear) -
+          getPensionReduction(normalizedAmount, answers.taxYear)
+      )
       
       // Only push if gain is meaningful
       if (additionalGain > 1) {
@@ -540,54 +531,36 @@ export function computeOptimizationsFromAnswers(
 
   // === UPGRADE LOGIC: TITRES-SERVICES ===
   // Detect when user uses titres-services but could increase amount for more benefit
-  const serviceVouchersMaxAmount = getServiceVouchersMaxAmount(answers.taxYear)
+  const serviceVouchersMax = getServiceVouchersMax(answers.region)
 
   if (
     answers.serviceVouchers === "Oui" &&
     answers.serviceVouchersAmount > 0 &&
-    answers.serviceVouchersAmount < serviceVouchersMaxAmount
+    answers.serviceVouchersAmount < serviceVouchersMax
   ) {
-    // Normalize: ensure amount doesn't exceed max due to floating-point drift
-    const normalizedAmount = Math.min(
-      Math.round(answers.serviceVouchersAmount),
-      serviceVouchersMaxAmount
+    const additionalGain = Math.round(
+      getServiceVouchersReduction(serviceVouchersMax, answers.region) -
+        getServiceVouchersReduction(answers.serviceVouchersAmount, answers.region)
     )
-    
-    // Compute remaining base with proper rounding
-    const remainingBaseRaw = serviceVouchersMaxAmount - normalizedAmount
-    let remainingBase = Math.max(0, Math.round(remainingBaseRaw))
-    
-    // Hard threshold guard: if at/near max, treat as complete
-    if (normalizedAmount >= serviceVouchersMaxAmount - 1) {
-      remainingBase = 0
-    }
-    
-    // Prevent useless upgrades
-    if (remainingBase > 1) {
-      const additionalGain = Math.round(remainingBase * getServiceVouchersCreditRate())
-      
-      // Only push if gain is meaningful
-      if (additionalGain > 1) {
-        upgrade.push({
-          id: "service_vouchers_upgrade",
-          category: "other",
-          label: "Optimisation titres-services supplémentaire",
-          status: "upgrade",
-          confidence: "estimated",
-          reason:
-            "Vous pourriez augmenter vos titres-services pour optimiser davantage votre avantage fiscal.",
-          currentAmount: normalizedAmount,
-          maxAmount: serviceVouchersMaxAmount,
-          additionalBase: remainingBase,
-          additionalGain,
-        })
-      }
+
+    // Only push if gain is meaningful
+    if (additionalGain > 1) {
+      upgrade.push({
+        id: "service_vouchers_upgrade",
+        category: "other",
+        label: "Optimisation titres-services supplémentaire",
+        status: "upgrade",
+        confidence: "estimated",
+        reason:
+          "Vous pourriez augmenter vos titres-services pour optimiser davantage votre avantage fiscal.",
+        additionalGain,
+      })
     }
   }
 
   // === UPGRADE LOGIC: CHILDCARE ===
   // Detect when user has childcare costs but could increase deduction by reaching max
-  const childcareMaxAmount = getChildcareMaxEligibleAmount(answers.taxYear)
+  const childcareMaxAmount = getChildcareMaxEligibleAmount()
   const childcareDeductionRate = getChildcareDeductionRate()
 
   if (
@@ -639,9 +612,9 @@ export function computeOptimizationsFromAnswers(
   // PENSION (unused case)
   if (answers.pensionSaving !== "Oui") {
     const maxAmount = getPensionMaxContribution(answers.taxYear)
-    const additionalGain = Math.round(maxAmount * getPensionCreditRate())
+    const additionalGain = Math.round(getPensionReduction(maxAmount, answers.taxYear))
 
-    upgrade.push({
+    if (additionalGain > 0) upgrade.push({
       id: "pension_unused",
       category: "pension",
       label: "Épargne pension non utilisée",
@@ -656,10 +629,11 @@ export function computeOptimizationsFromAnswers(
 
   // TITRES-SERVICES (unused case)
   if (answers.serviceVouchers !== "Oui") {
-    const maxAmount = getServiceVouchersUnusedHeuristicAmount(answers.taxYear)
-    const additionalGain = Math.round(maxAmount * getServiceVouchersCreditRate())
+    const additionalGain = Math.round(
+      getServiceVouchersReduction(getServiceVouchersMax(answers.region), answers.region)
+    )
 
-    upgrade.push({
+    if (additionalGain > 0) upgrade.push({
       id: "service_vouchers_unused",
       category: "other",
       label: "Titres-services non utilisés",
@@ -667,7 +641,6 @@ export function computeOptimizationsFromAnswers(
       confidence: "estimated",
       reason:
         "Vous pourriez réduire vos impôts en utilisant des titres-services.",
-      additionalBase: maxAmount,
       additionalGain,
     })
   }

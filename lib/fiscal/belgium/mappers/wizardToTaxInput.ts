@@ -8,7 +8,7 @@ import type { WizardAnswers } from "@/lib/wizard-store"
 import type { TaxInput } from "../types"
 import type { BelgiumRegion } from "../rules/brackets"
 import { getDefaultTaxYear } from "@/lib/fiscal/tax-year"
-import { SERVICE_VOUCHERS_COST_PER_UNIT, SERVICE_VOUCHERS_MAX_UNITS } from "../rules/credits"
+import { isSupportedFiscalYear } from "../rules/year-rules"
 
 /**
  * Income bracket midpoint mapping
@@ -49,6 +49,12 @@ export function mapWizardAnswersToTaxInput(answers: WizardAnswers): TaxInput | n
     return null
   }
 
+  // A year without rules gives no result, never another year's result
+  const fiscalYear = answers.taxYear ?? getDefaultTaxYear()
+  if (!isSupportedFiscalYear(fiscalYear)) {
+    return null
+  }
+
   // Map region
   const region = REGION_MAP[answers.region]
   if (!region) {
@@ -81,27 +87,26 @@ export function mapWizardAnswersToTaxInput(answers: WizardAnswers): TaxInput | n
   // Map taxes already paid
   const taxesAlreadyPaid = answers.taxesAlreadyPaid > 0 ? answers.taxesAlreadyPaid : 0
 
-  // Map service vouchers cost
-  // serviceVouchersAmount = annual number of vouchers; cap at 163
-  const serviceVouchersCost =
+  // serviceVouchersAmount is the number of vouchers; the engine applies the limit
+  const serviceVouchersCount =
     answers.serviceVouchers === "Oui" && answers.serviceVouchersAmount > 0
-      ? Math.min(answers.serviceVouchersAmount, SERVICE_VOUCHERS_MAX_UNITS) * SERVICE_VOUCHERS_COST_PER_UNIT
+      ? answers.serviceVouchersAmount
       : 0
 
-  // Map childcare cost
+  // Map childcare cost. It can stay in the answers after the user goes back to 0 children.
   const childcareCost =
-    answers.childcare === "Oui" && answers.childcareCost > 0
+    dependents > 0 && answers.childcare === "Oui" && answers.childcareCost > 0
       ? answers.childcareCost
       : 0
 
   return {
-    fiscalYear: answers.taxYear ?? getDefaultTaxYear(),
+    fiscalYear,
     region,
     salaryIncome,
     dependents,
     pensionContribution,
     taxesAlreadyPaid,
-    serviceVouchersCost,
+    serviceVouchersCount,
     childcareCost,
   }
 }
