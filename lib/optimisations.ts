@@ -10,6 +10,7 @@ import {
   withDefaultAnswers,
   type WizardAnswers,
 } from "@/lib/wizard/answers"
+import { needsDirectorStatus } from "@/lib/wizard/person-fields"
 
 export interface SavingItem {
   id: string
@@ -119,6 +120,20 @@ export function getIncompleteItems(saved: WizardAnswers): IncompleteItem[] {
         id: "self_employed_contributions",
         label: "Cotisations sociales d'indépendant",
         reason: "Elles se déduisent de vos revenus. Indiquez 0 si vous n'en avez pas payé.",
+        stepId: "activity",
+      },
+    hasActivity(answers) &&
+      people.some(needsDirectorStatus) && {
+        id: "director_status",
+        label: "Statut social du dirigeant",
+        reason: "Sans cette réponse, la cotisation spéciale de sécurité sociale n'est pas comptée.",
+        stepId: "activity",
+      },
+    hasActivity(answers) &&
+      people.some((p) => (p.directorPay ?? 0) > 0 && p.directorEmployee && p.directorContributionWithheld === undefined) && {
+        id: "director_contribution",
+        label: "Cotisation spéciale de sécurité sociale du dirigeant",
+        reason: "Sans ce montant, elle est comptée comme encore à payer. Indiquez 0 si rien n'a été retenu.",
         stepId: "activity",
       },
     answers.childcare === "Oui" &&

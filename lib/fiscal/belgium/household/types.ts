@@ -132,6 +132,10 @@ export interface PersonInput {
   directorExpenses?: number
   /** 1407: counts against the surcharge, tax withheld on a salary does not */
   directorTaxWithheld?: number
+  /** The pay of the director falls under the social security of employees */
+  directorEmployee?: boolean
+  /** 1409: special social security contribution withheld on that pay */
+  directorContributionWithheld?: number
   /** 1611 and 1669: pay given to the helping partner */
   helperPaid?: number
   /** 1450: pay received as the helping partner */

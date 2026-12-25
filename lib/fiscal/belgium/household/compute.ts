@@ -766,8 +766,12 @@ function computeWithShare(
   const taxWithheld = sum(
     people.map((p) => positive(p.taxWithheld) + positive(p.directorTaxWithheld) + sum(advancePayments(p))),
   )
-  const contribution = people.some((p) => p.salary > 0) ? socialContribution(totalTaxable, single, rule) : 0
-  const contributionWithheld = sum(people.map((p) => positive(p.socialContributionWithheld)))
+  // Law of 30 March 1994, art. 106: only for people under the social security of employees
+  const isEmployed = (p: PersonInput) => p.salary > 0 || (Boolean(p.directorEmployee) && positive(p.directorPay) > 0)
+  const contribution = people.some(isEmployed) ? socialContribution(totalTaxable, single, rule) : 0
+  const contributionWithheld = sum(
+    people.map((p) => positive(p.socialContributionWithheld) + positive(p.directorContributionWithheld)),
+  )
 
   const missing = new Set(
     people.flatMap((p) =>

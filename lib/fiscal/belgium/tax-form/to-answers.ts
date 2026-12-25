@@ -127,9 +127,17 @@ export function toImportedAnswers(
     const flags = {
       ...(total(SECONDARY_ACTIVITY_CODES.map((code) => code + index * PARTNER)) ? { secondaryActivity: 1 } : {}),
       ...(isTicked(BOX.publicServant + index * PARTNER) ? { publicServant: 1 } : {}),
+      // Only withheld under the social security of employees
+      ...(has(person, "directorContributionWithheld") ? { directorEmployee: 1 } : {}),
     }
     if (Object.keys(flags).length) choices[person] = flags
     total([HELPER_PAY_CODE + index * PARTNER])
+  }
+  if (PEOPLE.some((person) => has(person, "directorPay") && !has(person, "directorContributionWithheld"))) {
+    toCheck.push({
+      stepId: "activity",
+      message: "Dirigeant de société : indiquez si des cotisations ONSS de salarié sont retenues sur votre rémunération.",
+    })
   }
   const advances = total([ADVANCE_PAYMENTS_CODE, ADVANCE_PAYMENTS_CODE + PARTNER])
   if (advances) {

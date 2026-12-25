@@ -58,6 +58,7 @@ export const PERSON_CODES: Partial<Record<PersonFieldId, number[]>> = {
   directorContributions: [1405],
   directorExpenses: [1406],
   directorTaxWithheld: [1407],
+  directorContributionWithheld: [1409],
   helperPaid: [1611, 1669],
   helperContributions: [1451],
   helperExpenses: [1452],

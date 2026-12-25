@@ -97,6 +97,19 @@ describe("same result as Tax-Calc for the self-employed", () => {
     // Tax-Calc said 2,037.68 with the contribution (554.25) switched on, so 1,483.43 without it
     toPay(result, 1_483.43)
   })
+  it("director under the social security of employees: the contribution is added", () => {
+    const pay = { salary: 0, directorPay: 60_000, directorContributions: 12_000, directorEmployee: true }
+    const standard = compute([{ ...pay, directorTaxWithheld: 14_000 }])
+    expect(standard.socialContribution).toBeCloseTo(554.25, 1)
+    toPay(standard, 2_037.68)
+    const expenses = compute([{ ...pay, directorTaxWithheld: 10_000, directorExpenses: 5_000 }])
+    expect(expenses.socialContribution).toBeCloseTo(507.99, 1)
+    toPay(expenses, 4_473.8)
+    toPay(
+      compute([{ ...pay, directorTaxWithheld: 10_000, directorExpenses: 5_000, directorContributionWithheld: 300 }]),
+      4_173.8,
+    )
+  })
   it("shop owner with actual expenses", () => {
     toPay(
       compute([{ salary: 0, businessProfit: 70_000, businessContributions: 13_000, businessExpenses: 22_000 }]),
@@ -131,7 +144,7 @@ describe("same result as Tax-Calc for the self-employed", () => {
     ])
     expect(result.people[0].taxableIncome).toBeCloseTo(43_000, 2)
     expect(result.advanceSurcharge).toBeCloseTo(212.54, 1)
-    // Tax-Calc adds the special contribution to a director by default: 4,473.80, of which 507.99
+    // 4,473.80 in Tax-Calc, which adds the special contribution of 507.99 to a director by default
     toPay(result, 3_965.81)
   })
   it("employee and self-employed partner with two children", () => {

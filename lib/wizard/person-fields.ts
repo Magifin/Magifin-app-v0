@@ -64,6 +64,8 @@ export type PersonFieldId =
   | "directorContributions"
   | "directorExpenses"
   | "directorTaxWithheld"
+  | "directorEmployee"
+  | "directorContributionWithheld"
   | "helperPaid"
   | "helperContributions"
   | "helperExpenses"
@@ -91,6 +93,10 @@ export interface PersonField {
   /** Explains a difficult term, behind the "i" */
   info?: string
   unit?: "€" | "%" | "titres"
+  /** A question instead of an amount: 1 is yes, 0 is no */
+  isYesNo?: boolean
+  /** Only asked when this other answer of the same person is above 0 */
+  onlyWith?: PersonFieldId
   /** First declaration year that asks this amount */
   fromYear?: number
 }
@@ -451,6 +457,20 @@ export const ACTIVITY_KINDS: ActivityKind[] = [
         help: "Indiquez 0 si votre société les a payées et qu'elles ne sont pas dans votre rémunération.",
       },
       { id: "directorExpenses", label: "Frais professionnels réels", help: REAL_COSTS, info: REAL_COSTS_INFO },
+      {
+        id: "directorEmployee",
+        label: "Votre société retient-elle des cotisations ONSS de salarié sur cette rémunération ?",
+        help: "Répondez non si vous payez vous-même des cotisations sociales d'indépendant. C'est le cas de la plupart des administrateurs et gérants.",
+        info: "Les personnes soumises à la sécurité sociale des salariés doivent une cotisation spéciale en plus de l'impôt. Magifin ne la compte que si vous répondez oui.",
+        isYesNo: true,
+        onlyWith: "directorPay",
+      },
+      {
+        id: "directorContributionWithheld",
+        label: "Cotisation spéciale de sécurité sociale déjà retenue",
+        help: "Le montant indiqué sous ce nom sur votre fiche fiscale 281.20. Indiquez 0 si rien n'a été retenu.",
+        onlyWith: "directorEmployee",
+      },
     ],
   },
   {
@@ -526,6 +546,10 @@ export const RARE_ACTIVITY_FIELDS: PersonField[] = [
   { id: "gains16", label: "Plus-values ou indemnités imposées à 16,5 %" },
   { id: "gains33", label: "Plus-values ou indemnités imposées à 33 %" },
 ]
+
+/** A director has to say which social security they fall under */
+export const needsDirectorStatus = (person: PersonDetails) =>
+  (person.directorPay ?? 0) > 0 && person.directorEmployee === undefined
 
 /** Everything asked on the page about self-employed work */
 export const ACTIVITY_FIELDS: PersonField[] = [

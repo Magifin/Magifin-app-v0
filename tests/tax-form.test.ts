@@ -269,6 +269,13 @@ describe("self-employed work on the form", () => {
     expect(answers.you.businessProfit).toBe(23_000)
     expect(accept([1001, "X"], [1400, "9.000,00"], [1411, "9.000,00"]).answers.you.secondaryActivity).toBe(1)
   })
+  it("reads the social status of a director, or asks for it", () => {
+    const employed = accept([1001, "X"], [1400, "60.000,00"], [1409, "300,00"])
+    expect(employed.answers.you).toMatchObject({ directorEmployee: 1, directorContributionWithheld: 300 })
+    const asked = accept([1001, "X"], [1400, "60.000,00"])
+    expect(asked.answers.you.directorEmployee).toBeUndefined()
+    expect(asked.openSteps).toContain("activity")
+  })
   it("keeps the salary next to a secondary activity", () => {
     const { answers } = accept([1001, "X"], [1250, "30.000,00"], [1290, "X"], [1650, "5.000,00"], [1668, "5.000,00"])
     expect(answers).toMatchObject({ status: "Salarie", alsoSelfEmployed: true })

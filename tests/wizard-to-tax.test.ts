@@ -72,6 +72,17 @@ describe("from the wizard to the tax engine", () => {
     // The box is no longer ticked
     expect(request({ you }).input.people[0].businessProfit).toBeUndefined()
   })
+  it("asks a director which social security applies, and only then counts the contribution", () => {
+    const director = (more: object) =>
+      wizard({ status: "Independant", annualGrossIncome: 0, alsoSalary: "Non", you: { directorPay: 60_000, ...more } })
+    const missing = (more: object) => getIncompleteItems(director(more)).map((i) => i.id)
+    expect(missing({})).toContain("director_status")
+    expect(missing({ directorEmployee: 0 })).not.toContain("director_status")
+    expect(missing({ directorEmployee: 1 })).toContain("director_contribution")
+    // An amount typed before the answer was changed to no does not count
+    const { input } = request(director({ directorEmployee: 0, directorContributionWithheld: 300 }))
+    expect(input.people[0]).toMatchObject({ directorEmployee: false, directorContributionWithheld: undefined })
+  })
   it("shows the page about the salary only after a yes, and after the activity", () => {
     const steps = (changes: Partial<WizardAnswers>) => getAvailableSteps(wizard(changes)).map((step) => step.id)
     expect(steps({ status: "Independant" })).not.toContain("revenu")

@@ -94,6 +94,8 @@ function person(details: PersonDetails): PersonInput {
     secondaryActivity,
     starter,
     publicServant,
+    directorEmployee,
+    directorContributionWithheld,
     salary = 0,
     ...same
   } = details
@@ -110,6 +112,8 @@ function person(details: PersonDetails): PersonInput {
     secondaryActivity: Boolean(secondaryActivity),
     starter: Boolean(starter),
     publicServant: Boolean(publicServant),
+    directorEmployee: Boolean(directorEmployee),
+    directorContributionWithheld: directorEmployee ? directorContributionWithheld : undefined,
     unsupportedIncome: { foreignIncome, investmentIncome },
   }
 }

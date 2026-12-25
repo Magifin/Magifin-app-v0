@@ -44,6 +44,7 @@ import { useAuth } from "@/lib/auth-context"
 import { hasIncome, mapWizardAnswers } from "@/lib/fiscal/belgium/household/from-wizard"
 import { nextOpenStepId } from "@/lib/wizard/import"
 import { peopleOf } from "@/lib/wizard/people"
+import { needsDirectorStatus } from "@/lib/wizard/person-fields"
 import { useFiscalRules } from "@/lib/wizard/use-fiscal-rules"
 import { checkSaved } from "@/lib/save-draft"
 import { track } from "@/lib/track"
@@ -172,7 +173,11 @@ function WizardContent() {
       case "expenses":
         return true // Nothing to fill in is a valid answer
       case "activity":
-        return answers.status !== "Independant" || answers.alsoSalary !== null
+        return (
+          (answers.status !== "Independant" || answers.alsoSalary !== null) &&
+          !needsDirectorStatus(answers.you) &&
+          !(isCouple(answers) && needsDirectorStatus(answers.partner))
+        )
       case "otherIncome":
         return noIncome === null || noIncome.value
       case "childcare":
