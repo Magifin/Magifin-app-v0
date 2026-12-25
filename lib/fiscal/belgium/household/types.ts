@@ -88,6 +88,10 @@ export interface PersonInput {
   investmentStandard?: number
   /** 1445 and 1151: at the reduced rate, interest on savings accounts above the exempt part */
   investmentReduced?: number
+  /** Gains minus losses of the year on shares, funds and crypto-assets, taxed since income 2026 */
+  capitalGains?: number
+  /** Tax that the bank withheld on those gains, without counting the exempt part */
+  capitalGainsTaxWithheld?: number
   /** 1251: holiday pay received when leaving an employer */
   holidayPay?: number
   /** 1252 */

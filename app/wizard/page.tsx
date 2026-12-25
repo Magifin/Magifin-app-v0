@@ -4,10 +4,11 @@ import { useEffect, useMemo, Suspense, useRef } from "react"
 import { useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
-import { ArrowLeft, Eye, LayoutDashboard, Save } from "lucide-react"
+import { ArrowLeft, Eye, FileCheck2, LayoutDashboard, Save } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { WizardProgress } from "@/components/wizard/wizard-progress"
 import { AccountDropdown } from "@/components/account-dropdown"
+import { ImportCard } from "@/components/import/import-card"
 import { SaveConflict } from "@/components/results/save-conflict"
 import { SaveSimulationDialog } from "@/components/results/save-simulation-dialog"
 import { StepTaxYear } from "@/components/wizard/step-tax-year"
@@ -31,7 +32,6 @@ import {
   useWizard,
   getAvailableSteps,
   getStepIndex,
-  getNextStepId,
   getPreviousStepId,
   bothHaveSalary,
   isCouple,
@@ -41,6 +41,7 @@ import {
 } from "@/lib/wizard-store"
 import { useAuth } from "@/lib/auth-context"
 import { hasIncome, mapWizardAnswers } from "@/lib/fiscal/belgium/household/from-wizard"
+import { nextOpenStepId } from "@/lib/wizard/import"
 import { peopleOf } from "@/lib/wizard/people"
 import { useFiscalRules } from "@/lib/wizard/use-fiscal-rules"
 import { checkSaved } from "@/lib/save-draft"
@@ -188,7 +189,7 @@ function WizardContent() {
 
   const handleNext = () => {
     markStepComplete(currentStepId)
-    const nextStepId = getNextStepId(currentStepId, answers)
+    const nextStepId = nextOpenStepId(currentStepId, answers)
 
     if (nextStepId) {
       goToStep(nextStepId)
@@ -220,10 +221,13 @@ function WizardContent() {
     switch (currentStepId) {
       case "taxYear":
         return (
-          <StepTaxYear
-            value={answers.taxYear}
-            onChange={(v) => setAnswer("taxYear", v)}
-          />
+          <>
+            {answers.importedYear === null && !editingSimulationId && <ImportCard />}
+            <StepTaxYear
+              value={answers.taxYear}
+              onChange={(v) => setAnswer("taxYear", v)}
+            />
+          </>
         )
       case "region":
         return (
@@ -271,7 +275,7 @@ function WizardContent() {
           />
         )
       case "otherIncome":
-        return <StepOtherIncome {...people} noIncome={noIncome} />
+        return <StepOtherIncome {...people} taxYear={answers.taxYear} noIncome={noIncome} />
       case "children":
         return <StepChildren answers={answers} onChange={setAnswer} />
       case "childcare":
@@ -407,7 +411,7 @@ function WizardContent() {
   }
 
   const isFirstStep = currentIndex === 0
-  const isLastStep = currentIndex === totalSteps - 1
+  const isLastStep = nextOpenStepId(currentStepId, answers) === null
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
@@ -518,6 +522,12 @@ function WizardContent() {
           </div>
         )}
 
+        {answers.importedSteps.includes(currentStepId) && currentStepId !== "taxYear" && (
+          <p className="mb-6 flex items-center gap-2 rounded-xl border border-accent/30 bg-accent/5 px-4 py-3 text-sm text-foreground">
+            <FileCheck2 className="h-4 w-4 shrink-0 text-accent" />
+            Rempli depuis votre déclaration {answers.importedYear}. Vous pouvez encore changer la réponse.
+          </p>
+        )}
         <div className="flex-1">{renderStep()}</div>
 
         <div className="mt-10 flex flex-col gap-3 border-t border-border/50 pt-6">

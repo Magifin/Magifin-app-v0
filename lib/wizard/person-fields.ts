@@ -24,6 +24,8 @@ export type PersonFieldId =
   | "foreignSalaryNeighbour"
   | "foreignSalaryOther"
   | "dividendTaxWithheld"
+  | "capitalGains"
+  | "capitalGainsTaxWithheld"
   | "investmentStandard"
   | "investmentReduced"
   | "unemployment"
@@ -62,6 +64,8 @@ export interface PersonField {
   /** Explains a difficult term, behind the "i" */
   info?: string
   unit?: "€" | "%" | "titres"
+  /** First declaration year that asks this amount */
+  fromYear?: number
 }
 
 export interface FieldGroup {
@@ -200,6 +204,19 @@ export const OTHER_INCOME_GROUPS: FieldGroup[] = [
         help: "Vous pouvez récupérer le précompte sur une première partie de vos dividendes d'actions.",
       },
       {
+        id: "capitalGains",
+        fromYear: 2027,
+        info: "Depuis le 1er janvier 2026, le gain sur la vente d'actions, d'obligations, de fonds, de crypto-monnaies ou d'or est imposé à 10 %. Une première partie est exonérée chaque année, pour chaque personne. Seul le gain réalisé depuis 2026 compte : pour un placement plus ancien, partez de sa valeur au 31 décembre 2025.",
+        label: "Gain sur la vente d'actions, de fonds ou de crypto-monnaies",
+        help: "Vos gains moins vos pertes de l'année. Pas encore compris : une participation de 20 % ou plus dans une société.",
+      },
+      {
+        id: "capitalGainsTaxWithheld",
+        fromYear: 2027,
+        info: "Votre banque retient 10 % sans tenir compte de la partie exonérée. Vous pouvez récupérer ce qu'elle a retenu en trop, si vous indiquez aussi votre gain.",
+        label: "Impôt retenu par la banque sur ces gains",
+      },
+      {
         id: "investmentStandard",
         label: "Intérêts et dividendes sans précompte, imposés à 30 %",
       },
@@ -216,6 +233,14 @@ export const OTHER_INCOME_GROUPS: FieldGroup[] = [
     ],
   },
 ]
+
+/** The groups with only what exists for this declaration year */
+export function otherIncomeGroups(taxYear: number | null): FieldGroup[] {
+  return OTHER_INCOME_GROUPS.map((group) => ({
+    ...group,
+    fields: group.fields.filter((field) => !field.fromYear || (taxYear ?? 0) >= field.fromYear),
+  }))
+}
 
 export const PROPERTY_FIELDS: PersonField[] = [
   {

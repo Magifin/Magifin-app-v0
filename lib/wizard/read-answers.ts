@@ -8,7 +8,7 @@ import {
   VOUCHERS_FIELD,
   type PersonDetails,
 } from "@/lib/wizard/person-fields"
-import { defaultAnswers, type WizardAnswers } from "@/lib/wizard/answers"
+import { defaultAnswers, WIZARD_STEPS, type WizardAnswers } from "@/lib/wizard/answers"
 
 const AMOUNTS = [
   ...SALARY_FIELDS,
@@ -76,6 +76,11 @@ export function readAnswers(value: unknown): WizardAnswers | null {
       const person = readPerson(answer)
       if (!person) return null
       answers[key] = person
+      continue
+    }
+    if (key === "importedSteps") {
+      if (!Array.isArray(answer)) return null
+      answers[key] = WIZARD_STEPS.map((step) => step.id).filter((id) => answer.includes(id))
       continue
     }
     const valid = CHOICES[key]

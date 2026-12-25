@@ -85,6 +85,10 @@ export interface WizardAnswers {
   /** Code 3100: cadastral income of the own home, not indexed */
   ownCadastralIncome: number | null
   donations: number
+  /** Filing year of the tax return these answers were first filled in from */
+  importedYear: number | null
+  /** Questions that this tax return answered */
+  importedSteps: string[]
 }
 
 /** Married or legal cohabitants */
@@ -224,6 +228,8 @@ export const defaultAnswers: WizardAnswers = {
   mortgageChildren: 0,
   ownCadastralIncome: null,
   donations: 0,
+  importedYear: null,
+  importedSteps: [],
 }
 
 /** Simulations saved before a question existed do not have its answer */
@@ -239,16 +245,6 @@ export function getAvailableSteps(answers: WizardAnswers): WizardStep[] {
 export function getStepIndex(stepId: string, answers: WizardAnswers): number {
   const available = getAvailableSteps(answers)
   return available.findIndex((s) => s.id === stepId)
-}
-
-export function getNextStepId(
-  currentStepId: string,
-  answers: WizardAnswers
-): string | null {
-  const available = getAvailableSteps(answers)
-  const currentIndex = available.findIndex((s) => s.id === currentStepId)
-  if (currentIndex === -1 || currentIndex >= available.length - 1) return null
-  return available[currentIndex + 1].id
 }
 
 export function getPreviousStepId(

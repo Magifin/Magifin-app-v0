@@ -49,7 +49,7 @@ describe("home loans from 1989 to 2004", () => {
     expect(both.oldLoanInterest).toBeCloseTo(200, 6)
   })
   it("has a first part for each year and number of children", () => {
-    for (const year of [2026, 2027]) {
+    for (const year of [2025, 2026, 2027]) {
       const ids = new Set(fiscalRules(year).map((r) => r.id))
       for (let y = 1989; y <= 2023; y++) {
         for (const children of y < 2005 ? [0, 1, 2, 3, 4] : [0]) {
@@ -76,7 +76,7 @@ describe("loan for another home", () => {
 describe("rare reductions", () => {
   it("vouchers and ALE cheques share one maximum", () => {
     expect(reductions({ aleCheques: 5_000 }).aleCheques).toBeCloseTo(1_850 * 0.3, 6)
-    expect(reductions({ aleCheques: 5_000, serviceVouchers: 150 }).aleCheques).toBeCloseTo(350 * 0.3, 6)
+    expect(reductions({ aleCheques: 5_000, serviceVouchers: 150 }).aleCheques).toBeCloseTo((1_850 - 150 * 10.4) * 0.3, 6)
   })
   it("insulation of the roof has a maximum for the home, not for each partner", () => {
     expect(reductions({ roofInsulation: 5_000 }).roofInsulation).toBeCloseTo(1_500, 6)
