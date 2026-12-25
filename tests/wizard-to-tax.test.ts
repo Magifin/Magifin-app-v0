@@ -5,7 +5,7 @@ import { mapWizardAnswers, type TaxRequest } from "@/lib/fiscal/belgium/househol
 import { buildTaxResult } from "@/lib/fiscal/belgium/household/result"
 import { loadRuleBook } from "@/lib/fiscal/belgium/household/rule-book"
 import { getIncompleteItems } from "@/lib/optimisations"
-import { withDefaultAnswers, type WizardAnswers } from "@/lib/wizard-store"
+import { getAvailableSteps, withDefaultAnswers, type WizardAnswers } from "@/lib/wizard-store"
 
 const wizard = (changes: Partial<WizardAnswers> = {}) =>
   withDefaultAnswers({
@@ -55,9 +55,65 @@ describe("from the wizard to the tax engine", () => {
     expect(mapWizardAnswers(wizard({ municipality: null }))).toMatchObject({ stepId: "municipality" })
     expect(mapWizardAnswers(wizard({ annualGrossIncome: 0 }))).toMatchObject({ stepId: "revenu" })
   })
-  it("does not calculate other regions or self-employed people", () => {
+  it("does not calculate other regions or students", () => {
     expect(mapWizardAnswers(wizard({ region: "Bruxelles" })).status).toBe("unsupported")
-    expect(mapWizardAnswers(wizard({ status: "Independant" })).status).toBe("unsupported")
+    expect(mapWizardAnswers(wizard({ status: "Etudiant" })).status).toBe("unsupported")
+  })
+  it("calculates self-employed work, as the main status or next to a salary", () => {
+    const you = { businessProfit: 30_000, starter: 1 }
+    const main = request({ status: "Independant", annualGrossIncome: 0, you })
+    expect(main.input.people[0]).toMatchObject({ salary: 0, businessProfit: 30_000, starter: true })
+    const both = request({ alsoSelfEmployed: true, you })
+    expect(both.input.people[0]).toMatchObject({ salary: 45_000, businessProfit: 30_000 })
+    // A salary typed on the wrong page does not count, one that was confirmed does
+    const mixed = { status: "Independant", annualGrossIncome: 40_000, incomeBracket: "20000-35000", you } as const
+    expect(request(mixed).input.people[0]).toMatchObject({ businessProfit: 30_000, salary: 0 })
+    expect(request({ ...mixed, alsoSalary: "Oui" }).input.people[0]).toMatchObject({ businessProfit: 30_000, salary: 40_000 })
+    // The box is no longer ticked
+    expect(request({ you }).input.people[0].businessProfit).toBeUndefined()
+  })
+  it("asks a director which social security applies, and only then counts the contribution", () => {
+    const director = (more: object) =>
+      wizard({ status: "Independant", annualGrossIncome: 0, alsoSalary: "Non", you: { directorPay: 60_000, ...more } })
+    const missing = (more: object) => getIncompleteItems(director(more)).map((i) => i.id)
+    expect(missing({})).toContain("director_status")
+    expect(missing({ directorEmployee: 0 })).not.toContain("director_status")
+    expect(missing({ directorEmployee: 1 })).toContain("director_contribution")
+    // An amount typed before the answer was changed to no does not count
+    const { input } = request(director({ directorEmployee: 0, directorContributionWithheld: 300 }))
+    expect(input.people[0]).toMatchObject({ directorEmployee: false, directorContributionWithheld: undefined })
+  })
+  it("shows the page about the salary only after a yes, and after the activity", () => {
+    const steps = (changes: Partial<WizardAnswers>) => getAvailableSteps(wizard(changes)).map((step) => step.id)
+    expect(steps({ status: "Independant" })).not.toContain("revenu")
+    const both = steps({ status: "Independant", alsoSalary: "Oui" })
+    expect(both.indexOf("revenu")).toBe(both.indexOf("activity") + 1)
+    expect(both.indexOf("activity")).toBe(both.indexOf("situation") + 1)
+    const employee = steps({ alsoSelfEmployed: true })
+    expect(employee.indexOf("activity")).toBe(employee.indexOf("revenu") + 1)
+  })
+  it("asks a self-employed person for their income", () => {
+    expect(mapWizardAnswers(wizard({ status: "Independant", annualGrossIncome: 0 }))).toMatchObject({
+      status: "incomplete",
+      stepId: "activity",
+    })
+  })
+  it("gives the pay of the helping partner to the other partner", () => {
+    const { input } = request({
+      status: "Independant",
+      householdSituation: "Couple",
+      annualGrossIncome: 0,
+      you: { businessProfit: 60_000, businessExpenses: 10_000, helperPaid: 15_000 },
+      partner: { helperContributions: 1_000 },
+    })
+    expect(input.people[1]).toMatchObject({ helperPay: 15_000, helperContributions: 1_000 })
+    const { input: starting } = request({
+      status: "Independant",
+      householdSituation: "Couple",
+      annualGrossIncome: 0,
+      you: { businessProfit: 60_000, helperPaid: 15_000, starter: 1 },
+    })
+    expect(starting.people[1]).toMatchObject({ helperPay: 15_000, starter: true })
   })
   it("ignores amounts that no longer apply", () => {
     const { input } = request({

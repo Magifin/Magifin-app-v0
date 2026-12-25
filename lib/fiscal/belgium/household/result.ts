@@ -124,6 +124,7 @@ export function buildTaxResult(input: HouseholdInput, rule: RuleBook): TaxResult
     savings,
     suggestions: suggestion ? [suggestion] : [],
     municipalTax: full.municipalTax,
+    advanceSurcharge: full.advanceSurcharge,
     socialContribution: full.socialContribution,
     effectiveTaxRate: taxableIncome > 0 ? Math.max(0, full.totalTax) / taxableIncome : 0,
     taxesAlreadyPaid: full.balance + full.totalTax + full.socialContribution,

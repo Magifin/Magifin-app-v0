@@ -248,3 +248,37 @@ it("keeps the codes out of the browser", () => {
   const importing = files.filter((file) => /belgium\/tax-form/.test(readFileSync(file, "utf8")) && !file.startsWith("app/api/"))
   expect(importing).toEqual([])
 })
+
+describe("self-employed work on the form", () => {
+  it("fills in the activity and asks for the payments per quarter", () => {
+    const imported = read(
+      [1001, "X"],
+      [1600, "40.000,00"],
+      [1632, "8.000,00"],
+      [1606, "12.000,00"],
+      [1570, "3.000,00"],
+    )
+    expect(imported.choices.status).toBe("Independant")
+    expect(imported.toCheck.filter(({ stepId }) => stepId === "activity")).toHaveLength(2)
+    const { answers, openSteps } = confirmImport(imported, 2026, reviewLines(imported, 2026))
+    expect(answers.you).toMatchObject({ businessProfit: 40_000, businessContributions: 8_000, businessExpenses: 12_000 })
+    expect(openSteps).toContain("activity")
+  })
+  it("adds up the parts of the result, and sees a director with a secondary activity", () => {
+    const { answers } = accept([1001, "X"], [1600, "20.000,00"], [1604, "2.000,00"], [1610, "1.000,00"])
+    expect(answers.you.businessProfit).toBe(23_000)
+    expect(accept([1001, "X"], [1400, "9.000,00"], [1411, "9.000,00"]).answers.you.secondaryActivity).toBe(1)
+  })
+  it("reads the social status of a director, or asks for it", () => {
+    const employed = accept([1001, "X"], [1400, "60.000,00"], [1409, "300,00"])
+    expect(employed.answers.you).toMatchObject({ directorEmployee: 1, directorContributionWithheld: 300 })
+    const asked = accept([1001, "X"], [1400, "60.000,00"])
+    expect(asked.answers.you.directorEmployee).toBeUndefined()
+    expect(asked.openSteps).toContain("activity")
+  })
+  it("keeps the salary next to a secondary activity", () => {
+    const { answers } = accept([1001, "X"], [1250, "30.000,00"], [1290, "X"], [1650, "5.000,00"], [1668, "5.000,00"])
+    expect(answers).toMatchObject({ status: "Salarie", alsoSelfEmployed: true })
+    expect(answers.you).toMatchObject({ professionIncome: 5_000, secondaryActivity: 1, publicServant: 1 })
+  })
+})

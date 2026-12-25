@@ -76,7 +76,7 @@ export function ResultsContent() {
     loading: taxLoading,
     error: taxError,
   } = useTaxResult(simulationId ? simulationAnswers : answers)
-  const isIncomeMissing = mapping?.status === "incomplete" && mapping.stepId === "revenu"
+  const isIncomeMissing = mapping?.status === "incomplete" && ["revenu", "activity"].includes(mapping.stepId)
   const savings = getSavings(taxResult)
   const missingParts = getMissingParts(taxResult)
   const taxWithheldMissing = getIncompleteItems(activeAnswers).some((item) => item.id === "tax_withheld")
@@ -611,6 +611,12 @@ export function ResultsContent() {
                 {taxResult.municipalTax !== undefined && (
                   <p className="text-xs text-muted-foreground">
                     Dont {formatMoney(taxResult.municipalTax)} de taxe communale.
+                  </p>
+                )}
+                {(taxResult.advanceSurcharge ?? 0) > 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    Dont {formatMoney(taxResult.advanceSurcharge ?? 0)} de majoration, parce que les versements
+                    anticipés manquent ou sont trop bas.
                   </p>
                 )}
               </div>

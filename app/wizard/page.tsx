@@ -13,6 +13,7 @@ import { SaveConflict } from "@/components/results/save-conflict"
 import { SaveSimulationDialog } from "@/components/results/save-simulation-dialog"
 import { StepTaxYear } from "@/components/wizard/step-tax-year"
 import { StepRegion } from "@/components/wizard/step-region"
+import { StepActivity } from "@/components/wizard/step-activity"
 import { StepStatus } from "@/components/wizard/step-status"
 import { StepSituation } from "@/components/wizard/step-situation"
 import { StepRevenu } from "@/components/wizard/step-revenu"
@@ -43,6 +44,7 @@ import { useAuth } from "@/lib/auth-context"
 import { hasIncome, mapWizardAnswers } from "@/lib/fiscal/belgium/household/from-wizard"
 import { nextOpenStepId } from "@/lib/wizard/import"
 import { peopleOf } from "@/lib/wizard/people"
+import { needsDirectorStatus } from "@/lib/wizard/person-fields"
 import { useFiscalRules } from "@/lib/wizard/use-fiscal-rules"
 import { checkSaved } from "@/lib/save-draft"
 import { track } from "@/lib/track"
@@ -52,9 +54,15 @@ function WizardContent() {
   const searchParams = useSearchParams()
   const { state, setAnswer, goToStep, markStepComplete, resetWizard, setCompletedStepIds } = useWizard()
   const { user: authUser, profile, isLoading: authLoading } = useAuth()
-  const { answers, currentStepId, completedStepIds, editingSimulationId } = state
+  const { answers, completedStepIds, editingSimulationId } = state
 
   const availableSteps = getAvailableSteps(answers)
+  // A question can disappear after another answer changes, for example in a saved draft
+  const currentStepId = availableSteps.some((step) => step.id === state.currentStepId)
+    ? state.currentStepId
+    : state.currentStepId === "revenu"
+      ? "activity"
+      : "taxYear"
   const currentIndex = getStepIndex(currentStepId, answers)
   const totalSteps = availableSteps.length
   const people = peopleOf(answers, setAnswer)
@@ -138,7 +146,7 @@ function WizardContent() {
   // Check if required steps are complete for "View Results"
   const canViewResults = useMemo(() => {
     // Minimum required steps to show meaningful results
-    const requiredStepIds = ["region", "municipality", "status", "situation", "revenu"]
+    const requiredStepIds = ["region", "municipality", "status", "situation", "revenu", "activity"]
     const available = getAvailableSteps(answers).map((step) => step.id)
     return requiredStepIds.every((id) => !available.includes(id) || completedStepIds.includes(id))
   }, [completedStepIds, answers])
@@ -164,6 +172,12 @@ function WizardContent() {
       case "children":
       case "expenses":
         return true // Nothing to fill in is a valid answer
+      case "activity":
+        return (
+          (answers.status !== "Independant" || answers.alsoSalary !== null) &&
+          !needsDirectorStatus(answers.you) &&
+          !(isCouple(answers) && needsDirectorStatus(answers.partner))
+        )
       case "otherIncome":
         return noIncome === null || noIncome.value
       case "childcare":
@@ -272,6 +286,22 @@ function WizardContent() {
               bothHaveSalary(answers) ? people : { ...people, partner: null }
             }
             noIncome={noIncome}
+            isSelfEmployed={answers.status === "Independant"}
+            isCouple={isCouple(answers)}
+            alsoSelfEmployed={answers.alsoSelfEmployed}
+            onAlsoSelfEmployedChange={(v) => setAnswer("alsoSelfEmployed", v)}
+          />
+        )
+      case "activity":
+        return (
+          <StepActivity
+            {...people}
+            taxYear={answers.taxYear}
+            salary={
+              answers.status === "Independant"
+                ? { value: answers.alsoSalary, onChange: (v) => setAnswer("alsoSalary", v) }
+                : null
+            }
           />
         )
       case "otherIncome":

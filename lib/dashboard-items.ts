@@ -20,7 +20,7 @@ export function getNeededDocuments(saved: WizardAnswers): NeededDocument[] {
   const loan = answers.housingStatus === "ProprietaireAvecPret"
 
   const documents: (NeededDocument | false)[] = [
-    answers.status === "Salarie" && {
+    (answers.status === "Salarie" || (answers.alsoSalary === "Oui" && has("salary"))) && {
       id: "salary",
       name: "Fiche de salaire 281.10",
       category: "Salaire",

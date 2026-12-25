@@ -2,12 +2,15 @@ import type { TaxResult } from "@/lib/fiscal/belgium/types"
 import { firstPerson } from "@/lib/wizard/people"
 import {
   bothHaveSalary,
+  hasActivity,
+  hasSalaryStep,
   isCouple,
   needsLoanAmount,
   needsOldLoanDetails,
   withDefaultAnswers,
   type WizardAnswers,
 } from "@/lib/wizard/answers"
+import { needsDirectorStatus } from "@/lib/wizard/person-fields"
 
 export interface SavingItem {
   id: string
@@ -72,8 +75,6 @@ const MISSING: Record<string, string> = {
   previousAverageRate:
     "Le taux moyen de votre dernière année normale, pour vos arriérés ou votre indemnité de licenciement",
   capitalGains: "Vos plus-values : l'impôt retenu est indiqué, mais pas le montant du gain",
-  replacementIncomeOfCouple:
-    "L'effet exact du quotient conjugal sur la réduction pour pensions et allocations",
 }
 
 /** What the calculation leaves out, in words */
@@ -95,8 +96,7 @@ export function getIncompleteItems(saved: WizardAnswers): IncompleteItem[] {
   const you = firstPerson(answers)
   const people = isCouple(answers) ? [you, answers.partner] : [you]
   const nobodyHas = (id: "pensionSavings" | "serviceVouchers") => people.every((p) => !p[id])
-  const salaries =
-    bothHaveSalary(answers) ? [you, answers.partner] : [you]
+  const salaries = !hasSalaryStep(answers) ? [] : bothHaveSalary(answers) ? [you, answers.partner] : [you]
   const paid = salaries.filter((p) => (p.salary ?? 0) > 0)
   const items: (IncompleteItem | false)[] = [
     paid.some((p) => !p.taxWithheld) && {
@@ -111,6 +111,31 @@ export function getIncompleteItems(saved: WizardAnswers): IncompleteItem[] {
       reason: "Sans ce montant, elle est comptée comme encore à payer. Indiquez 0 si rien n'a été retenu.",
       stepId: "revenu",
     },
+    hasActivity(answers) &&
+      people.some(
+        (p) =>
+          ((p.businessProfit ?? 0) > 0 && p.businessContributions === undefined) ||
+          ((p.professionIncome ?? 0) > 0 && p.professionContributions === undefined),
+      ) && {
+        id: "self_employed_contributions",
+        label: "Cotisations sociales d'indépendant",
+        reason: "Elles se déduisent de vos revenus. Indiquez 0 si vous n'en avez pas payé.",
+        stepId: "activity",
+      },
+    hasActivity(answers) &&
+      people.some(needsDirectorStatus) && {
+        id: "director_status",
+        label: "Statut social du dirigeant",
+        reason: "Sans cette réponse, la cotisation spéciale de sécurité sociale n'est pas comptée.",
+        stepId: "activity",
+      },
+    hasActivity(answers) &&
+      people.some((p) => (p.directorPay ?? 0) > 0 && p.directorEmployee && p.directorContributionWithheld === undefined) && {
+        id: "director_contribution",
+        label: "Acompte retenu pour la cotisation spéciale du dirigeant",
+        reason: "Sans ce montant, elle est comptée comme encore à payer. Indiquez 0 si rien n'a été retenu.",
+        stepId: "activity",
+      },
     answers.childcare === "Oui" &&
       answers.children + answers.sharedChildren > 0 &&
       (!answers.childcareCost || !answers.childcareDays) && {

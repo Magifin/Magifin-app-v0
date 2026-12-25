@@ -30,6 +30,13 @@ export function peopleOf(answers: WizardAnswers, setAnswer: SetAnswer) {
       if (id in OWN_KEYS) setAnswer(OWN_KEYS[id as OwnField], value ?? 0)
       else setAnswer("you", { ...answers.you, [id]: value })
     },
+    /** Several amounts of both people at once: one change would undo the other */
+    onClear: (ids: PersonFieldId[]) => {
+      const without = (details: PersonDetails) =>
+        Object.fromEntries(Object.entries(details).filter(([id]) => !ids.includes(id as PersonFieldId)))
+      setAnswer("you", without(answers.you))
+      setAnswer("partner", without(answers.partner))
+    },
     onPartnerChange: (id: PersonFieldId, value: number | undefined) =>
       setAnswer("partner", { ...answers.partner, [id]: value }),
   }

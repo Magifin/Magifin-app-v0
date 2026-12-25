@@ -2,12 +2,14 @@
 
 import { useState } from "react"
 import { ChevronDown } from "lucide-react"
+import { Checkbox } from "@/components/ui/checkbox"
 import { NoIncome, type NoIncomeProps } from "@/components/wizard/no-income"
 import { PersonAmount, type PeopleProps } from "@/components/wizard/person-amounts"
+import { PersonChoice } from "@/components/wizard/person-choice"
 import { StepHeading } from "@/components/wizard/step-heading"
 import { cn } from "@/lib/utils"
 import type { IncomeBracket } from "@/lib/wizard-store"
-import { SALARY_FIELDS } from "@/lib/wizard/person-fields"
+import { PUBLIC_SERVANT_FIELD, SALARY_FIELDS } from "@/lib/wizard/person-fields"
 
 interface StepRevenuProps {
   incomeBracket: IncomeBracket
@@ -15,6 +17,11 @@ interface StepRevenuProps {
   people: PeopleProps
   /** Null as soon as an income is filled in */
   noIncome: NoIncomeProps | null
+  /** Self-employed as the main status: the salary is then an extra */
+  isSelfEmployed: boolean
+  isCouple: boolean
+  alsoSelfEmployed: boolean
+  onAlsoSelfEmployedChange: (value: boolean) => void
 }
 
 const BRACKETS: { value: NonNullable<IncomeBracket>; label: string }[] = [
@@ -25,7 +32,16 @@ const BRACKETS: { value: NonNullable<IncomeBracket>; label: string }[] = [
   { value: "80000+", label: "Plus de 80 000 €" },
 ]
 
-export function StepRevenu({ incomeBracket, onIncomeBracketChange, people, noIncome }: StepRevenuProps) {
+export function StepRevenu({
+  incomeBracket,
+  onIncomeBracketChange,
+  people,
+  noIncome,
+  isSelfEmployed,
+  isCouple,
+  alsoSelfEmployed,
+  onAlsoSelfEmployedChange,
+}: StepRevenuProps) {
   const hasSalary = (people.you.salary ?? 0) > 0
   const [showBrackets, setShowBrackets] = useState(incomeBracket !== null && !hasSalary)
 
@@ -34,7 +50,11 @@ export function StepRevenu({ incomeBracket, onIncomeBracketChange, people, noInc
       <StepHeading
         hint="Prenez la fiche fiscale 281.10 de votre employeur. Vous y trouverez ces trois montants."
         title="Votre salaire et les impôts déjà retenus"
-        text="Plus vos montants sont exacts, plus l'estimation est précise."
+        text={
+          isSelfEmployed
+            ? "N'indiquez pas vos revenus d'indépendant ici. Pour une pension ou une allocation, remplissez seulement l'impôt déjà retenu : son montant vient à l'étape suivante."
+            : "Plus vos montants sont exacts, plus l'estimation est précise."
+        }
       />
 
       <div className="mt-8 space-y-7">
@@ -42,9 +62,31 @@ export function StepRevenu({ incomeBracket, onIncomeBracketChange, people, noInc
           <PersonAmount key={field.id} field={field} {...people} />
         ))}
 
-        {noIncome && <NoIncome {...noIncome} />}
+        {(hasSalary || (people.partner?.salary ?? 0) > 0) && (
+          <PersonChoice field={PUBLIC_SERVANT_FIELD} {...people} />
+        )}
 
-        {!hasSalary && !noIncome?.value && (
+        {!isSelfEmployed && (
+          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-card p-4 text-sm hover:border-primary/40">
+            <Checkbox
+              checked={alsoSelfEmployed}
+              onCheckedChange={(on) => onAlsoSelfEmployedChange(on === true)}
+              className="mt-0.5"
+            />
+            <span>
+              <span className="font-medium text-foreground">
+                {isCouple ? "L'un de nous a une activité d'indépendant" : "J'ai aussi une activité d'indépendant"}
+              </span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">
+                Même complémentaire. Les montants sont demandés à l&apos;étape suivante.
+              </span>
+            </span>
+          </label>
+        )}
+
+        {noIncome && !isSelfEmployed && !alsoSelfEmployed && <NoIncome {...noIncome} />}
+
+        {!hasSalary && !noIncome?.value && !isSelfEmployed && (
           <div className="border-t border-border pt-6">
             <button
               type="button"
