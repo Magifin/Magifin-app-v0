@@ -42,5 +42,8 @@ export function useCurrentSimulation() {
     }
   }, [])
 
-  return state
+  /** Shows a newer version of the same simulation without loading the page again */
+  const update = (simulation: Simulation) => setState((current) => ({ ...current, simulation }))
+
+  return { ...state, update }
 }

@@ -1,18 +1,104 @@
 "use client"
 
+import { useState, type ReactNode } from "react"
 import Link from "next/link"
-import { AlertCircle, CheckCircle2, FileText } from "lucide-react"
+import { AlertCircle, CheckCircle2, FileSearch, FileText, Folder, ShieldCheck } from "lucide-react"
+import { CertificateDialog } from "@/components/documents/certificate-dialog"
 import { DashboardHeader } from "@/components/dashboard/header"
 import { Button } from "@/components/ui/button"
-import { getNeededDocuments } from "@/lib/dashboard-items"
+import { getNeededDocuments, getProofs, type NeededDocument } from "@/lib/dashboard-items"
 import { formatDeclarationYear } from "@/lib/format-declaration-year"
 import { buildResumeUrl } from "@/lib/resume-url"
 import { useCurrentSimulation } from "@/lib/use-current-simulation"
 import { cn } from "@/lib/utils"
 
+/** Useful for everyone, whatever the answers */
+const OTHER_DOCUMENTS = [
+  {
+    name: "Dernier avertissement-extrait de rôle",
+    text: "Le calcul officiel de l'année passée. Il contient votre taux moyen et vos pertes à reporter.",
+  },
+  {
+    name: "Déclaration de l'année passée",
+    text: "Elle rappelle votre situation et ce que vous aviez déclaré.",
+  },
+  {
+    name: "Contrats et divers",
+    text: "Contrat de travail, bail, contrat d'assurance, ou tout document que vous ne savez pas où ranger.",
+  },
+]
+
+function Section({ title, text, children }: { title: string; text: string; children: ReactNode }) {
+  return (
+    <section>
+      <h2 className="font-[family-name:var(--font-heading)] text-lg font-bold text-foreground">{title}</h2>
+      <p className="mt-1 text-sm text-muted-foreground">{text}</p>
+      <div className="mt-4 flex flex-col gap-3">{children}</div>
+    </section>
+  )
+}
+
+interface RowProps {
+  icon: typeof FileText
+  name: string
+  text: string
+  children?: ReactNode
+}
+
+const Row = ({ icon: Icon, name, text, children }: RowProps) => (
+  <div className="flex flex-wrap items-center gap-4 rounded-xl border border-border bg-card p-5 shadow-sm">
+    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted">
+      <Icon className="h-5 w-5 text-muted-foreground" />
+    </div>
+    <div className="min-w-0 flex-1 basis-48">
+      <p className="font-medium text-card-foreground">{name}</p>
+      <p className="text-sm text-muted-foreground">{text}</p>
+    </div>
+    {children}
+  </div>
+)
+
 export default function DocumentsPage() {
-  const { simulation, loading, failed } = useCurrentSimulation()
+  const { simulation, loading, failed, update } = useCurrentSimulation()
+  const [isReaderOpen, setIsReaderOpen] = useState(false)
   const documents = simulation ? getNeededDocuments(simulation.wizard_answers) : []
+  const proofs = simulation ? getProofs(simulation.wizard_answers) : []
+
+  const row = (doc: NeededDocument) => {
+    const Icon = doc.filledIn ? CheckCircle2 : AlertCircle
+    return (
+      <Row key={doc.id} icon={FileText} name={doc.name} text={doc.category}>
+        <span
+          className={cn(
+            "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium",
+            doc.filledIn ? "bg-accent/10 text-accent" : "bg-destructive/10 text-destructive",
+          )}
+        >
+          <Icon className="h-3 w-3" />
+          {doc.filledIn ? "Montant indiqué" : "Montant à compléter"}
+        </span>
+        <div className="flex gap-2">
+          {doc.isReadable && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setIsReaderOpen(true)}
+              aria-label={`Lire le PDF : ${doc.name}`}
+            >
+              Lire le PDF
+            </Button>
+          )}
+          {!doc.filledIn && (
+            <Button variant="outline" size="sm" asChild>
+              <Link href={buildResumeUrl(doc.stepId, simulation?.id)}>Compléter</Link>
+            </Button>
+          )}
+        </div>
+      </Row>
+    )
+  }
+  const income = documents.filter((doc) => doc.group === "income")
+  const advantages = documents.filter((doc) => doc.group === "advantage")
 
   return (
     <div>
@@ -20,8 +106,8 @@ export default function DocumentsPage() {
         title="Documents"
         description={
           simulation
-            ? `Les attestations à garder pour « ${simulation.name} », ${formatDeclarationYear(simulation.tax_year - 1)}.`
-            : "Les attestations à garder pour votre déclaration."
+            ? `Ce qu'il vous faut pour « ${simulation.name} », ${formatDeclarationYear(simulation.tax_year - 1)}.`
+            : "Ce qu'il vous faut pour votre déclaration."
         }
       />
 
@@ -46,44 +132,54 @@ export default function DocumentsPage() {
         </div>
       )}
 
-      <div className="flex flex-col gap-3">
-        {documents.map((doc) => {
-          const Icon = doc.filledIn ? CheckCircle2 : AlertCircle
-          return (
-            <div
-              key={doc.id}
-              className="flex flex-wrap items-center gap-4 rounded-xl border border-border bg-card p-5 shadow-sm"
-            >
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted">
-                <FileText className="h-5 w-5 text-muted-foreground" />
-              </div>
-              <div className="flex-1">
-                <p className="font-medium text-card-foreground">{doc.name}</p>
-                <p className="text-sm text-muted-foreground">{doc.category}</p>
-              </div>
-              <span
-                className={cn(
-                  "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium",
-                  doc.filledIn ? "bg-accent/10 text-accent" : "bg-destructive/10 text-destructive",
-                )}
-              >
-                <Icon className="h-3 w-3" />
-                {doc.filledIn ? "Montant indiqué" : "Montant à compléter"}
-              </span>
-              {!doc.filledIn && (
-                <Button variant="outline" size="sm" asChild>
-                  <Link href={buildResumeUrl(doc.stepId, simulation?.id)}>Compléter</Link>
-                </Button>
-              )}
+      {simulation && (
+        <div className="flex flex-col gap-10">
+          <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-primary/20 bg-primary/5 p-6">
+            <FileSearch className="h-8 w-8 shrink-0 text-primary" />
+            <div className="min-w-0 flex-1 basis-56">
+              <p className="font-semibold text-foreground">Ne recopiez pas vos fiches fiscales</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Magifin lit les montants dans votre PDF. Vous les vérifiez, puis ils s&apos;ajoutent à votre simulation.
+              </p>
             </div>
-          )
-        })}
-      </div>
-      {documents.length > 0 && (
-        <p className="mt-6 text-sm text-muted-foreground">
-          Vous pourrez bientôt ajouter vos documents ici. En attendant, gardez-les chez vous :
-          l&apos;administration peut les demander.
-        </p>
+            <Button onClick={() => setIsReaderOpen(true)}>Lire une fiche</Button>
+          </div>
+
+          {income.length > 0 && (
+            <Section title="Vos revenus" text="Les fiches reçues de votre employeur, de votre caisse ou de votre société.">
+              {income.map(row)}
+            </Section>
+          )}
+          {advantages.length > 0 && (
+            <Section title="Vos avantages fiscaux" text="Les attestations des dépenses qui réduisent votre impôt.">
+              {advantages.map(row)}
+            </Section>
+          )}
+          {proofs.length > 0 && (
+            <Section
+              title="Vos preuves"
+              text="À ne pas envoyer avec la déclaration, mais à montrer si l'administration les demande."
+            >
+              {proofs.map((proof) => (
+                <Row key={proof.id} icon={ShieldCheck} name={proof.name} text={proof.text} />
+              ))}
+            </Section>
+          )}
+          <Section title="Autres documents" text="Utiles pour préparer votre déclaration ou pour s'y retrouver plus tard.">
+            {OTHER_DOCUMENTS.map(({ name, text }) => (
+              <Row key={name} icon={Folder} name={name} text={text} />
+            ))}
+          </Section>
+
+          <p className="text-sm text-muted-foreground">
+            Magifin ne garde pas encore de copie de vos documents. Conservez-les chez vous pendant 7 ans :
+            l&apos;administration peut les demander.
+          </p>
+        </div>
+      )}
+
+      {simulation && isReaderOpen && (
+        <CertificateDialog simulation={simulation} onClose={() => setIsReaderOpen(false)} onSaved={update} />
       )}
     </div>
   )
