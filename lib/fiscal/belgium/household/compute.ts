@@ -630,9 +630,6 @@ function computeWithShare(input: HouseholdInput, rule: RuleBook, share: number):
   const contribution = people.some((p) => p.salary > 0) ? socialContribution(totalTaxable, single, rule) : 0
   const contributionWithheld = sum(people.map((p) => positive(p.socialContributionWithheld)))
 
-  const hasReplacement = incomes.some(
-    (income) => income.pension + income.unemployment + income.sickness + income.replacement > 0,
-  )
   const missing = new Set(
     people.flatMap((p) =>
       Object.entries(p.unsupportedIncome ?? {})
@@ -649,8 +646,6 @@ function computeWithShare(input: HouseholdInput, rule: RuleBook, share: number):
   ) {
     missing.add("capitalGains")
   }
-  // The commentary does not mention these reductions: to confirm with the State's calculator
-  if (share > 0 && hasReplacement) missing.add("replacementIncomeOfCouple")
 
   return {
     people: results,

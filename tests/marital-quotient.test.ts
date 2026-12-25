@@ -16,9 +16,9 @@ describe("marital quotient", () => {
     expect(receiver.reductions.replacementIncome).toBeCloseTo(637.5, 2)
     expect(receiver.tax).toBeCloseTo(0, 2)
     expect(giver.reductions.replacementIncome).toBeCloseTo(1_820.35, 2)
+    // Same amount as Tax-Calc (declaration 2026)
     expect(result.balance).toBeCloseTo(2_352.27, 2)
-    // Until the State's calculator confirms it
-    expect(result.missing).toContain("replacementIncomeOfCouple")
+    expect(result.missing).toEqual([])
   })
 
   it("splits a mixed income in proportion", () => {

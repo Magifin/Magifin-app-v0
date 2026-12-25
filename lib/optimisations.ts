@@ -72,8 +72,6 @@ const MISSING: Record<string, string> = {
   previousAverageRate:
     "Le taux moyen de votre dernière année normale, pour vos arriérés ou votre indemnité de licenciement",
   capitalGains: "Vos plus-values : l'impôt retenu est indiqué, mais pas le montant du gain",
-  replacementIncomeOfCouple:
-    "L'effet exact du quotient conjugal sur la réduction pour pensions et allocations",
 }
 
 /** What the calculation leaves out, in words */
