@@ -219,6 +219,10 @@ export function mapWizardAnswers(answers: WizardAnswers): WizardMapping {
   if (people.length === 2) {
     people[0].helperPay = people[1].helperPaid
     people[1].helperPay = people[0].helperPaid
+    // Cadres XX and XXII: the start and the status of the activity also count for the one who helps
+    const [first, second] = people.map(({ starter, secondaryActivity }) => ({ starter, secondaryActivity }))
+    if (people[0].helperPay) Object.assign(people[0], second)
+    if (people[1].helperPay) Object.assign(people[1], first)
   } else {
     people[0].helperPaid = undefined
   }

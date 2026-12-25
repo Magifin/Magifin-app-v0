@@ -48,10 +48,10 @@ export const PERSON_CODES: Partial<Record<PersonFieldId, number[]>> = {
   smallStartupShares: [1320],
   growthShares: [1334],
   businessLoanLost: [3389],
-  businessProfit: [1600, 1602],
+  businessProfit: [1600, 1601, 1602, 1604, 1610, 1637],
   businessContributions: [1632],
   businessExpenses: [1606],
-  professionIncome: [1650],
+  professionIncome: [1650, 1651, 1654, 1661, 1683],
   professionContributions: [1656],
   professionExpenses: [1657],
   directorPay: [1400, 1401],
@@ -66,7 +66,7 @@ export const PERSON_CODES: Partial<Record<PersonFieldId, number[]>> = {
   ownFundsCredit: [1759],
   gains10: [1686],
   gains12: [1607, 1687],
-  gains16: [1603, 1605, 1653, 1655, 1690, 1694],
+  gains16: [1603, 1605, 1636, 1653, 1655, 1682, 1690, 1694],
   gains33: [1618, 1667, 1691],
 }
 
@@ -85,7 +85,7 @@ export const HOUSEHOLD_CODES: Partial<Record<HouseholdAmount, { codes: number[];
 }
 
 /** Income of a secondary activity: any amount means that the activity is secondary */
-export const SECONDARY_ACTIVITY_CODES = [1617, 1668, 1453]
+export const SECONDARY_ACTIVITY_CODES = [1617, 1668, 1411, 1453]
 /** The form only gives the total of the year, the calculation needs each quarter */
 export const ADVANCE_PAYMENTS_CODE = 1570
 /** Same amount as the pay given by the partner */

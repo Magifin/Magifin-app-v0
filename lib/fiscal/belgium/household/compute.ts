@@ -788,7 +788,7 @@ function computeWithShare(
   }
 }
 
-/** The gains of a self-employed person, added to the activity they belong to. They bring no extra expenses. */
+/** The gains of a self-employed person, added to the activity they belong to */
 function withNormalGains(p: PersonInput): Partial<PersonInput> {
   const gains = positive(p.gains10) + positive(p.gains12) + positive(p.gains16) + positive(p.gains33)
   if (gains === 0) return {}

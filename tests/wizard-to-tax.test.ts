@@ -83,6 +83,13 @@ describe("from the wizard to the tax engine", () => {
       partner: { helperContributions: 1_000 },
     })
     expect(input.people[1]).toMatchObject({ helperPay: 15_000, helperContributions: 1_000 })
+    const { input: starting } = request({
+      status: "Independant",
+      householdSituation: "Couple",
+      annualGrossIncome: 0,
+      you: { businessProfit: 60_000, helperPaid: 15_000, starter: 1 },
+    })
+    expect(starting.people[1]).toMatchObject({ helperPay: 15_000, starter: true })
   })
   it("ignores amounts that no longer apply", () => {
     const { input } = request({

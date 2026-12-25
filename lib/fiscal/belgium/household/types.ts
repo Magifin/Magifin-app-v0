@@ -158,7 +158,7 @@ export interface PersonInput {
   advancePayment4?: number
   /** 1759: credit for an increase of own funds, as calculated on its form */
   ownFundsCredit?: number
-  /** 1617, 1668 and 1453: the self-employed work is a secondary activity */
+  /** 1617, 1668, 1411 and 1453: the self-employed work is a secondary activity. For a helper, that of the partner. */
   secondaryActivity?: boolean
   /** 1552: still in the first three years as self-employed */
   starter?: boolean

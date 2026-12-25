@@ -27,6 +27,11 @@ describe("standard and actual expenses (art. 51)", () => {
     expect(net({ directorPay: 50_000, directorContributions: 10_000 }).director).toBeCloseTo(38_800)
     expect(net({ helperPay: 20_000 }).helper).toBeCloseTo(19_000)
   })
+  it("counts gains taxed normally for the standard expenses, except after the activity ended", () => {
+    expect(net({ businessProfit: 8_000, normalGains: 1_000 }).business).toBeCloseTo(6_300)
+    expect(net({ professionIncome: 5_000, normalGains: 1_000 }).profession).toBeCloseTo(4_278)
+    expect(net({ normalGains: 1_000 }).business).toBe(1_000)
+  })
   it("uses the actual expenses when they are higher, also when they give a loss", () => {
     expect(net({ businessProfit: 20_000, businessExpenses: 25_000 }).business).toBeCloseTo(-5_000)
   })
@@ -123,5 +128,9 @@ describe("self-employed households", () => {
     expect(compute([pay]).refundableCredits.lowActivity).toBe(0)
     expect(compute([{ ...pay, publicServant: true }]).refundableCredits.lowActivity).toBeCloseTo(970)
     expect(compute([{ businessProfit: 15_000, secondaryActivity: true }]).refundableCredits.lowActivity).toBe(0)
+    const couple = (secondaryActivity: boolean) =>
+      compute([{ salary: 40_000 }, { helperPay: 12_000, secondaryActivity }]).refundableCredits.lowActivity
+    expect(couple(false)).toBeGreaterThan(0)
+    expect(couple(true)).toBe(0)
   })
 })

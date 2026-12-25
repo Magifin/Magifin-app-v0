@@ -460,6 +460,7 @@ export const ACTIVITY_KINDS: ActivityKind[] = [
         id: "helperPaid",
         label: "Rémunération attribuée au conjoint aidant",
         help: "Dans la colonne de la personne qui la paie. Ne la comptez pas aussi dans les frais réels.",
+        info: "En principe, maximum 30 % du revenu net de l'activité, sauf si l'aide justifie clairement une part plus grande. Le conjoint aidant doit payer ses propres cotisations sociales d'indépendant.",
       },
       {
         id: "helperContributions",
