@@ -45,5 +45,18 @@ export interface SimulationUpdate {
   updated_at?: string
 }
 
+/** A file that the user keeps in Magifin. The file itself is in private storage, at `path`. */
+export interface StoredDocument {
+  id: string
+  category: "income" | "advantages" | "proofs" | "other"
+  /** Year of the income */
+  tax_year: number | null
+  name: string
+  path: string
+  mime_type: string
+  size: number
+  created_at: string
+}
+
 // Re-export tax year functions to maintain backwards compatibility
 export { getDefaultTaxYear, getAvailableTaxYears } from "@/lib/fiscal/tax-year"

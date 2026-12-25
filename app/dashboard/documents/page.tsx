@@ -4,12 +4,15 @@ import { useState, type ReactNode } from "react"
 import Link from "next/link"
 import { AlertCircle, CheckCircle2, FileSearch, FileText, Folder, ShieldCheck } from "lucide-react"
 import { CertificateDialog } from "@/components/documents/certificate-dialog"
+import { MyFiles } from "@/components/documents/my-files"
 import { DashboardHeader } from "@/components/dashboard/header"
 import { Button } from "@/components/ui/button"
 import { getNeededDocuments, getProofs, type NeededDocument } from "@/lib/dashboard-items"
+import { getDefaultTaxYear } from "@/lib/fiscal/tax-year"
 import { formatDeclarationYear } from "@/lib/format-declaration-year"
 import { buildResumeUrl } from "@/lib/resume-url"
 import { useCurrentSimulation } from "@/lib/use-current-simulation"
+import { useDocuments } from "@/lib/use-documents"
 import { cn } from "@/lib/utils"
 
 /** Useful for everyone, whatever the answers */
@@ -60,6 +63,7 @@ const Row = ({ icon: Icon, name, text, children }: RowProps) => (
 
 export default function DocumentsPage() {
   const { simulation, loading, failed, update } = useCurrentSimulation()
+  const files = useDocuments()
   const [isReaderOpen, setIsReaderOpen] = useState(false)
   const documents = simulation ? getNeededDocuments(simulation.wizard_answers) : []
   const proofs = simulation ? getProofs(simulation.wizard_answers) : []
@@ -122,7 +126,7 @@ export default function DocumentsPage() {
         </p>
       )}
       {!loading && !failed && !simulation && (
-        <div className="rounded-2xl border border-border bg-card p-8 text-center">
+        <div className="mb-10 rounded-2xl border border-border bg-card p-8 text-center">
           <p className="text-sm text-muted-foreground">
             La liste dépend de vos réponses. Commencez une simulation pour la voir.
           </p>
@@ -133,7 +137,7 @@ export default function DocumentsPage() {
       )}
 
       {simulation && (
-        <div className="flex flex-col gap-10">
+        <div className="mb-10 flex flex-col gap-10">
           <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-primary/20 bg-primary/5 p-6">
             <FileSearch className="h-8 w-8 shrink-0 text-primary" />
             <div className="min-w-0 flex-1 basis-56">
@@ -170,16 +174,20 @@ export default function DocumentsPage() {
               <Row key={name} icon={Folder} name={name} text={text} />
             ))}
           </Section>
-
-          <p className="text-sm text-muted-foreground">
-            Magifin ne garde pas encore de copie de vos documents. Conservez-les chez vous pendant 7 ans :
-            l&apos;administration peut les demander.
-          </p>
         </div>
       )}
 
+      {!loading && (
+        <MyFiles files={files} incomeYear={simulation ? simulation.tax_year - 1 : getDefaultTaxYear() - 1} />
+      )}
+
       {simulation && isReaderOpen && (
-        <CertificateDialog simulation={simulation} onClose={() => setIsReaderOpen(false)} onSaved={update} />
+        <CertificateDialog
+          simulation={simulation}
+          onClose={() => setIsReaderOpen(false)}
+          onSaved={update}
+          onKeep={files.add}
+        />
       )}
     </div>
   )

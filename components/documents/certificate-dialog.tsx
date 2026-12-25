@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { AmountInput } from "@/components/wizard/amount-input"
 import { formatAmount } from "@/lib/amount"
+import type { DocumentCategory } from "@/lib/documents"
 import { requestJson } from "@/lib/request-json"
 import { buildResumeUrl } from "@/lib/resume-url"
 import type { Simulation } from "@/lib/supabase/types"
@@ -74,10 +75,14 @@ interface CertificateDialogProps {
   simulation: Simulation
   onClose: () => void
   onSaved: (simulation: Simulation) => void
+  /** Keeps a copy of the PDF in the user's documents */
+  onKeep: (file: File, category: DocumentCategory, year: number | null) => Promise<void>
 }
 
 /** Reads one tax certificate, shows its amounts, and adds them to the simulation after a check */
-export function CertificateDialog({ simulation, onClose, onSaved }: CertificateDialogProps) {
+export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: CertificateDialogProps) {
+  const [file, setFile] = useState<File | null>(null)
+  const [isKept, setIsKept] = useState(false)
   const [certificate, setCertificate] = useState<Certificate | null>(null)
   const [owner, setOwner] = useState<CertificateOwner | null>(null)
   const [chosenMode, setChosenMode] = useState<CertificateMode | null>(null)
@@ -101,9 +106,11 @@ export function CertificateDialog({ simulation, onClose, onSaved }: CertificateD
     }
   }
 
-  const read = (file: File) =>
+  const read = (chosen: File) =>
     run(async () => {
-      setCertificate(await requestJson<Certificate>("/api/certificate", "POST", await readCertificatePdf(file)))
+      setCertificate(await requestJson<Certificate>("/api/certificate", "POST", await readCertificatePdf(chosen)))
+      setFile(chosen)
+      setIsKept(false)
       setOwner(couple ? null : "you")
       setChosenMode(null)
     }, "Ce document n'a pas pu être lu.")
@@ -128,6 +135,14 @@ export function CertificateDialog({ simulation, onClose, onSaved }: CertificateD
       onSaved(saved)
     }, "Les montants n'ont pas pu être enregistrés.")
 
+  const keep = () =>
+    run(async () => {
+      if (!file || !certificate) return
+      const category = certificate.mainId === "pensionSavings" ? "advantages" : "income"
+      await onKeep(file, category, certificate.year ?? incomeYear)
+      setIsKept(true)
+    }, "La copie n'a pas été gardée.")
+
   const failure = error && (
     <p role="alert" className="text-sm text-destructive">
       {error}
@@ -145,9 +160,20 @@ export function CertificateDialog({ simulation, onClose, onSaved }: CertificateD
                 Montants ajoutés
               </DialogTitle>
               <DialogDescription>
-                Votre simulation est recalculée. Gardez le document : Magifin n&apos;en a pas de copie.
+                Votre simulation est recalculée. L&apos;administration peut demander ce document pendant 7 ans.
               </DialogDescription>
             </DialogHeader>
+            {isKept ? (
+              <p role="status" className="text-sm text-foreground">
+                La copie est dans « Mes fichiers ».
+              </p>
+            ) : (
+              <Button variant="outline" onClick={keep} disabled={isBusy} className="justify-self-start">
+                {isBusy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Garder une copie dans mes fichiers
+              </Button>
+            )}
+            {failure}
             <DialogFooter>
               <Button
                 variant="outline"
@@ -176,7 +202,7 @@ export function CertificateDialog({ simulation, onClose, onSaved }: CertificateD
             {failure}
             <p className="flex items-start gap-2 text-sm text-muted-foreground">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-              Votre PDF reste sur votre appareil. Seuls les montants, le type de fiche et l&apos;année sont envoyés à
+              La lecture se fait sur votre appareil. Seuls les montants, le type de fiche et l&apos;année sont envoyés à
               Magifin.
             </p>
             <p className="text-sm text-muted-foreground">
