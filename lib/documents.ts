@@ -9,10 +9,11 @@ export const DOCUMENT_CATEGORIES: { value: DocumentCategory; label: string }[] =
   { value: "income", label: "Revenus" },
   { value: "advantages", label: "Avantages fiscaux" },
   { value: "proofs", label: "Preuves" },
+  { value: "official", label: "Documents officiels" },
   { value: "other", label: "Autres documents" },
 ]
 
-/** The storage refuses anything else too: scripts/006_user_database.sql */
+/** The storage refuses anything else too: scripts/006_user_database.sql and 007 */
 const MAX_SIZE = 10 * 1024 * 1024
 export const MAX_DOCUMENTS = 100
 const FILE_TYPES: Record<string, string> = {

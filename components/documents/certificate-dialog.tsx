@@ -12,7 +12,7 @@ import type { DocumentCategory } from "@/lib/documents"
 import { MYMINFIN_URL } from "@/lib/myminfin"
 import { getIncompleteItems } from "@/lib/optimisations"
 import { requestJson } from "@/lib/request-json"
-import { buildResumeUrl } from "@/lib/resume-url"
+import { buildImportUrl, buildResumeUrl } from "@/lib/resume-url"
 import type { Simulation } from "@/lib/supabase/types"
 import { readCertificateFile, TaxReturnError } from "@/lib/tax-form/read-pdf"
 import { wizardStore } from "@/lib/wizard-store"
@@ -295,7 +295,7 @@ export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: Cert
             {error && (
               <p className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
                 {isTaxReturn && (
-                  <Link href="/import" className={LINK}>
+                  <Link href={buildImportUrl(simulation.id)} className={LINK}>
                     Lire ma déclaration
                   </Link>
                 )}

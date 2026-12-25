@@ -10,17 +10,34 @@ import { formatAmount } from "@/lib/amount"
 import { getAvailableTaxYears } from "@/lib/fiscal/tax-year"
 import { cn } from "@/lib/utils"
 import { wizardStore } from "@/lib/wizard-store"
-import { confirmImport, reviewLines, stepTitle, type ImportedAnswers, type ReviewLine } from "@/lib/wizard/import"
+import {
+  confirmImport,
+  reviewLines,
+  stepTitle,
+  type ImportedAnswers,
+  type ReviewLine,
+  type StartedSimulation,
+} from "@/lib/wizard/import"
 
 const PERSON = { you: "vous", partner: "partenaire" }
 
-export function ReviewImport({ imported, onRestart }: { imported: ImportedAnswers; onRestart: () => void }) {
+interface ReviewImportProps {
+  imported: ImportedAnswers
+  /** The simulation this document completes. Null to start a new one. */
+  started: StartedSimulation | null
+  onRestart: () => void
+}
+
+export function ReviewImport({ imported, started, onRestart }: ReviewImportProps) {
   const router = useRouter()
   // An older return can prepare a newer one, never the other way around
   const years = getAvailableTaxYears().filter((year) => imported.filingYear === null || year >= imported.filingYear)
-  const initialYear = years.find((year) => year === imported.filingYear) ?? years[0]
+  const startedYear = years.find((year) => year === started?.answers.taxYear)
+  const initialYear = startedYear ?? years.find((year) => year === imported.filingYear) ?? years[0]
+  /** A simulation is about one year, so a document for another year starts a new one */
+  const startedFor = (year: number) => (year === startedYear ? started : null)
   const [taxYear, setTaxYear] = useState(initialYear)
-  const [lines, setLines] = useState(() => reviewLines(imported, initialYear))
+  const [lines, setLines] = useState(() => reviewLines(imported, initialYear, startedFor(initialYear)))
   /** Questions of the family or home situation that need a new answer */
   const [changed, setChanged] = useState<string[]>([])
 
@@ -38,13 +55,21 @@ export function ReviewImport({ imported, onRestart }: { imported: ImportedAnswer
   }
 
   const isSameYear = imported.filingYear === taxYear
-  const { openSteps } = confirmImport(imported, taxYear, lines, changed)
+  const target = startedFor(taxYear)
+  const { openSteps } = confirmImport(imported, taxYear, lines, changed, target)
+  // The situation of an earlier year does not replace the answers of this simulation
+  const facts = imported.facts.filter(({ stepId }) => isSameYear || !target?.answeredSteps.includes(stepId))
   const hasPartner = lines.some((line) => "person" in line.slot && line.slot.person === "partner")
   const change = (changed: ReviewLine, current: number | undefined) =>
     setLines((all) => all.map((line) => (line === changed ? { ...line, current } : line)))
 
   const confirm = () => {
-    const { answers, openSteps: open } = confirmImport(imported, taxYear, lines, changed)
+    const { answers, openSteps: open } = confirmImport(imported, taxYear, lines, changed, target)
+    if (target) {
+      wizardStore.updateFrom(answers, open[0])
+      router.push(open.length ? "/wizard" : "/results")
+      return
+    }
     wizardStore.startFrom(answers, open[0] ?? "expenses")
     router.push("/wizard")
   }
@@ -65,7 +90,9 @@ export function ReviewImport({ imported, onRestart }: { imported: ImportedAnswer
           : "Votre document n'indique pas son année."}{" "}
         {isSameYear
           ? "Corrigez ce qui n'est pas juste."
-          : "Nous gardons votre situation. Les montants de l'époque servent de rappel."}
+          : target
+            ? "Votre simulation garde ses réponses. Les montants de l'époque servent de rappel."
+            : "Nous gardons votre situation. Les montants de l'époque servent de rappel."}
       </p>
 
       <fieldset className="mt-6">
@@ -86,28 +113,37 @@ export function ReviewImport({ imported, onRestart }: { imported: ImportedAnswer
                 checked={year === taxYear}
                 onChange={() => {
                   setTaxYear(year)
-                  setLines(reviewLines(imported, year))
+                  setLines(reviewLines(imported, year, startedFor(year)))
                 }}
               />
               Déclaration {year}, revenus de {year - 1}
             </label>
           ))}
         </div>
-        {isSameYear && years.length > 1 && (
+        {started && !target && (
+          <p className="mt-2 text-sm font-medium text-destructive">
+            Votre simulation actuelle concerne la déclaration {started.answers.taxYear}. Pour {taxYear}, Magifin commence une
+            nouvelle simulation.{" "}
+            {wizardStore.hasUnsavedChanges()
+              ? "Les réponses que vous n'avez pas enregistrées seront perdues."
+              : "L'actuelle ne change pas."}
+          </p>
+        )}
+        {isSameYear && years.length > 1 && !target && (
           <p className="mt-2 text-sm text-muted-foreground">
             Vous préparez une déclaration plus récente ? Choisissez-la : nous reprendrons votre situation.
           </p>
         )}
       </fieldset>
 
-      {imported.facts.length > 0 && (
+      {facts.length > 0 && (
         <section className="mt-6 rounded-xl border border-border bg-card p-5">
           <h2 className="font-semibold text-foreground">Votre situation</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             {isSameYear ? "Cochez ce qui n'est pas juste" : "Cochez ce qui a changé"} : nous vous poserons à nouveau la question.
           </p>
           <div className="mt-2 divide-y divide-border">
-            {imported.facts.map(({ label, value, stepId }) => (
+            {facts.map(({ label, value, stepId }) => (
               <div key={`${label} ${value}`} className="flex items-center justify-between gap-4 py-3 text-sm">
                 <div>
                   <p className="text-xs text-muted-foreground">{label}</p>
@@ -157,6 +193,18 @@ export function ReviewImport({ imported, onRestart }: { imported: ImportedAnswer
                             Reprendre
                           </button>
                         )}
+                      </p>
+                    )}
+                    {line.existing !== undefined && line.existing !== line.current && (
+                      <p className="text-xs text-muted-foreground">
+                        Dans votre simulation : {formatAmount(line.existing)} {line.unit === "nombre" ? "" : line.unit}
+                        <button
+                          type="button"
+                          onClick={() => change(line, line.existing)}
+                          className="ml-2 font-medium text-primary underline-offset-4 hover:underline"
+                        >
+                          Garder
+                        </button>
                       </p>
                     )}
                   </div>

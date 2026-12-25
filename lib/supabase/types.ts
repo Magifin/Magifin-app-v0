@@ -48,7 +48,7 @@ export interface SimulationUpdate {
 /** A file that the user keeps in Magifin. The file itself is in private storage, at `path`. */
 export interface StoredDocument {
   id: string
-  category: "income" | "advantages" | "proofs" | "other"
+  category: "income" | "advantages" | "proofs" | "official" | "other"
   /** Year of the income */
   tax_year: number | null
   name: string

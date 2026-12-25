@@ -8,3 +8,8 @@ export function buildResumeUrl(stepId?: string, simulationId?: string): string {
   if (simulationId) params.set("simulationId", simulationId)
   return `/wizard?${params}`
 }
+
+/** Adds a tax return to a saved simulation, or to the draft in this browser */
+export function buildImportUrl(simulationId?: string): string {
+  return simulationId ? `/import?simulationId=${encodeURIComponent(simulationId)}` : "/import?current=true"
+}

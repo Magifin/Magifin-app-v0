@@ -214,6 +214,47 @@ describe("preparing a new return with an old one", () => {
   })
 })
 
+describe("adding a return to a simulation that was already started", () => {
+  const all = ["taxYear", "region", "municipality", "status", "situation", "revenu", "children", "services", "expenses"]
+  const started = {
+    answers: withDefaultAnswers({
+      taxYear: 2026, region: "Wallonie", municipality: "63035", status: "Salarie", householdSituation: "Isole",
+      annualGrossIncome: 20000, taxesAlreadyPaid: 3000, serviceVouchers: "Non", you: { severeDisability: true },
+    }),
+    answeredSteps: all,
+  }
+
+  it("replaces what the document says and keeps the rest", () => {
+    const document = read([1001, "X"], [1250, "45.000,00"], [1361, "990,00"])
+    const lines = reviewLines(document, 2026, started)
+    expect(lines.map(({ current, existing }) => [current, existing])).toEqual([[45000, 20000], [990, undefined]])
+    const { answers, openSteps } = confirmImport(document, 2026, lines, [], started)
+    expect(answers).toMatchObject({
+      municipality: "63035", annualGrossIncome: 45000, taxesAlreadyPaid: 3000, pensionSavingAmount: 990,
+      serviceVouchers: "Non", you: { severeDisability: true },
+    })
+    expect(all.filter((step) => openSteps.includes(step))).toEqual([])
+    expect(openSteps).toContain("housing")
+  })
+
+  it("asks the new questions that the document brings", () => {
+    const document = read([1002, "X"], [1250, "45.000,00"], [2400, "30.000,00"])
+    const { openSteps } = confirmImport(document, 2026, reviewLines(document, 2026, started), [], started)
+    expect(openSteps).toContain("activity")
+    expect(confirmImport(document, 2026, reviewLines(document, 2026, started), ["region"], started).openSteps).toContain("region")
+  })
+
+  it("never replaces an amount with the one of an earlier year", () => {
+    const next = { ...started, answers: { ...started.answers, taxYear: 2027 as const } }
+    const document = read([1002, "X"], [1250, "45.000,00"], [1286, "9.000,00"], [1361, "990,00"])
+    const lines = reviewLines(document, 2027, next)
+    expect(lines.map(({ current, previous }) => [current, previous])).toEqual([[20000, 45000], [3000, 9000], [undefined, 990]])
+    const { answers, openSteps } = confirmImport(document, 2027, lines, [], next)
+    expect(answers).toMatchObject({ annualGrossIncome: 20000, taxesAlreadyPaid: 3000, pensionSavingAmount: 0, householdSituation: "Isole" })
+    expect(openSteps).toContain("pension")
+  })
+})
+
 it("goes to the next question that is still open", () => {
   const answers = withDefaultAnswers({ region: "Wallonie", importedSteps: ["taxYear", "region", "status", "situation"] })
   expect(nextOpenStepId("municipality", answers)).toBe("revenu")

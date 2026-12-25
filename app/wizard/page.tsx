@@ -42,6 +42,7 @@ import {
 } from "@/lib/wizard-store"
 import { useAuth } from "@/lib/auth-context"
 import { hasIncome, mapWizardAnswers } from "@/lib/fiscal/belgium/household/from-wizard"
+import { buildImportUrl } from "@/lib/resume-url"
 import { nextOpenStepId } from "@/lib/wizard/import"
 import { peopleOf } from "@/lib/wizard/people"
 import { needsDirectorStatus } from "@/lib/wizard/person-fields"
@@ -236,7 +237,11 @@ function WizardContent() {
       case "taxYear":
         return (
           <>
-            {answers.importedYear === null && !editingSimulationId && <ImportCard />}
+            {editingSimulationId || completedStepIds.length > 0 ? (
+              <ImportCard href={buildImportUrl()} isStarted />
+            ) : (
+              <ImportCard />
+            )}
             <StepTaxYear
               value={answers.taxYear}
               onChange={(v) => setAnswer("taxYear", v)}
@@ -555,7 +560,7 @@ function WizardContent() {
         {answers.importedSteps.includes(currentStepId) && currentStepId !== "taxYear" && (
           <p className="mb-6 flex items-center gap-2 rounded-xl border border-accent/30 bg-accent/5 px-4 py-3 text-sm text-foreground">
             <FileCheck2 className="h-4 w-4 shrink-0 text-accent" />
-            Rempli depuis votre déclaration {answers.importedYear}. Vous pouvez encore changer la réponse.
+            Déjà rempli, avec votre déclaration{answers.importedYear && ` ${answers.importedYear}`} ou vos réponses. Vous pouvez encore changer la réponse.
           </p>
         )}
         <div className="flex-1">{renderStep()}</div>

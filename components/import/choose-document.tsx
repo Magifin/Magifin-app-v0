@@ -33,7 +33,13 @@ const STEPS = [
   { title: "Déposez le PDF ici", text: "Magifin lit les montants et vous les montre avant de continuer." },
 ]
 
-export function ChooseDocument({ onRead }: { onRead: (imported: ImportedAnswers) => void }) {
+interface ChooseDocumentProps {
+  onRead: (imported: ImportedAnswers) => void
+  /** The document completes a simulation that already has answers */
+  isStarted: boolean
+}
+
+export function ChooseDocument({ onRead, isStarted }: ChooseDocumentProps) {
   const [isReading, setIsReading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -52,10 +58,12 @@ export function ChooseDocument({ onRead }: { onRead: (imported: ImportedAnswers)
   return (
     <div>
       <h1 className="font-[family-name:var(--font-heading)] text-2xl font-bold text-foreground sm:text-3xl">
-        Commencez avec votre déclaration
+        {isStarted ? "Ajoutez votre déclaration à votre simulation" : "Commencez avec votre déclaration"}
       </h1>
       <p className="mt-2 text-muted-foreground">
-        Magifin lit les montants, vous les vérifiez, puis vous répondez seulement aux questions qui restent.
+        {isStarted
+          ? "Magifin lit les montants et vous les vérifiez. Ils remplacent vos réponses, et tout le reste est gardé."
+          : "Magifin lit les montants, vous les vérifiez, puis vous répondez seulement aux questions qui restent."}
       </p>
 
       <div className="mt-6 grid gap-3 sm:grid-cols-2">
@@ -105,12 +113,14 @@ export function ChooseDocument({ onRead }: { onRead: (imported: ImportedAnswers)
         votre nom ni votre numéro national.
       </p>
 
-      <p className="mt-6 text-center text-sm text-muted-foreground">
-        Pas de document sous la main ?{" "}
-        <Link href="/wizard?new=true" className="font-medium text-primary underline-offset-4 hover:underline">
-          Répondre aux questions
-        </Link>
-      </p>
+      {!isStarted && (
+        <p className="mt-6 text-center text-sm text-muted-foreground">
+          Pas de document sous la main ?{" "}
+          <Link href="/wizard?new=true" className="font-medium text-primary underline-offset-4 hover:underline">
+            Répondre aux questions
+          </Link>
+        </p>
+      )}
     </div>
   )
 }

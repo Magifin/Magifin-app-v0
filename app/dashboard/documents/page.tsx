@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react"
 import Link from "next/link"
-import { AlertCircle, CheckCircle2, FileSearch, FileText, Folder, ShieldCheck } from "lucide-react"
+import { AlertCircle, CheckCircle2, FileSearch, FileText, Folder, Landmark, ShieldCheck } from "lucide-react"
 import { AdvantageHints } from "@/components/documents/advantage-hints"
 import { CertificateDialog } from "@/components/documents/certificate-dialog"
 import { MyFiles } from "@/components/documents/my-files"
@@ -11,21 +11,23 @@ import { Button } from "@/components/ui/button"
 import { getNeededDocuments, getProofs, type NeededDocument } from "@/lib/dashboard-items"
 import { getDefaultTaxYear } from "@/lib/fiscal/tax-year"
 import { formatDeclarationYear } from "@/lib/format-declaration-year"
-import { buildResumeUrl } from "@/lib/resume-url"
+import { buildImportUrl, buildResumeUrl } from "@/lib/resume-url"
 import { useCurrentSimulation } from "@/lib/use-current-simulation"
 import { useDocuments } from "@/lib/use-documents"
 import { cn } from "@/lib/utils"
 
 /** Useful for everyone, whatever the answers */
+const OFFICIAL_DOCUMENTS = [
+  {
+    name: "Avertissement-extrait de rôle",
+    text: "Le calcul officiel de votre impôt. Il contient aussi votre taux moyen et vos pertes à reporter.",
+  },
+  {
+    name: "Courriers du SPF Finances",
+    text: "Demandes de renseignements, rectifications, réponses à une réclamation ou preuves de paiement.",
+  },
+]
 const OTHER_DOCUMENTS = [
-  {
-    name: "Dernier avertissement-extrait de rôle",
-    text: "Le calcul officiel de l'année passée. Il contient votre taux moyen et vos pertes à reporter.",
-  },
-  {
-    name: "Déclaration de l'année passée",
-    text: "Elle rappelle votre situation et ce que vous aviez déclaré.",
-  },
   {
     name: "Contrats et divers",
     text: "Contrat de travail, bail, contrat d'assurance, ou tout document que vous ne savez pas où ranger.",
@@ -192,6 +194,23 @@ export default function DocumentsPage() {
                 Par exemple les factures de vos frais réels, un contrat de prêt ou un jugement de pension alimentaire.
               </Nothing>
             )}
+          </Section>
+          <Section
+            title="Documents officiels"
+            text="Ce que vous recevez de l'administration fiscale. Gardez-en une copie dans « Mes fichiers »."
+          >
+            <Row
+              icon={Landmark}
+              name="Déclaration à l'impôt"
+              text="Celle de cette année ou d'une année précédente. Magifin peut lire le PDF de MyMinfin."
+            >
+              <Button variant="outline" size="sm" asChild>
+                <Link href={simulation ? buildImportUrl(simulation.id) : "/import"}>Lire ma déclaration</Link>
+              </Button>
+            </Row>
+            {OFFICIAL_DOCUMENTS.map(({ name, text }) => (
+              <Row key={name} icon={Landmark} name={name} text={text} />
+            ))}
           </Section>
           <Section title="Autres documents" text="Utiles pour préparer votre déclaration ou pour s'y retrouver plus tard.">
             {OTHER_DOCUMENTS.map(({ name, text }) => (

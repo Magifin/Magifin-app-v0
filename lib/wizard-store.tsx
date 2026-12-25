@@ -181,6 +181,19 @@ function createWizardStore() {
     emit()
   }
 
+  /** Adds checked answers of a tax return to the open simulation. Without a step, no question is left. */
+  const updateFrom = (answers: WizardAnswers, stepId?: string) => {
+    state = {
+      ...state,
+      answers,
+      currentStepId: stepId ?? state.currentStepId,
+      completedStepIds: answers.importedSteps,
+      resultSeen: false,
+    }
+    persist()
+    emit()
+  }
+
   /** Opens a saved simulation in the wizard, at one question */
   const editSimulation = (
     saved: { id: string; savedAt: string; answers: Partial<WizardAnswers> },
@@ -255,6 +268,7 @@ function createWizardStore() {
     hydrate,
     setUser,
     startFrom,
+    updateFrom,
     editSimulation,
     setAnswer,
     goToStep,
