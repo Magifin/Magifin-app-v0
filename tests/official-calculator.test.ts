@@ -77,4 +77,43 @@ describe("special social security contribution", () => {
     expect(couple(80_000)).toBeCloseTo(632.39 + (80_000 - 74_688) * 0.013629, 2)
     expect(couple(100_000)).toBe(731.28)
   })
+
+  it("pensioner taxed alone, filed in 2026", () => {
+    const result = computeHouseholdTax({
+      filingYear: 2026,
+      people: [{ salary: 0, pension: 22_000, taxWithheld: 2_500 }],
+      municipalRate: 0.08,
+    })
+    expect(Math.abs(result.balance - 1_348.26)).toBeLessThan(0.05)
+  })
+
+  it("single parent with childcare, pension savings, donations and vouchers, filed in 2026", () => {
+    const result = computeHouseholdTax({
+      filingYear: 2026,
+      people: [
+        {
+          salary: 42_000,
+          taxWithheld: 10_500,
+          socialContributionWithheld: 350,
+          pensionSavings: 990,
+          serviceVouchers: 100,
+        },
+      ],
+      children: { count: 1 },
+      childcare: { cost: 1_200, days: 200 },
+      donations: 200,
+      municipalRate: 0.08,
+    })
+    expect(Math.abs(result.balance - 2_465.08)).toBeLessThan(0.05)
+  })
+
+  it("pensioner couple with one pension, filed in 2026", () => {
+    const result = computeHouseholdTax({
+      filingYear: 2026,
+      people: [{ salary: 0, pension: 36_000, taxWithheld: 6_000 }, { salary: 0 }],
+      municipalRate: 0.08,
+    })
+    expect(result.maritalShare).toBeCloseTo(10_800, 2)
+    expect(Math.abs(result.balance - 3_322.84)).toBeLessThan(0.05)
+  })
 })
