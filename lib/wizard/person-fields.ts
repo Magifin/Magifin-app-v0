@@ -433,7 +433,7 @@ export const ACTIVITY_KINDS: ActivityKind[] = [
   {
     id: "director",
     title: "Dirigeant de votre société",
-    text: "Vous recevez une rémunération de votre SRL, SA ou autre société.",
+    text: "Vous êtes administrateur ou gérant d'une SRL, SA ou autre société, qui vous remet une fiche 281.20. Directeur ou manager avec un contrat d'employé (fiche 281.10) ? Indiquez plutôt votre salaire.",
     fields: [
       {
         id: "directorPay",
