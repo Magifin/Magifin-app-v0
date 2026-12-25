@@ -136,7 +136,7 @@ export function toImportedAnswers(
   if (PEOPLE.some((person) => has(person, "directorPay") && !has(person, "directorContributionWithheld"))) {
     toCheck.push({
       stepId: "activity",
-      message: "Dirigeant de société : indiquez si des cotisations ONSS de salarié sont retenues sur votre rémunération.",
+      message: "Dirigeant de société : indiquez votre statut social, indépendant ou salarié.",
     })
   }
   const advances = total([ADVANCE_PAYMENTS_CODE, ADVANCE_PAYMENTS_CODE + PARTNER])

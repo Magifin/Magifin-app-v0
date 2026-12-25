@@ -93,8 +93,8 @@ export interface PersonField {
   /** Explains a difficult term, behind the "i" */
   info?: string
   unit?: "€" | "%" | "titres"
-  /** A question instead of an amount: 1 is yes, 0 is no */
-  isYesNo?: boolean
+  /** A choice instead of an amount */
+  options?: { label: string; value: number }[]
   /** Only asked when this other answer of the same person is above 0 */
   onlyWith?: PersonFieldId
   /** First declaration year that asks this amount */
@@ -459,16 +459,19 @@ export const ACTIVITY_KINDS: ActivityKind[] = [
       { id: "directorExpenses", label: "Frais professionnels réels", help: REAL_COSTS, info: REAL_COSTS_INFO },
       {
         id: "directorEmployee",
-        label: "Votre société retient-elle des cotisations ONSS de salarié sur cette rémunération ?",
-        help: "Répondez non si vous payez vous-même des cotisations sociales d'indépendant. C'est le cas de la plupart des administrateurs et gérants.",
-        info: "Les personnes soumises à la sécurité sociale des salariés doivent une cotisation spéciale en plus de l'impôt. Magifin ne la compte que si vous répondez oui.",
-        isYesNo: true,
+        label: "Quel est votre statut social pour cette rémunération ?",
+        help: "La plupart des administrateurs et gérants sont indépendants : ils paient eux-mêmes leurs cotisations sociales. Salarié : la société retient l'ONSS sur leur rémunération.",
+        info: "Les personnes soumises à la sécurité sociale des salariés doivent une cotisation spéciale en plus de l'impôt. Les indépendants ne la doivent pas.",
+        options: [
+          { label: "Indépendant", value: 0 },
+          { label: "Salarié (ONSS)", value: 1 },
+        ],
         onlyWith: "directorPay",
       },
       {
         id: "directorContributionWithheld",
-        label: "Cotisation spéciale de sécurité sociale déjà retenue",
-        help: "Le montant indiqué sous ce nom sur votre fiche fiscale 281.20. Indiquez 0 si rien n'a été retenu.",
+        label: "Acompte déjà retenu pour la cotisation spéciale",
+        help: "Les salariés doivent une cotisation spéciale de sécurité sociale. La société en retient souvent une partie pendant l'année : ce montant est sur votre fiche 281.20. Rien sur la fiche ? Indiquez 0, elle sera à payer en entier.",
         onlyWith: "directorEmployee",
       },
     ],

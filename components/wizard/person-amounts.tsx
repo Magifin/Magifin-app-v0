@@ -33,25 +33,22 @@ export function PersonAmount({ field, ...people }: PeopleProps & { field: Person
         {columns.map(({ name, details, onChange }) => (
           <div key={name}>
             {people.partner && <p className="mb-1 text-xs font-medium text-foreground">{name}</p>}
-            {field.isYesNo ? (
-              <div className="flex gap-2" role="group" aria-label={`${field.label}, ${name}`}>
-                {[
-                  { answer: "Oui", choice: 1 },
-                  { answer: "Non", choice: 0 },
-                ].map(({ answer, choice }) => (
+            {field.options ? (
+              <div className="flex flex-wrap gap-2" role="group" aria-label={`${field.label}, ${name}`}>
+                {field.options.map(({ label, value }) => (
                   <button
-                    key={answer}
+                    key={label}
                     type="button"
-                    aria-pressed={details[field.id] === choice}
-                    onClick={() => onChange(field.id, choice)}
+                    aria-pressed={details[field.id] === value}
+                    onClick={() => onChange(field.id, value)}
                     className={cn(
-                      "min-h-11 rounded-lg border px-6 text-sm font-semibold text-foreground transition-colors",
-                      details[field.id] === choice
-                        ? "border-primary bg-primary/10"
-                        : "border-border bg-card hover:border-primary/30",
+                      "min-h-11 rounded-lg border px-6 text-sm font-semibold transition-colors",
+                      details[field.id] === value
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border bg-card text-foreground hover:border-primary/30",
                     )}
                   >
-                    {answer}
+                    {label}
                   </button>
                 ))}
               </div>

@@ -132,7 +132,7 @@ export function getIncompleteItems(saved: WizardAnswers): IncompleteItem[] {
     hasActivity(answers) &&
       people.some((p) => (p.directorPay ?? 0) > 0 && p.directorEmployee && p.directorContributionWithheld === undefined) && {
         id: "director_contribution",
-        label: "Cotisation spéciale de sécurité sociale du dirigeant",
+        label: "Acompte retenu pour la cotisation spéciale du dirigeant",
         reason: "Sans ce montant, elle est comptée comme encore à payer. Indiquez 0 si rien n'a été retenu.",
         stepId: "activity",
       },
