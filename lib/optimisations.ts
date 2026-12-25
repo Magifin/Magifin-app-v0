@@ -3,6 +3,7 @@ import { firstPerson } from "@/lib/wizard/people"
 import {
   bothHaveSalary,
   hasActivity,
+  hasSalaryStep,
   isCouple,
   needsLoanAmount,
   needsOldLoanDetails,
@@ -94,8 +95,7 @@ export function getIncompleteItems(saved: WizardAnswers): IncompleteItem[] {
   const you = firstPerson(answers)
   const people = isCouple(answers) ? [you, answers.partner] : [you]
   const nobodyHas = (id: "pensionSavings" | "serviceVouchers") => people.every((p) => !p[id])
-  const salaries =
-    bothHaveSalary(answers) ? [you, answers.partner] : [you]
+  const salaries = !hasSalaryStep(answers) ? [] : bothHaveSalary(answers) ? [you, answers.partner] : [you]
   const paid = salaries.filter((p) => (p.salary ?? 0) > 0)
   const items: (IncompleteItem | false)[] = [
     paid.some((p) => !p.taxWithheld) && {

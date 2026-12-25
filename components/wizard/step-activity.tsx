@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { Briefcase } from "lucide-react"
 import { Checkbox } from "@/components/ui/checkbox"
 import { OptionalAmounts } from "@/components/wizard/optional-amounts"
 import { PersonAmount, type PeopleProps } from "@/components/wizard/person-amounts"
@@ -14,14 +15,18 @@ import {
   type ActivityKind,
   type PersonFieldId,
 } from "@/lib/wizard/person-fields"
+import { YesNoChoice } from "@/components/wizard/yes-no-choice"
 import { cn } from "@/lib/utils"
+import type { YesNo } from "@/lib/wizard-store"
 
 interface StepActivityProps extends PeopleProps {
   taxYear: number | null
   onClear: (ids: PersonFieldId[]) => void
+  /** Asked here when self-employed is the main status. The amounts follow on the next page. */
+  salary: { value: YesNo; onChange: (value: YesNo) => void } | null
 }
 
-export function StepActivity({ taxYear, onClear, ...people }: StepActivityProps) {
+export function StepActivity({ taxYear, onClear, salary, ...people }: StepActivityProps) {
   const [opened, setOpened] = useState<string[]>([])
   const kinds = ACTIVITY_KINDS.filter((kind) => people.partner || !kind.isHelper)
   const isOpen = ({ id, fields }: ActivityKind) =>
@@ -96,6 +101,21 @@ export function StepActivity({ taxYear, onClear, ...people }: StepActivityProps)
       <div className="mt-10">
         <OptionalAmounts groups={[{ title: "Plus rare", fields: RARE_ACTIVITY_FIELDS }]} {...people} />
       </div>
+
+      {salary && (
+        <div className="mt-10 border-t border-border pt-8">
+          <h3 className="font-[family-name:var(--font-heading)] text-lg font-bold text-foreground">
+            {people.partner ? "Avez-vous, vous ou votre partenaire," : "Avez-vous"} aussi reçu un salaire, une pension ou une
+            allocation{taxYear ? ` en ${taxYear - 1}` : ""} ?
+          </h3>
+          <YesNoChoice
+            {...salary}
+            icon={Briefcase}
+            yes="Les montants sont demandés à la page suivante"
+            no="Uniquement des revenus d'indépendant"
+          />
+        </div>
+      )}
     </div>
   )
 }

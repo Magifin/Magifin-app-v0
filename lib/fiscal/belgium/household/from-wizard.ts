@@ -1,5 +1,5 @@
-import { bothHaveSalary, hasActivity, hasChildren, hasLegalPartner, isCouple, type IncomeBracket, type WizardAnswers } from "@/lib/wizard/answers"
-import { ACTIVITY_FIELDS, type PersonDetails, type PersonFieldId } from "@/lib/wizard/person-fields"
+import { bothHaveSalary, hasActivity, hasChildren, hasLegalPartner, hasSalaryStep, isCouple, type IncomeBracket, type WizardAnswers } from "@/lib/wizard/answers"
+import { ACTIVITY_FIELDS, PUBLIC_SERVANT_FIELD, SALARY_FIELDS, type PersonDetails, type PersonFieldId } from "@/lib/wizard/person-fields"
 import { firstPerson } from "@/lib/wizard/people"
 import type { HouseholdInput, PersonInput } from "./types"
 
@@ -52,17 +52,20 @@ const INCOME_FIELDS: PersonFieldId[] = [
 ]
 
 /** True when the salary comes from the range the person chose, not from an exact amount */
-const usesBracket = (answers: WizardAnswers) => !(answers.annualGrossIncome > 0) && answers.incomeBracket !== null
+const usesBracket = (answers: WizardAnswers) =>
+  answers.status !== "Independant" && !(answers.annualGrossIncome > 0) && answers.incomeBracket !== null
 
-/** The amounts of each person on the declaration */
+/** The amounts of each person on the declaration, without those of a page that is no longer asked */
 function detailsOf(answers: WizardAnswers): PersonDetails[] {
-  const details = detailsWithActivity(answers)
-  if (hasActivity(answers)) return details
-  const none = Object.fromEntries(ACTIVITY_FIELDS.map(({ id }) => [id, undefined]))
-  return details.map((d) => ({ ...d, ...none }))
+  const hidden = [
+    ...(hasActivity(answers) ? [] : ACTIVITY_FIELDS),
+    ...(hasSalaryStep(answers) ? [] : [...SALARY_FIELDS, PUBLIC_SERVANT_FIELD]),
+  ]
+  const none = Object.fromEntries(hidden.map(({ id }) => [id, undefined]))
+  return allDetailsOf(answers).map((d) => ({ ...d, ...none }))
 }
 
-function detailsWithActivity(answers: WizardAnswers): PersonDetails[] {
+function allDetailsOf(answers: WizardAnswers): PersonDetails[] {
   const you = firstPerson(answers)
   if (usesBracket(answers)) you.salary = BRACKET_MIDDLE[answers.incomeBracket!] * (1 - EMPLOYEE_CONTRIBUTION)
   if (!isCouple(answers)) return [you]

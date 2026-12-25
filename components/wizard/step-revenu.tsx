@@ -49,10 +49,10 @@ export function StepRevenu({
     <div>
       <StepHeading
         hint="Prenez la fiche fiscale 281.10 de votre employeur. Vous y trouverez ces trois montants."
-        title={isSelfEmployed ? "Avez-vous aussi un salaire ?" : "Votre salaire et les impôts déjà retenus"}
+        title="Votre salaire et les impôts déjà retenus"
         text={
           isSelfEmployed
-            ? "Sinon, laissez vide et continuez. Votre activité d'indépendant vient juste après."
+            ? "N'indiquez pas vos revenus d'indépendant ici. Pour une pension ou une allocation, remplissez seulement l'impôt déjà retenu : son montant vient à l'étape suivante."
             : "Plus vos montants sont exacts, plus l'estimation est précise."
         }
       />

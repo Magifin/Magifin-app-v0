@@ -26,14 +26,14 @@ const situations: {
   },
   {
     value: "Couple",
-    label: "En couple (un salaire)",
-    description: "Marié(e) ou cohabitant(e) légal(e), un seul salaire",
+    label: "En couple (un revenu)",
+    description: "Marié(e) ou cohabitant(e) légal(e), un seul de vous a un revenu",
     icon: Users,
   },
   {
     value: "CoupleDeuxRevenus",
-    label: "En couple (deux salaires)",
-    description: "Marié(e) ou cohabitant(e) légal(e), deux salaires",
+    label: "En couple (deux revenus)",
+    description: "Marié(e) ou cohabitant(e) légal(e), vous avez tous les deux un revenu",
     icon: UserPlus,
   },
   {

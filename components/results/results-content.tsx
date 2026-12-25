@@ -76,7 +76,7 @@ export function ResultsContent() {
     loading: taxLoading,
     error: taxError,
   } = useTaxResult(simulationId ? simulationAnswers : answers)
-  const isIncomeMissing = mapping?.status === "incomplete" && mapping.stepId === "revenu"
+  const isIncomeMissing = mapping?.status === "incomplete" && ["revenu", "activity"].includes(mapping.stepId)
   const savings = getSavings(taxResult)
   const missingParts = getMissingParts(taxResult)
   const taxWithheldMissing = getIncompleteItems(activeAnswers).some((item) => item.id === "tax_withheld")

@@ -63,6 +63,8 @@ export interface WizardAnswers {
   partner: PersonDetails
   /** Someone on the declaration also works as self-employed, next to another status */
   alsoSelfEmployed: boolean
+  /** Self-employed: someone on the declaration also has a salary, a pension or a benefit */
+  alsoSalary: YesNo
   /** Said to have had no income at all. Only counts while no income is filled in. */
   noIncome: boolean
   bothAged66: boolean
@@ -104,7 +106,12 @@ export function isCouple(answers: WizardAnswers): boolean {
 }
 
 export function bothHaveSalary(answers: WizardAnswers): boolean {
-  return isCouple(answers) && answers.householdSituation === "CoupleDeuxRevenus"
+  return isCouple(answers) && (answers.householdSituation === "CoupleDeuxRevenus" || answers.status === "Independant")
+}
+
+/** A self-employed person only sees the page about the salary after saying they have one */
+export function hasSalaryStep(answers: WizardAnswers): boolean {
+  return answers.status !== "Independant" || answers.alsoSalary === "Oui"
 }
 
 /** Someone on the declaration works as self-employed */
@@ -155,7 +162,7 @@ export const WIZARD_STEPS: WizardStep[] = [
   },
   { id: "status", title: "Statut professionnel", shortTitle: "Statut" },
   { id: "situation", title: "Situation du ménage", shortTitle: "Ménage" },
-  { id: "revenu", title: "Salaire et impôts retenus", shortTitle: "Salaire" },
+  { id: "revenu", title: "Salaire et impôts retenus", shortTitle: "Salaire", condition: hasSalaryStep },
   {
     id: "activity",
     title: "Activité d'indépendant",
@@ -224,6 +231,7 @@ export const defaultAnswers: WizardAnswers = {
   you: {},
   partner: {},
   alsoSelfEmployed: false,
+  alsoSalary: null,
   noIncome: false,
   bothAged66: false,
   marriedThisYear: false,
@@ -253,7 +261,11 @@ export function withDefaultAnswers(answers: Partial<WizardAnswers>): WizardAnswe
 
 // === Helper functions ===
 export function getAvailableSteps(answers: WizardAnswers): WizardStep[] {
-  return WIZARD_STEPS.filter((step) => !step.condition || step.condition(answers))
+  const steps = WIZARD_STEPS.filter((step) => !step.condition || step.condition(answers))
+  const salary = steps.find((step) => step.id === "revenu")
+  if (answers.status !== "Independant" || !salary) return steps
+  // The main activity comes first, then the salary
+  return steps.flatMap((step) => (step === salary ? [] : step.id === "activity" ? [step, salary] : [step]))
 }
 
 export function getStepIndex(stepId: string, answers: WizardAnswers): number {

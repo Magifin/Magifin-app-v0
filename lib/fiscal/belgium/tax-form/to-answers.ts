@@ -115,6 +115,9 @@ export function toImportedAnswers(
   if (has("you", ...activities) || has("partner", ...activities)) {
     if (!choices.status && has("you", ...activities)) choices.status = "Independant"
     else choices.alsoSelfEmployed = true
+    if (choices.status === "Independant") {
+      choices.alsoSalary = has("you", "taxWithheld") || has("partner", "salary", "taxWithheld") ? "Oui" : "Non"
+    }
     toCheck.push({
       stepId: "activity",
       message: "Activité d'indépendant : indiquez si vous avez commencé il y a 3 ans ou moins.",

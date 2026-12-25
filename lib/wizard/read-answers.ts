@@ -36,6 +36,7 @@ const CHOICES: Partial<Record<keyof WizardAnswers, readonly string[]>> = {
   mortgageInsuranceCategory: ["solde_restant_du", "other"],
   mortgageBorrowers: ["both", "you", "partner"],
   childcare: YES_NO,
+  alsoSalary: YES_NO,
   serviceVouchers: YES_NO,
   pensionSaving: YES_NO,
   hasMortgagePayments: YES_NO,

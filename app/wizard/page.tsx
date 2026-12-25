@@ -53,9 +53,15 @@ function WizardContent() {
   const searchParams = useSearchParams()
   const { state, setAnswer, goToStep, markStepComplete, resetWizard, setCompletedStepIds } = useWizard()
   const { user: authUser, profile, isLoading: authLoading } = useAuth()
-  const { answers, currentStepId, completedStepIds, editingSimulationId } = state
+  const { answers, completedStepIds, editingSimulationId } = state
 
   const availableSteps = getAvailableSteps(answers)
+  // A question can disappear after another answer changes, for example in a saved draft
+  const currentStepId = availableSteps.some((step) => step.id === state.currentStepId)
+    ? state.currentStepId
+    : state.currentStepId === "revenu"
+      ? "activity"
+      : "taxYear"
   const currentIndex = getStepIndex(currentStepId, answers)
   const totalSteps = availableSteps.length
   const people = peopleOf(answers, setAnswer)
@@ -139,7 +145,7 @@ function WizardContent() {
   // Check if required steps are complete for "View Results"
   const canViewResults = useMemo(() => {
     // Minimum required steps to show meaningful results
-    const requiredStepIds = ["region", "municipality", "status", "situation", "revenu"]
+    const requiredStepIds = ["region", "municipality", "status", "situation", "revenu", "activity"]
     const available = getAvailableSteps(answers).map((step) => step.id)
     return requiredStepIds.every((id) => !available.includes(id) || completedStepIds.includes(id))
   }, [completedStepIds, answers])
@@ -162,10 +168,11 @@ function WizardContent() {
       case "situation":
         return answers.householdSituation !== null
       case "revenu": // A pension or another income can still follow in the next step
-      case "activity":
       case "children":
       case "expenses":
         return true // Nothing to fill in is a valid answer
+      case "activity":
+        return answers.status !== "Independant" || answers.alsoSalary !== null
       case "otherIncome":
         return noIncome === null || noIncome.value
       case "childcare":
@@ -281,7 +288,17 @@ function WizardContent() {
           />
         )
       case "activity":
-        return <StepActivity {...people} taxYear={answers.taxYear} />
+        return (
+          <StepActivity
+            {...people}
+            taxYear={answers.taxYear}
+            salary={
+              answers.status === "Independant"
+                ? { value: answers.alsoSalary, onChange: (v) => setAnswer("alsoSalary", v) }
+                : null
+            }
+          />
+        )
       case "otherIncome":
         return <StepOtherIncome {...people} taxYear={answers.taxYear} noIncome={noIncome} />
       case "children":
