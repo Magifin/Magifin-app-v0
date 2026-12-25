@@ -97,6 +97,55 @@ describe("same result as Tax-Calc for the self-employed", () => {
     // Tax-Calc said 2,037.68 with the contribution (554.25) switched on, so 1,483.43 without it
     toPay(result, 1_483.43)
   })
+  it("shop owner with actual expenses", () => {
+    toPay(
+      compute([{ salary: 0, businessProfit: 70_000, businessContributions: 13_000, businessExpenses: 22_000 }]),
+      10_453.48,
+    )
+  })
+  it("consultant with actual expenses and payments in advance", () => {
+    const result = compute([
+      {
+        salary: 0,
+        professionIncome: 80_000,
+        professionContributions: 16_000,
+        professionExpenses: 25_000,
+        advancePayment1: 3_000,
+        advancePayment2: 3_000,
+        advancePayment3: 3_000,
+        advancePayment4: 3_000,
+      },
+    ])
+    expect(result.advanceSurcharge).toBe(0)
+    toPay(result, -195.35)
+  })
+  it("director with actual expenses", () => {
+    const result = compute([
+      {
+        salary: 0,
+        directorPay: 60_000,
+        directorContributions: 12_000,
+        directorExpenses: 5_000,
+        directorTaxWithheld: 10_000,
+      },
+    ])
+    expect(result.people[0].taxableIncome).toBeCloseTo(43_000, 2)
+    expect(result.advanceSurcharge).toBeCloseTo(212.54, 1)
+    // Tax-Calc adds the special contribution to a director by default: 4,473.80, of which 507.99
+    toPay(result, 3_965.81)
+  })
+  it("employee and self-employed partner with two children", () => {
+    const result = computeHouseholdTax({
+      filingYear: 2026,
+      people: [
+        { salary: 45_000, taxWithheld: 12_000, socialContributionWithheld: 400 },
+        { salary: 0, businessProfit: 50_000, businessContributions: 9_000, businessExpenses: 15_000 },
+      ],
+      children: { count: 2 },
+      municipalRate: 0.08,
+    })
+    toPay(result, 3_767.56)
+  })
   it("couple, one helps the other: the maximum counts the partner's own income", () => {
     const result = compute([
       { salary: 0, businessProfit: 60_000, businessContributions: 12_000, helperPaid: 12_000 },
