@@ -2,26 +2,30 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { AlertCircle, CheckCircle2, Loader2, ShieldCheck } from "lucide-react"
+import { AlertCircle, CheckCircle2, ExternalLink, Loader2, ShieldCheck } from "lucide-react"
 import { PdfDropzone } from "@/components/documents/pdf-dropzone"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { AmountInput } from "@/components/wizard/amount-input"
 import { formatAmount } from "@/lib/amount"
 import type { DocumentCategory } from "@/lib/documents"
+import { MYMINFIN_URL } from "@/lib/myminfin"
+import { getIncompleteItems } from "@/lib/optimisations"
 import { requestJson } from "@/lib/request-json"
 import { buildResumeUrl } from "@/lib/resume-url"
 import type { Simulation } from "@/lib/supabase/types"
-import { readCertificatePdf } from "@/lib/tax-form/read-pdf"
+import { readCertificateFile, TaxReturnError } from "@/lib/tax-form/read-pdf"
 import { wizardStore } from "@/lib/wizard-store"
 import { isCouple, withDefaultAnswers } from "@/lib/wizard/answers"
 import {
   addCertificate,
+  certificateStep,
   currentAmount,
   defaultMode,
   isAlreadyCounted,
   newAmount,
   type Certificate,
+  type CertificateAmount,
   type CertificateMode,
   type CertificateOwner,
 } from "@/lib/wizard/certificate"
@@ -64,9 +68,11 @@ function Choice<T extends string>({ legend, options, value, onChange }: ChoicePr
   )
 }
 
+const LINK = "text-sm font-medium text-primary underline-offset-4 hover:underline"
+
 const Warning = ({ children }: { children: React.ReactNode }) => (
-  <p className="flex items-start gap-2 rounded-lg border border-accent/40 bg-accent/5 p-3 text-sm text-foreground">
-    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+  <p className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
+    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
     <span>{children}</span>
   </p>
 )
@@ -75,13 +81,17 @@ interface CertificateDialogProps {
   simulation: Simulation
   onClose: () => void
   onSaved: (simulation: Simulation) => void
-  /** Keeps a copy of the PDF in the user's documents */
+  /** Keeps a copy of the file in the user's documents */
   onKeep: (file: File, category: DocumentCategory, year: number | null) => Promise<void>
 }
 
 /** Reads one tax certificate, shows its amounts, and adds them to the simulation after a check */
 export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: CertificateDialogProps) {
   const [file, setFile] = useState<File | null>(null)
+  /** Amounts that were not found, or not read with certainty */
+  const [toComplete, setToComplete] = useState<Set<string>>(new Set())
+  const [isScan, setIsScan] = useState(false)
+  const [isTaxReturn, setIsTaxReturn] = useState(false)
   const [isKept, setIsKept] = useState(false)
   const [certificate, setCertificate] = useState<Certificate | null>(null)
   const [owner, setOwner] = useState<CertificateOwner | null>(null)
@@ -108,7 +118,15 @@ export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: Cert
 
   const read = (chosen: File) =>
     run(async () => {
-      setCertificate(await requestJson<Certificate>("/api/certificate", "POST", await readCertificatePdf(chosen)))
+      setIsTaxReturn(false)
+      const { content, isScan: isImage } = await readCertificateFile(chosen).catch((e) => {
+        setIsTaxReturn(e instanceof TaxReturnError)
+        throw e
+      })
+      const read = await requestJson<Certificate>("/api/certificate", "POST", content)
+      setCertificate(read)
+      setToComplete(new Set(read.amounts.filter((amount) => amount.value === null).map((amount) => amount.id)))
+      setIsScan(isImage)
       setFile(chosen)
       setIsKept(false)
       setOwner(couple ? null : "you")
@@ -120,7 +138,12 @@ export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: Cert
 
   const save = () =>
     run(async () => {
-      if (!certificate || !owner || !mode) return
+      if (!certificate) return
+      if (!owner) throw new Error("Choisissez d'abord à qui est cette fiche.")
+      if (!mode) throw new Error("Choisissez d'abord : remplacer le montant de votre simulation, ou l'ajouter.")
+      if (certificate.amounts.every((amount) => amount.value === null)) {
+        throw new Error("Indiquez au moins un montant. Vous le trouvez sur votre document.")
+      }
       const { simulation: saved } = await requestJson<{ simulation: Simulation }>("/api/simulations/save", "POST", {
         simulation_id: simulation.id,
         saved_at: simulation.updated_at,
@@ -142,6 +165,61 @@ export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: Cert
       await onKeep(file, category, certificate.year ?? incomeYear)
       setIsKept(true)
     }, "La copie n'a pas été gardée.")
+
+  const setAmount = (id: string, value: number | null) =>
+    setCertificate(
+      certificate && {
+        ...certificate,
+        amounts: certificate.amounts.map((amount) => (amount.id === id ? { ...amount, value } : amount)),
+      },
+    )
+
+  const openFile = () => {
+    if (!file) return
+    const url = URL.createObjectURL(file)
+    window.open(url, "_blank", "noopener")
+    setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  }
+
+  const found = certificate?.amounts.filter((amount) => !toComplete.has(amount.id)) ?? []
+  const open = certificate?.amounts.filter((amount) => toComplete.has(amount.id)) ?? []
+  const amountRow = (amount: CertificateAmount) => {
+    const current = owner ? currentAmount(answers, owner, amount.id) : undefined
+    return (
+      <div key={amount.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+        <div className="min-w-0 flex-1 basis-40">
+          <p className="text-sm font-medium text-foreground">{amount.label}</p>
+          {mode && current !== undefined && amount.value !== null && (
+            <p className="text-xs text-muted-foreground">
+              Dans votre simulation : {formatAmount(current)} €, puis {formatAmount(newAmount(current, amount.value, mode))} €
+            </p>
+          )}
+          {amount.candidates.length > 0 && (
+            <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              Peut-être :
+              {amount.candidates.map((candidate) => (
+                <button
+                  key={candidate}
+                  type="button"
+                  onClick={() => setAmount(amount.id, candidate)}
+                  className="rounded-md border border-border px-2 py-1 font-medium text-foreground hover:border-primary"
+                >
+                  {formatAmount(candidate)} €
+                </button>
+              ))}
+            </p>
+          )}
+        </div>
+        <AmountInput
+          value={amount.value ?? undefined}
+          onChange={(value) => setAmount(amount.id, value ?? null)}
+          aria-label={amount.label}
+        />
+      </div>
+    )
+  }
+
+  const incomplete = isSaved ? getIncompleteItems(simulation.wizard_answers) : []
 
   const failure = error && (
     <p role="alert" className="text-sm text-destructive">
@@ -174,6 +252,20 @@ export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: Cert
               </Button>
             )}
             {failure}
+            {incomplete.length > 0 && (
+              <div>
+                <p className="text-sm font-medium text-foreground">Encore à compléter dans le questionnaire :</p>
+                <ul className="mt-2 space-y-1">
+                  {incomplete.map((item) => (
+                    <li key={item.id}>
+                      <Link href={buildResumeUrl(item.stepId, simulation.id)} className={LINK}>
+                        {item.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <DialogFooter>
               <Button
                 variant="outline"
@@ -194,12 +286,24 @@ export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: Cert
             <DialogHeader>
               <DialogTitle>Lire une fiche fiscale</DialogTitle>
               <DialogDescription>
-                Choisissez la fiche annuelle en PDF : salaire (281.10), pension (281.11), mutuelle (281.12), chômage
+                Choisissez la fiche annuelle, en PDF ou en photo : salaire (281.10), pension (281.11), mutuelle (281.12), chômage
                 (281.13), indemnités, dirigeant (281.20) ou épargne pension (281.60).
               </DialogDescription>
             </DialogHeader>
-            <PdfDropzone label="Votre fiche fiscale en PDF" isReading={isBusy} onFile={read} />
+            <PdfDropzone label="Votre fiche fiscale" isReading={isBusy} onFile={read} withPhotos />
             {failure}
+            {error && (
+              <p className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+                {isTaxReturn && (
+                  <Link href="/import" className={LINK}>
+                    Lire ma déclaration
+                  </Link>
+                )}
+                <Link href={buildResumeUrl("revenu", simulation.id)} className={LINK}>
+                  Indiquer les montants moi-même
+                </Link>
+              </p>
+            )}
             <p className="flex items-start gap-2 text-sm text-muted-foreground">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
               La lecture se fait sur votre appareil. Seuls les montants, le type de fiche et l&apos;année sont envoyés à
@@ -208,10 +312,10 @@ export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: Cert
             <p className="text-sm text-muted-foreground">
               Vos fiches sont aussi sur{" "}
               <a
-                href="https://www.myminfin.be"
+                href={MYMINFIN_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-medium text-primary underline-offset-4 hover:underline"
+                className={LINK}
               >
                 MyMinfin
               </a>
@@ -239,9 +343,13 @@ export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: Cert
               <Warning>Nous n&apos;avons pas trouvé l&apos;année. Vérifiez qu&apos;il s&apos;agit de {incomeYear}.</Warning>
             )}
 
-            {!certificate.amounts.some((amount) => amount.id === certificate.mainId) && (
-              <Warning>Le montant principal de cette fiche n&apos;a pas été trouvé. Vérifiez votre document.</Warning>
+            {isScan && (
+              <Warning>Ces montants viennent d&apos;une image. Comparez chaque chiffre avec votre document.</Warning>
             )}
+            <Button variant="outline" size="sm" onClick={openFile} className="justify-self-start">
+              <ExternalLink className="mr-2 h-4 w-4" />
+              Ouvrir mon document
+            </Button>
 
             {couple && (
               <Choice
@@ -274,51 +382,38 @@ export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: Cert
               </>
             )}
 
-            <div className="divide-y divide-border">
-              {certificate.amounts.map((amount) => {
-                const current = owner ? currentAmount(answers, owner, amount.id) : undefined
-                return (
-                  <div key={amount.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                    <div className="min-w-0 flex-1 basis-40">
-                      <p className="text-sm font-medium text-foreground">{amount.label}</p>
-                      {mode && current !== undefined && (
-                        <p className="text-xs text-muted-foreground">
-                          Dans votre simulation : {formatAmount(current)} €, puis{" "}
-                          {formatAmount(newAmount(current, amount.value, mode))} €
-                        </p>
-                      )}
-                    </div>
-                    <AmountInput
-                      value={amount.value}
-                      onChange={(value) =>
-                        setCertificate({
-                          ...certificate,
-                          amounts: certificate.amounts.map((other) =>
-                            other.id === amount.id ? { ...other, value: value ?? 0 } : other,
-                          ),
-                        })
-                      }
-                      aria-label={amount.label}
-                    />
-                  </div>
-                )
-              })}
-            </div>
+            {found.length > 0 && (
+              <section>
+                <h3 className="text-sm font-semibold text-foreground">Lus sur votre fiche, à vérifier</h3>
+                <div className="divide-y divide-border">{found.map(amountRow)}</div>
+              </section>
+            )}
+            {open.length > 0 && (
+              <section>
+                <h3 className="text-sm font-semibold text-foreground">À compléter</h3>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Nous n&apos;avons pas lu ces montants avec certitude. Laissez vide ce qui n&apos;est pas sur votre fiche.
+                </p>
+                <div className="divide-y divide-border">{open.map(amountRow)}</div>
+              </section>
+            )}
+            <p className="text-xs text-muted-foreground">
+              Un autre montant sur votre fiche ?{" "}
+              <Link href={buildResumeUrl(certificateStep(certificate), simulation.id)} className={cn(LINK, "text-xs")}>
+                Ouvrir le questionnaire
+              </Link>
+            </p>
 
-            {mode === "replace" && certificate.amounts.some((amount) => amount.id === "taxWithheld") && (
+            {mode === "replace" && certificate.amounts.some((amount) => amount.id === "taxWithheld" && amount.value !== null) && (
               <p className="text-xs text-muted-foreground">
                 Vous avez aussi une autre fiche, par exemple de pension ou de chômage ? Ajoutez ici son précompte
                 professionnel : il se trouve dans le même total.
               </p>
             )}
-            {(certificate.unsure > 0 || certificate.notRead.length > 0) && (
+            {certificate.notRead.length > 0 && (
               <Warning>
-                {certificate.unsure > 0 &&
-                  "Certains montants n'ont pas pu être lus avec certitude. Complétez-les dans le questionnaire. "}
-                {certificate.notRead.length > 0 &&
-                  `Magifin ne reprend pas encore ces montants de la fiche : ${certificate.notRead
-                    .map((value) => `${formatAmount(value)} €`)
-                    .join(", ")}.`}
+                Magifin ne reprend pas encore ces montants de la fiche :{" "}
+                {certificate.notRead.map((value) => `${formatAmount(value)} €`).join(", ")}.
               </Warning>
             )}
             {failure}
@@ -326,20 +421,12 @@ export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: Cert
               <Button variant="ghost" onClick={() => setCertificate(null)} disabled={isBusy}>
                 Autre document
               </Button>
-              <Button onClick={save} disabled={!mode || isBusy || certificate.amounts.length === 0}>
+              <Button onClick={save} disabled={isBusy}>
                 {isBusy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Ajouter à ma simulation
               </Button>
             </DialogFooter>
           </>
-        )}
-        {isSaved && certificate?.mainId === "directorPay" && (
-          <Link
-            href={buildResumeUrl("activity", simulation.id)}
-            className="text-sm font-medium text-primary underline-offset-4 hover:underline"
-          >
-            Vérifier votre statut social de dirigeant
-          </Link>
         )}
       </DialogContent>
     </Dialog>

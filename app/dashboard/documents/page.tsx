@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react"
 import Link from "next/link"
 import { AlertCircle, CheckCircle2, FileSearch, FileText, Folder, ShieldCheck } from "lucide-react"
+import { AdvantageHints } from "@/components/documents/advantage-hints"
 import { CertificateDialog } from "@/components/documents/certificate-dialog"
 import { MyFiles } from "@/components/documents/my-files"
 import { DashboardHeader } from "@/components/dashboard/header"
@@ -41,6 +42,11 @@ function Section({ title, text, children }: { title: string; text: string; child
   )
 }
 
+/** What a category holds, when the answers ask for nothing in it */
+const Nothing = ({ children }: { children: ReactNode }) => (
+  <p className="rounded-xl border border-dashed border-border p-5 text-sm text-muted-foreground">{children}</p>
+)
+
 interface RowProps {
   icon: typeof FileText
   name: string
@@ -68,6 +74,8 @@ export default function DocumentsPage() {
   const documents = simulation ? getNeededDocuments(simulation.wizard_answers) : []
   const proofs = simulation ? getProofs(simulation.wizard_answers) : []
 
+  const isEmpty = !loading && !failed && !simulation
+
   const row = (doc: NeededDocument) => {
     const Icon = doc.filledIn ? CheckCircle2 : AlertCircle
     return (
@@ -87,9 +95,9 @@ export default function DocumentsPage() {
               variant="outline"
               size="sm"
               onClick={() => setIsReaderOpen(true)}
-              aria-label={`Lire le PDF : ${doc.name}`}
+              aria-label={`Lire la fiche : ${doc.name}`}
             >
-              Lire le PDF
+              Lire la fiche
             </Button>
           )}
           {!doc.filledIn && (
@@ -125,7 +133,7 @@ export default function DocumentsPage() {
           Vos documents n&apos;ont pas pu être chargés. Rechargez la page pour réessayer.
         </p>
       )}
-      {!loading && !failed && !simulation && (
+      {isEmpty && (
         <div className="mb-10 rounded-2xl border border-border bg-card p-8 text-center">
           <p className="text-sm text-muted-foreground">
             La liste dépend de vos réponses. Commencez une simulation pour la voir.
@@ -143,32 +151,48 @@ export default function DocumentsPage() {
             <div className="min-w-0 flex-1 basis-56">
               <p className="font-semibold text-foreground">Ne recopiez pas vos fiches fiscales</p>
               <p className="mt-1 text-sm text-muted-foreground">
-                Magifin lit les montants dans votre PDF. Vous les vérifiez, puis ils s&apos;ajoutent à votre simulation.
+                Magifin lit les montants dans votre PDF ou votre photo. Vous les vérifiez, puis ils s&apos;ajoutent à votre simulation.
               </p>
             </div>
             <Button onClick={() => setIsReaderOpen(true)}>Lire une fiche</Button>
           </div>
 
-          {income.length > 0 && (
-            <Section title="Vos revenus" text="Les fiches reçues de votre employeur, de votre caisse ou de votre société.">
-              {income.map(row)}
-            </Section>
-          )}
-          {advantages.length > 0 && (
-            <Section title="Vos avantages fiscaux" text="Les attestations des dépenses qui réduisent votre impôt.">
-              {advantages.map(row)}
-            </Section>
-          )}
-          {proofs.length > 0 && (
-            <Section
-              title="Vos preuves"
-              text="À ne pas envoyer avec la déclaration, mais à montrer si l'administration les demande."
-            >
-              {proofs.map((proof) => (
-                <Row key={proof.id} icon={ShieldCheck} name={proof.name} text={proof.text} />
-              ))}
-            </Section>
-          )}
+        </div>
+      )}
+
+      {(simulation || isEmpty) && (
+        <div className="mb-10 flex flex-col gap-10">
+          <Section title="Vos revenus" text="Les fiches reçues de votre employeur, de votre caisse ou de votre société.">
+            {income.length > 0 ? (
+              income.map(row)
+            ) : (
+              <Nothing>Par exemple votre fiche de salaire 281.10 ou de pension 281.11.</Nothing>
+            )}
+          </Section>
+          <Section title="Vos avantages fiscaux" text="Les attestations des dépenses qui réduisent votre impôt.">
+            {advantages.length > 0 ? (
+              advantages.map(row)
+            ) : (
+              <Nothing>
+                {simulation && "Rien à prévoir selon vos réponses. "}
+                Par exemple une attestation de garde d&apos;enfants, d&apos;épargne pension, de titres-services ou de don.
+              </Nothing>
+            )}
+            {simulation && <AdvantageHints simulation={simulation} />}
+          </Section>
+          <Section
+            title="Vos preuves"
+            text="À ne pas envoyer avec la déclaration, mais à montrer si l'administration les demande."
+          >
+            {proofs.length > 0 ? (
+              proofs.map((proof) => <Row key={proof.id} icon={ShieldCheck} name={proof.name} text={proof.text} />)
+            ) : (
+              <Nothing>
+                {simulation && "Rien à prévoir selon vos réponses. "}
+                Par exemple les factures de vos frais réels, un contrat de prêt ou un jugement de pension alimentaire.
+              </Nothing>
+            )}
+          </Section>
           <Section title="Autres documents" text="Utiles pour préparer votre déclaration ou pour s'y retrouver plus tard.">
             {OTHER_DOCUMENTS.map(({ name, text }) => (
               <Row key={name} icon={Folder} name={name} text={text} />

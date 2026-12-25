@@ -1,25 +1,29 @@
 import { extractTaxForm, type PlacedText, type TaxFormContent } from "./extract"
-import { extractCertificate, type CertificateContent } from "./extract-certificate"
+import { extractCertificate, extractScannedCertificate, isTaxReturn, type CertificateContent } from "./extract-certificate"
+import { recognisePages, SCAN_SIZE } from "./recognise-text"
 
 /** A document that can't be used, with a message for the user */
 export class TaxFormError extends Error {}
 
 const MAX_BYTES = 20 * 1024 * 1024
+/** A certificate has one or two pages. Reading a page of a scan takes a few seconds. */
+const MAX_SCANNED_PAGES = 3
 
-interface Messages {
-  /** Completes "choose the PDF ..." */
-  source: string
-  nothingFound: string
+async function readBytes(file: File): Promise<Uint8Array> {
+  if (file.size > MAX_BYTES) throw new TaxFormError("Ce fichier est trop lourd. Le maximum est de 20 Mo.")
+  return new Uint8Array(await file.arrayBuffer())
 }
 
-/** Reads a PDF in the browser. The file is not sent anywhere. */
-async function readPdf<T>(file: File, extract: (pages: PlacedText[][]) => T | null, messages: Messages): Promise<T> {
-  if (file.size > MAX_BYTES) throw new TaxFormError("Ce fichier est trop lourd. Le maximum est de 20 Mo.")
-  const data = new Uint8Array(await file.arrayBuffer())
-  if (!new TextDecoder("latin1").decode(data.subarray(0, 1024)).includes("%PDF-")) {
-    throw new TaxFormError(`Ce fichier n'est pas un PDF. Choisissez le PDF ${messages.source}.`)
-  }
+const isPdf = (data: Uint8Array) => new TextDecoder("latin1").decode(data.subarray(0, 1024)).includes("%PDF-")
 
+interface PdfContent {
+  pages: PlacedText[][]
+  /** The first pages as images, for a scan */
+  render: () => Promise<HTMLCanvasElement[]>
+}
+
+/** Opens a PDF in the browser. The file is not sent anywhere. */
+async function withPdf<T>(data: Uint8Array, source: string, onOpen: (pdf: PdfContent) => T | Promise<T>): Promise<T> {
   const { getDocument, GlobalWorkerOptions } = await import("pdfjs-dist/legacy/build/pdf.mjs")
   GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/legacy/build/pdf.worker.min.mjs", import.meta.url).toString()
   const task = getDocument({ data, verbosity: 0 })
@@ -34,35 +38,98 @@ async function readPdf<T>(file: File, extract: (pages: PlacedText[][]) => T | nu
         ),
       )
     }
-    const content = extract(pages)
-    if (content) return content
-    const hasText = pages.flat().some(({ text }) => text.trim())
-    throw new TaxFormError(
-      hasText
-        ? messages.nothingFound
-        : `Ce document est une image. Magifin ne lit pas encore les scans et les photos : choisissez le PDF ${messages.source}.`,
-    )
+    const render = async () => {
+      const canvases = []
+      for (let number = 1; number <= Math.min(document.numPages, MAX_SCANNED_PAGES); number++) {
+        const page = await document.getPage(number)
+        const { width, height } = page.getViewport({ scale: 1 })
+        const viewport = page.getViewport({ scale: SCAN_SIZE / Math.max(width, height) })
+        const canvas = window.document.createElement("canvas")
+        canvas.width = Math.round(viewport.width)
+        canvas.height = Math.round(viewport.height)
+        await page.render({ canvas, viewport }).promise
+        canvases.push(canvas)
+      }
+      return canvases
+    }
+    return await onOpen({ pages, render })
   } catch (error) {
     if (error instanceof TaxFormError) throw error
     if (error instanceof Error && error.name === "PasswordException") {
       throw new TaxFormError("Ce PDF est protégé par un mot de passe. Enregistrez-le sans mot de passe, puis réessayez.")
     }
-    throw new TaxFormError(`Ce PDF n'a pas pu être lu. Choisissez à nouveau le PDF ${messages.source}, puis réessayez.`)
+    throw new TaxFormError(`Ce PDF n'a pas pu être lu. Choisissez à nouveau le PDF ${source}, puis réessayez.`)
   } finally {
     await task.destroy()
   }
 }
 
-export const readTaxFormPdf = (file: File): Promise<TaxFormContent> =>
-  readPdf(file, extractTaxForm, {
-    source: "téléchargé sur MyMinfin",
-    nothingFound:
-      "Nous n'avons trouvé aucun montant de déclaration dans ce document. Vérifiez que vous avez choisi le bon fichier.",
-  })
+const hasText = (pages: PlacedText[][]) => pages.flat().some(({ text }) => text.trim())
 
-export const readCertificatePdf = (file: File): Promise<CertificateContent> =>
-  readPdf(file, extractCertificate, {
-    source: "reçu de votre employeur, ou téléchargé sur MyMinfin",
-    nothingFound:
-      "Ce document n'est pas une fiche fiscale. Son titre contient normalement « 281 », par exemple 281.10 pour un salaire. Une fiche de paie du mois ne suffit pas.",
+export async function readTaxFormPdf(file: File): Promise<TaxFormContent> {
+  const source = "téléchargé sur MyMinfin"
+  const data = await readBytes(file)
+  if (!isPdf(data)) throw new TaxFormError(`Ce fichier n'est pas un PDF. Choisissez le PDF ${source}.`)
+  return withPdf(data, source, ({ pages }) => {
+    const content = extractTaxForm(pages)
+    if (content) return content
+    throw new TaxFormError(
+      hasText(pages)
+        ? "Nous n'avons trouvé aucun montant de déclaration dans ce document. Vérifiez que vous avez choisi le bon fichier."
+        : `Ce document est une image. Une déclaration a trop de pages et de cases pour être lue ainsi : choisissez le PDF ${source}.`,
+    )
   })
+}
+
+const NOT_A_CERTIFICATE =
+  "Ce document n'est pas une fiche fiscale. Son titre contient normalement « 281 », par exemple 281.10 pour un salaire. Une fiche de paie du mois ne suffit pas."
+
+/** A tax return was chosen where a certificate is expected */
+export class TaxReturnError extends TaxFormError {
+  constructor() {
+    super("Ce document est une déclaration, pas une fiche fiscale. Magifin la lit sur une autre page.")
+  }
+}
+
+export interface ReadCertificate {
+  content: CertificateContent
+  /** Read from an image, where a digit can be wrong */
+  isScan: boolean
+}
+
+async function readScan(pictures: (HTMLCanvasElement | ImageBitmap)[]): Promise<ReadCertificate> {
+  const readings = await recognisePages(pictures).catch(() => {
+    throw new TaxFormError("Cette image n'a pas pu être lue. Vérifiez votre connexion, puis réessayez.")
+  })
+  if (readings.some(isTaxReturn)) throw new TaxReturnError()
+  const content = extractScannedCertificate(...readings)
+  if (!content) {
+    throw new TaxFormError(
+      "Nous n'avons pas reconnu de fiche fiscale sur cette image. Prenez la page entière, bien droite et bien éclairée. Une fiche de paie du mois ne suffit pas.",
+    )
+  }
+  return { content, isScan: true }
+}
+
+/** Reads a certificate from a PDF, a scan or a photo */
+export async function readCertificateFile(file: File): Promise<ReadCertificate> {
+  const data = await readBytes(file)
+  if (isPdf(data)) {
+    return withPdf(data, "reçu de votre employeur, ou téléchargé sur MyMinfin", async ({ pages, render }) => {
+      if (!hasText(pages)) return readScan(await render())
+      if (isTaxReturn(pages)) throw new TaxReturnError()
+      const content = extractCertificate(pages)
+      if (!content) throw new TaxFormError(NOT_A_CERTIFICATE)
+      return { content, isScan: false }
+    })
+  }
+  // Also turns a photo the right way up
+  const picture = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => {
+    throw new TaxFormError("Ce fichier n'a pas pu être ouvert. Choisissez un PDF, ou une photo en JPG ou PNG.")
+  })
+  try {
+    return await readScan([picture])
+  } finally {
+    picture.close()
+  }
+}

@@ -1,5 +1,5 @@
 import type { CertificateContent } from "@/lib/tax-form/extract-certificate"
-import type { Certificate } from "@/lib/wizard/certificate"
+import type { Certificate, CertificateAmount } from "@/lib/wizard/certificate"
 import {
   ACTIVITY_FIELDS,
   OTHER_INCOME_GROUPS,
@@ -96,24 +96,32 @@ const FIELDS = [
   { ...PENSION_FIELD, label: "Épargne pension" },
 ]
 
-/** The amount next to each code. A code with two different amounts is left out. */
+/** Printed on nearly every certificate, so asked when they were not found */
+const USUAL: PersonFieldId[] = ["taxWithheld", "socialContributionWithheld", "directorTaxWithheld", "directorContributions"]
+
+/** The amount next to each code, or the possible amounts when there is a doubt */
 function readSide(rows: CertificateContent["rows"], side: "left" | "right", known: Set<number>) {
-  const values = new Map<number, number>()
-  const unsure = new Set<number>()
+  const found = new Map<number, { sure: Set<number>; doubtful: Set<number> }>()
   for (const row of rows) {
     const code = row[side]
     if (code === null || !known.has(code)) continue
-    // The same certificate is often printed twice in one file
-    if (values.has(code) && values.get(code) !== row.amount) unsure.add(code)
-    values.set(code, row.amount)
+    const amounts = found.get(code) ?? { sure: new Set(), doubtful: new Set() }
+    amounts[row.isSure ? "sure" : "doubtful"].add(row.amount)
+    found.set(code, amounts)
   }
-  for (const code of unsure) values.delete(code)
-  return { values, unsure: unsure.size, found: values.size + unsure.size }
+  const values = new Map<number, number>()
+  const candidates = new Map<number, number[]>()
+  for (const [code, { sure, doubtful }] of found) {
+    // The same certificate is often printed twice in one file
+    if (sure.size === 1) values.set(code, [...sure][0])
+    else candidates.set(code, [...(sure.size ? sure : doubtful)])
+  }
+  return { values, candidates, found: found.size }
 }
 
 export type CertificateReading = { certificate: Certificate } | { error: string }
 
-/** Never guesses: what is not clear is left for the person to fill in */
+/** Never guesses: an amount that is not clear stays empty, for the person to fill in */
 export function toCertificate({ kind, year, rows }: CertificateContent): CertificateReading {
   const rules = CERTIFICATES[kind]
   if (!rules) {
@@ -124,28 +132,30 @@ export function toCertificate({ kind, year, rows }: CertificateContent): Certifi
   const right = readSide(rows, "right", known)
   const [best, other] = left.found >= right.found ? [left, right] : [right, left]
   const isSame = [...best.values].every(([code, amount]) => other.values.get(code) === amount)
-  const isClear = best.found > other.found || (best.found > 0 && isSame)
-  if (!isClear) {
-    return {
-      error: `Nous avons reconnu votre document (${rules.name}), mais pas ses montants. Indiquez-les dans le questionnaire.`,
-    }
-  }
+  const isClear = best.found > other.found || isSame
+  const { values, candidates } = isClear ? best : readSide([], "left", known)
 
-  const amounts = (Object.entries(rules.codes) as [PersonFieldId, number[]][]).flatMap(([id, codes]) => {
-    const filled = codes.filter((code) => best.values.has(code))
-    const value = Math.round(filled.reduce((sum, code) => sum + best.values.get(code)!, 0) * 100) / 100
-    // Zero withheld is an answer. Any other zero is an empty line.
-    if (!filled.length || (value === 0 && id !== "socialContributionWithheld")) return []
-    return [{ id, label: FIELDS.find((field) => field.id === id)!.label, value }]
+  const mainId = Object.keys(rules.codes)[0] as PersonFieldId
+  const amounts: CertificateAmount[] = (Object.entries(rules.codes) as [PersonFieldId, number[]][]).flatMap(([id, codes]): CertificateAmount[] => {
+    const { label } = FIELDS.find((field) => field.id === id)!
+    const isUsual = id === mainId || USUAL.includes(id)
+    const filled = codes.filter((code) => values.has(code))
+    const doubtful = codes.filter((code) => candidates.has(code))
+    if (doubtful.length) {
+      const isAlone = doubtful.length === 1 && !filled.length
+      return [{ id, label, value: null, candidates: isAlone ? candidates.get(doubtful[0])!.slice(0, 3) : [] }]
+    }
+    const value = filled.length ? Math.round(filled.reduce((sum, code) => sum + values.get(code)!, 0) * 100) / 100 : null
+    // Any other zero is an empty line
+    return value || isUsual ? [{ id, label, value, candidates: [] }] : []
   })
   return {
     certificate: {
       name: rules.name,
       year,
-      mainId: Object.keys(rules.codes)[0] as PersonFieldId,
+      mainId,
       amounts,
-      notRead: (rules.notRead ?? []).flatMap((code) => best.values.get(code) || []),
-      unsure: best.unsure,
+      notRead: (rules.notRead ?? []).flatMap((code) => values.get(code) || []),
     },
   }
 }

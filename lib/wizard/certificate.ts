@@ -7,7 +7,10 @@ import type { PersonFieldId } from "@/lib/wizard/person-fields"
 export interface CertificateAmount {
   id: PersonFieldId
   label: string
-  value: number
+  /** Null when it was not found, or not read with certainty */
+  value: number | null
+  /** What it probably is, for the person to choose from */
+  candidates: number[]
 }
 
 export interface Certificate {
@@ -19,8 +22,6 @@ export interface Certificate {
   amounts: CertificateAmount[]
   /** Amounts that Magifin does not use yet */
   notRead: number[]
-  /** How many amounts could not be read with certainty */
-  unsure: number
 }
 
 export type CertificateOwner = "you" | "partner"
@@ -46,13 +47,20 @@ export function defaultMode(answers: WizardAnswers, owner: CertificateOwner, cer
 /** The certificate was probably added before */
 export function isAlreadyCounted(answers: WizardAnswers, owner: CertificateOwner, { mainId, amounts }: Certificate): boolean {
   const main = amounts.find((amount) => amount.id === mainId)
-  return main !== undefined && currentAmount(answers, owner, mainId) === main.value
+  return main !== undefined && main.value !== null && currentAmount(answers, owner, mainId) === main.value
 }
 
 export const newAmount = (current: number | undefined, value: number, mode: CertificateMode) =>
   mode === "add" ? Math.round(((current ?? 0) + value) * 100) / 100 : value
 
-/** The answers with the certificate in them. Opens the questions that the amounts belong to. */
+/** Question with the amounts of this certificate */
+export function certificateStep({ mainId }: Certificate): string {
+  if (mainId === "salary") return "revenu"
+  if (mainId === "directorPay") return "activity"
+  return mainId === "pensionSavings" ? "pension" : "otherIncome"
+}
+
+/** The answers with the certificate in them. An amount without a value changes nothing. Opens the questions that the amounts belong to. */
 export function addCertificate(
   answers: WizardAnswers,
   amounts: CertificateAmount[],
@@ -64,9 +72,11 @@ export function addCertificate(
     next[key] = value
   })
   const change = owner === "you" ? people.onYouChange : people.onPartnerChange
-  for (const { id, value } of amounts) change(id, newAmount(currentAmount(answers, owner, id), value, mode))
+  for (const { id, value } of amounts) {
+    if (value !== null) change(id, newAmount(currentAmount(answers, owner, id), value, mode))
+  }
 
-  const has = (...ids: PersonFieldId[]) => amounts.some(({ id, value }) => ids.includes(id) && value > 0)
+  const has = (...ids: PersonFieldId[]) => amounts.some(({ id, value }) => ids.includes(id) && (value ?? 0) > 0)
   if (has("directorPay")) {
     if (next.status !== "Independant") next.alsoSelfEmployed = true
     // Only withheld under the social security of employees

@@ -5,6 +5,7 @@ import Link from "next/link"
 import { ExternalLink, ShieldCheck } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { PdfDropzone } from "@/components/documents/pdf-dropzone"
+import { MYMINFIN_URL } from "@/lib/myminfin"
 import { requestJson } from "@/lib/request-json"
 import { readTaxFormPdf } from "@/lib/tax-form/read-pdf"
 import type { ImportedAnswers } from "@/lib/wizard/import"
@@ -80,7 +81,7 @@ export function ChooseDocument({ onRead }: { onRead: (imported: ImportedAnswers)
               <p className="mt-0.5 text-sm text-muted-foreground">{text}</p>
               {index === 0 && (
                 <Button variant="outline" size="sm" className="mt-3" asChild>
-                  <a href="https://www.myminfin.be" target="_blank" rel="noopener noreferrer">
+                  <a href={MYMINFIN_URL} target="_blank" rel="noopener noreferrer">
                     Ouvrir MyMinfin
                     <ExternalLink className="ml-2 h-4 w-4" />
                   </a>
