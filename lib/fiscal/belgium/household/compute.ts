@@ -141,6 +141,31 @@ function workIncome(income: PersonIncome): number {
   return income.salary + income.pension + income.unemployment + income.sickness + income.replacement
 }
 
+/**
+ * The marital quotient counts as the receiving partner's own income, made up of the same kinds of
+ * income as the giving partner's, in the same proportions (administrative commentary 87/22 to 87/24).
+ */
+function moveShare(incomes: PersonIncome[], from: number, to: number, share: number): PersonIncome[] {
+  if (share <= 0) return incomes
+  const total = workIncome(incomes[from])
+  const moved = structuredClone(incomes)
+  const kinds = [
+    "salary",
+    "foreignNeighbour",
+    "foreignOther",
+    "pension",
+    "unemployment",
+    "sickness",
+    "replacement",
+  ] as const
+  for (const kind of kinds) {
+    const amount = (incomes[from][kind] * share) / total
+    moved[from][kind] -= amount
+    moved[to][kind] += amount
+  }
+  return moved
+}
+
 /** Art. 7 and 13: rent minus standard costs */
 function businessRent(person: PersonInput, rule: RuleBook): number {
   if (!person.businessRent) return 0
@@ -417,10 +442,10 @@ function housingCheques(people: PersonInput[], taxable: number[], input: Househo
 function computeWithShare(input: HouseholdInput, rule: RuleBook, share: number): HouseholdResult {
   const single = input.people.length === 1
   const people: PersonInput[] = [...input.people]
-  const incomes = people.map((p) => personIncome(p, rule))
-  const ownWork = incomes.map(workIncome)
-  const lower = ownWork[1] < ownWork[0] ? 1 : 0
-  const work = ownWork.map((w, i) => (share === 0 ? w : i === lower ? w + share : w - share))
+  const ownIncomes = people.map((p) => personIncome(p, rule))
+  const lower = !single && workIncome(ownIncomes[1]) < workIncome(ownIncomes[0]) ? 1 : 0
+  const incomes = moveShare(ownIncomes, 1 - lower, lower, share)
+  const work = incomes.map(workIncome)
 
   const netIncome = people.map(
     (p, i) =>
@@ -624,11 +649,8 @@ function computeWithShare(input: HouseholdInput, rule: RuleBook, share: number):
   ) {
     missing.add("capitalGains")
   }
-  // The law on how the share changes these reductions still has to be checked
+  // The commentary does not mention these reductions: to confirm with the State's calculator
   if (share > 0 && hasReplacement) missing.add("replacementIncomeOfCouple")
-  if (share > 0 && incomes.some((i) => i.foreignNeighbour + i.foreignOther > 0)) {
-    missing.add("foreignSalaryOfCouple")
-  }
 
   return {
     people: results,

@@ -67,7 +67,6 @@ export function getSavings(result: TaxResult | null): SavingItem[] {
 
 const MISSING: Record<string, string> = {
   foreignIncome: "Vos autres revenus de l'étranger",
-  foreignSalaryOfCouple: "L'effet exact du quotient conjugal sur votre salaire étranger",
   investmentIncome: "Vos autres revenus de placements",
   oldHousingLoan: "L'avantage de votre prêt : son montant de départ manque, ou il est trop ancien pour ce calcul",
   previousAverageRate:
