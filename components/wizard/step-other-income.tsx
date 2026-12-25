@@ -4,14 +4,15 @@ import { OptionalAmounts } from "@/components/wizard/optional-amounts"
 import { NoIncome, type NoIncomeProps } from "@/components/wizard/no-income"
 import type { PeopleProps } from "@/components/wizard/person-amounts"
 import { StepHeading } from "@/components/wizard/step-heading"
-import { OTHER_INCOME_GROUPS } from "@/lib/wizard/person-fields"
+import { otherIncomeGroups } from "@/lib/wizard/person-fields"
 
 interface StepOtherIncomeProps extends PeopleProps {
+  taxYear: number | null
   /** Null as soon as an income is filled in */
   noIncome: NoIncomeProps | null
 }
 
-export function StepOtherIncome({ noIncome, ...people }: StepOtherIncomeProps) {
+export function StepOtherIncome({ taxYear, noIncome, ...people }: StepOtherIncomeProps) {
   return (
     <div>
       <StepHeading
@@ -20,7 +21,7 @@ export function StepOtherIncome({ noIncome, ...people }: StepOtherIncomeProps) {
         text="Cochez seulement ce qui vous concerne, puis indiquez le montant."
       />
       <div className="mt-8">
-        <OptionalAmounts groups={OTHER_INCOME_GROUPS} {...people} />
+        <OptionalAmounts groups={otherIncomeGroups(taxYear)} {...people} />
       </div>
       {noIncome && (
         <div className="mt-8 space-y-3">

@@ -168,7 +168,8 @@ function replacementReduction(
   net: number,
   taxable: number,
   due: number,
-  singleParent: boolean,
+  /** Art. 148: a single parent whose children give no more than the amount for two children */
+  smallSingleParent: boolean,
   rule: RuleBook,
 ): number {
   if (net <= 0) return 0
@@ -176,7 +177,7 @@ function replacementReduction(
   const extra = decrease(taxable, rule("pension_extra_full"), rule("pension_extra_limit"))
   const third = 1 / 3 + (2 / 3) * decrease(taxable, rule("reduction_full"), rule("reduction_third"))
   const pensionLimit = decrease(taxable, rule("pension_decrease_start"), rule("pension_decrease_end"))
-  const unemployment = singleParent
+  const unemployment = smallSingleParent
     ? rule("unemployment_single_parent")
     : rule("unemployment_reduction")
 
@@ -194,6 +195,22 @@ function replacementReduction(
       Math.min(full[type] * part(income[type]), due * part(income[type])),
     ),
   )
+}
+
+/**
+ * Art. 154: extra reduction for households that live on unemployment benefits, alone or with other
+ * pensions and benefits. It takes a share of the tax that is left, for both partners together.
+ */
+function unemploymentSupplement(incomes: PersonIncome[], net: number, taxLeft: number, rule: RuleBook) {
+  const benefits = sum(incomes.map((i) => i.unemployment))
+  const replacement = benefits + sum(incomes.map((i) => i.pension + i.sickness + i.replacement))
+  if (benefits <= 0 || net - replacement > 0.005) return 0
+  const excess =
+    replacement === benefits
+      ? positive(benefits - rule("unemployment_supplement_max"))
+      : positive(replacement - rule("unemployment_supplement_mixed_max")) *
+        rule("unemployment_supplement_mixed_excess_rate")
+  return positive(taxLeft - excess) * rule("unemployment_supplement_rate")
 }
 
 /**
@@ -475,20 +492,23 @@ function computeWithShare(input: HouseholdInput, rule: RuleBook, share: number):
     rule("social_rental_max"),
   )
 
-  let municipalBase = 0
-  const results: PersonResult[] = people.map((person, i) => {
+  const taxDue = people.map((_, i) => {
     const basicTax = taxOn(taxable[i], brackets(rule, "bracket"))
     const taxFreeCredit = taxOn(Math.min(taxFree[i], taxable[i]), brackets(rule, "exempt_bracket"))
     const due = positive(basicTax - taxFreeCredit)
+    const smallSingleParent =
+      single && hasChildren && !input.otherAdult && childAmount <= rule("child_2")
+    const reduction = replacementReduction(incomes[i], netIncome[i], taxable[i], due, smallSingleParent, rule)
+    return { basicTax, taxFreeCredit, due, reduction, left: positive(due - reduction) }
+  })
+  const taxLeft = sum(taxDue.map((t) => t.left))
+  const supplement = unemploymentSupplement(incomes, sum(netIncome), taxLeft, rule)
+
+  let municipalBase = 0
+  const results: PersonResult[] = people.map((person, i) => {
+    const { basicTax, taxFreeCredit, due, reduction, left } = taxDue[i]
     const income = incomes[i]
-    const replacementIncome = replacementReduction(
-      income,
-      netIncome[i],
-      taxable[i],
-      due,
-      single && hasChildren,
-      rule,
-    )
+    const replacementIncome = reduction + (taxLeft > 0 ? (supplement * left) / taxLeft : 0)
     // Art. 155: exempt income raises the rate, then its share of the tax is taken off
     const foreignTax = (amount: number) =>
       netIncome[i] > 0
@@ -539,6 +559,16 @@ function computeWithShare(input: HouseholdInput, rule: RuleBook, share: number):
     ),
   )
 
+  // Each person has their own exempt part. What the bank withheld too much is paid back.
+  const capitalGains = people.map((p) => {
+    const gains = positive(p.capitalGains)
+    const tax = positive(gains - rule("capital_gain_exempt_max")) * rule("capital_gain_rate")
+    // Without the gain, or before the tax existed, the withheld amount cannot be checked
+    const counted = gains > 0 && rule("capital_gain_rate") > 0
+    return tax - (counted ? positive(p.capitalGainsTaxWithheld) : 0)
+  })
+  const capitalGainsTax = sum(capitalGains.map(positive))
+
   const childCreditMax =
     rule("child_credit_max") *
     (countChildren(input.children) + countChildren(input.sharedChildren) / 2)
@@ -558,6 +588,7 @@ function computeWithShare(input: HouseholdInput, rule: RuleBook, share: number):
     ),
     housingCheque: housingCheques(people, taxable, input, rule),
     businessLoan: sum(people.map((p) => businessLoan(p, rule))),
+    capitalGains: sum(capitalGains.map((difference) => positive(-difference))),
     dividends: sum(
       people.map((p) =>
         Math.min(
@@ -568,7 +599,8 @@ function computeWithShare(input: HouseholdInput, rule: RuleBook, share: number):
     ),
   }
 
-  const totalTax = incomeTax + municipalTax + investmentTax - sum(Object.values(refundableCredits))
+  const totalTax =
+    incomeTax + municipalTax + investmentTax + capitalGainsTax - sum(Object.values(refundableCredits))
   const taxWithheld = sum(people.map((p) => positive(p.taxWithheld)))
   const contribution = people.some((p) => p.salary > 0) ? socialContribution(totalTaxable, single, rule) : 0
   const contributionWithheld = sum(people.map((p) => positive(p.socialContributionWithheld)))
@@ -586,9 +618,11 @@ function computeWithShare(input: HouseholdInput, rule: RuleBook, share: number):
   if (people.some((p, i) => incomes[i].arrears > 0 && p.previousAverageRate === undefined)) {
     missing.add("previousAverageRate")
   }
-  // The extra reduction of 2026 depends on the maximum benefit, which is not in the rules yet
-  if (rule("unemployment_supplement_rate") > 0 && incomes.some((i) => i.unemployment > 0)) {
-    missing.add("unemploymentSupplement")
+  if (
+    rule("capital_gain_rate") > 0 &&
+    people.some((p) => positive(p.capitalGainsTaxWithheld) > 0 && !positive(p.capitalGains))
+  ) {
+    missing.add("capitalGains")
   }
   // The law on how the share changes these reductions still has to be checked
   if (share > 0 && hasReplacement) missing.add("replacementIncomeOfCouple")
@@ -600,7 +634,7 @@ function computeWithShare(input: HouseholdInput, rule: RuleBook, share: number):
     people: results,
     maritalShare: share,
     incomeTax,
-    investmentTax,
+    investmentTax: investmentTax + capitalGainsTax,
     municipalTax,
     refundableCredits,
     totalTax,

@@ -18,8 +18,9 @@ export function ReviewImport({ imported, onRestart }: { imported: ImportedAnswer
   const router = useRouter()
   // An older return can prepare a newer one, never the other way around
   const years = getAvailableTaxYears().filter((year) => imported.filingYear === null || year >= imported.filingYear)
-  const [taxYear, setTaxYear] = useState(years[0])
-  const [lines, setLines] = useState(() => reviewLines(imported, years[0]))
+  const initialYear = years.find((year) => year === imported.filingYear) ?? years[0]
+  const [taxYear, setTaxYear] = useState(initialYear)
+  const [lines, setLines] = useState(() => reviewLines(imported, initialYear))
   /** Questions of the family or home situation that need a new answer */
   const [changed, setChanged] = useState<string[]>([])
 
@@ -92,6 +93,11 @@ export function ReviewImport({ imported, onRestart }: { imported: ImportedAnswer
             </label>
           ))}
         </div>
+        {isSameYear && years.length > 1 && (
+          <p className="mt-2 text-sm text-muted-foreground">
+            Vous préparez une déclaration plus récente ? Choisissez-la : nous reprendrons votre situation.
+          </p>
+        )}
       </fieldset>
 
       {imported.facts.length > 0 && (

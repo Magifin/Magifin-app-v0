@@ -76,7 +76,7 @@ describe("loan for another home", () => {
 describe("rare reductions", () => {
   it("vouchers and ALE cheques share one maximum", () => {
     expect(reductions({ aleCheques: 5_000 }).aleCheques).toBeCloseTo(1_850 * 0.3, 6)
-    expect(reductions({ aleCheques: 5_000, serviceVouchers: 150 }).aleCheques).toBeCloseTo(350 * 0.3, 6)
+    expect(reductions({ aleCheques: 5_000, serviceVouchers: 150 }).aleCheques).toBeCloseTo((1_850 - 150 * 10.4) * 0.3, 6)
   })
   it("insulation of the roof has a maximum for the home, not for each partner", () => {
     expect(reductions({ roofInsulation: 5_000 }).roofInsulation).toBeCloseTo(1_500, 6)

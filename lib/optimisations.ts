@@ -72,7 +72,7 @@ const MISSING: Record<string, string> = {
   oldHousingLoan: "L'avantage de votre prêt : son montant de départ manque, ou il est trop ancien pour ce calcul",
   previousAverageRate:
     "Le taux moyen de votre dernière année normale, pour vos arriérés ou votre indemnité de licenciement",
-  unemploymentSupplement: "La réduction supplémentaire pour le chômage",
+  capitalGains: "Vos plus-values : l'impôt retenu est indiqué, mais pas le montant du gain",
   replacementIncomeOfCouple:
     "L'effet exact du quotient conjugal sur la réduction pour pensions et allocations",
 }

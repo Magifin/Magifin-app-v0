@@ -275,7 +275,7 @@ function WizardContent() {
           />
         )
       case "otherIncome":
-        return <StepOtherIncome {...people} noIncome={noIncome} />
+        return <StepOtherIncome {...people} taxYear={answers.taxYear} noIncome={noIncome} />
       case "children":
         return <StepChildren answers={answers} onChange={setAnswer} />
       case "childcare":
