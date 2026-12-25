@@ -390,7 +390,10 @@ export const PUBLIC_SERVANT_FIELD: PersonField = {
 
 const CONTRIBUTIONS =
   "Vos cotisations trimestrielles d'indépendant, et votre pension libre complémentaire (PLCI)."
-const REAL_COSTS = "Facultatif. Sans montant, le forfait légal est appliqué. Magifin garde le plus avantageux des deux."
+const REAL_COSTS =
+  "Le total de vos frais déductibles, sans les cotisations sociales. Vide, le forfait légal est appliqué : Magifin garde toujours le plus avantageux des deux."
+const REAL_COSTS_INFO =
+  "Par exemple : loyer et énergie du local, matériel, téléphone, comptable, assurances, formation, amortissements. Certains frais ne comptent qu'en partie : 69 % pour le restaurant, 50 % pour les cadeaux et les réceptions, et un pourcentage propre à votre voiture. Indiquez le montant après cette limite, et gardez vos preuves."
 
 export interface ActivityKind {
   id: string
@@ -414,7 +417,7 @@ export const ACTIVITY_KINDS: ActivityKind[] = [
         help: "Hors TVA. Ne déduisez pas encore vos cotisations sociales ni vos autres frais.",
       },
       { id: "businessContributions", label: "Cotisations sociales payées", help: CONTRIBUTIONS },
-      { id: "businessExpenses", label: "Frais professionnels réels", help: REAL_COSTS },
+      { id: "businessExpenses", label: "Frais professionnels réels", help: REAL_COSTS, info: REAL_COSTS_INFO },
     ],
   },
   {
@@ -424,7 +427,7 @@ export const ACTIVITY_KINDS: ActivityKind[] = [
     fields: [
       { id: "professionIncome", label: "Recettes de l'année", help: "Hors TVA, avant tous les frais." },
       { id: "professionContributions", label: "Cotisations sociales payées", help: CONTRIBUTIONS },
-      { id: "professionExpenses", label: "Frais professionnels réels", help: REAL_COSTS },
+      { id: "professionExpenses", label: "Frais professionnels réels", help: REAL_COSTS, info: REAL_COSTS_INFO },
     ],
   },
   {
@@ -447,7 +450,7 @@ export const ACTIVITY_KINDS: ActivityKind[] = [
         label: "Cotisations sociales que vous avez payées",
         help: "Indiquez 0 si votre société les a payées et qu'elles ne sont pas dans votre rémunération.",
       },
-      { id: "directorExpenses", label: "Frais professionnels réels", help: REAL_COSTS },
+      { id: "directorExpenses", label: "Frais professionnels réels", help: REAL_COSTS, info: REAL_COSTS_INFO },
     ],
   },
   {

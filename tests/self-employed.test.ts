@@ -83,10 +83,18 @@ describe("self-employed households", () => {
     const result = compute([{ businessProfit: 30_000 }])
     // Same net income and tax as the partner in the third Tax-Calc case
     expect(result.incomeTax).toBeCloseTo(4_452.5, 2)
-    expect(result.advanceSurcharge).toBeCloseTo(286.72, 2)
+    // The low-activity credit counts before the rate
+    expect(result.advanceSurcharge).toBeCloseTo((4_452.5 * 1.06 - 583.54) * 0.0675 * 0.9, 2)
     expect(result.refundableCredits.lowActivity).toBeCloseTo(583.54, 2)
     expect(result.socialContribution).toBe(0)
-    expect(result.balance).toBeCloseTo(-4_511.88, 2)
+    expect(result.balance).toBeCloseTo(-4_476.43, 2)
+  })
+  it("uses the actual expenses when they are higher than the standard amount", () => {
+    const taxable = (person: Partial<PersonInput>) => compute([person]).people[0].taxableIncome
+    expect(taxable({ businessProfit: 70_000, businessContributions: 13_000, businessExpenses: 22_000 })).toBe(35_000)
+    expect(taxable({ professionIncome: 80_000, professionContributions: 16_000, professionExpenses: 25_000 })).toBe(39_000)
+    expect(taxable({ directorPay: 60_000, directorContributions: 12_000, directorExpenses: 5_000 })).toBe(43_000)
+    expect(taxable({ businessProfit: 40_000, businessExpenses: 1_000 })).toBe(34_070)
   })
   it("charges no surcharge on a trade from declaration 2027, only on a director", () => {
     expect(compute([{ businessProfit: 60_000 }], 2027).advanceSurcharge).toBe(0)

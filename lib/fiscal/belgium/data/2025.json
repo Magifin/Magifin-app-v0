@@ -105,7 +105,7 @@
     {"id": "social_single_base_3", "region": "all", "value": 335.5, "unit": "eur", "status": "confirmed", "source": "Law of 30 March 1994 art. 108, as changed by the law of 28 March 2022"},
     {"id": "social_single_rate_3", "region": "all", "value": 0.04009, "unit": "rate", "status": "confirmed", "source": "Law of 30 March 1994 art. 108, as changed by the law of 28 March 2022"},
     {"id": "social_single_from_4", "region": "all", "value": 40977.26, "unit": "eur", "status": "confirmed", "source": "Law of 30 March 1994 art. 108, as changed by the law of 28 March 2022"},
-    {"id": "social_single_base_4", "region": "all", "value": 481.96, "unit": "eur", "status": "confirmed", "source": "Law of 30 March 1994 art. 108, as changed by the law of 28 March 2022"},
+    {"id": "social_single_base_4", "region": "all", "value": 481.7, "unit": "eur", "status": "confirmed", "source": "Tax-Calc V1.8.0, two official results (25 Dec 2026). Published tables say 481.96"},
     {"id": "social_single_rate_4", "region": "all", "value": 0.012996, "unit": "rate", "status": "confirmed", "source": "Law of 30 March 1994 art. 108, as changed by the law of 28 March 2022"},
     {"id": "social_single_from_5", "region": "all", "value": 60181.95, "unit": "eur", "status": "confirmed", "source": "Law of 30 March 1994 art. 108, as changed by the law of 28 March 2022"},
     {"id": "social_single_base_5", "region": "all", "value": 731.28, "unit": "eur", "status": "confirmed", "source": "Law of 30 March 1994 art. 108, as changed by the law of 28 March 2022"},

@@ -138,9 +138,12 @@ const QUARTERS = [1, 2, 3, 4] as const
 export const advancePayments = (p: PersonInput): number[] =>
   [p.advancePayment1, p.advancePayment2, p.advancePayment3, p.advancePayment4].map(positive)
 
-/** Art. 157 to 165: surcharge of one person, and the payments that were needed to avoid it */
-export function advanceSurcharge(tax: number, withheld: number, payments: number[], rule: RuleBook) {
-  const base = positive(tax * rule("advance_tax_factor") - withheld)
+/**
+ * Art. 157 to 165: surcharge of one person, and the payments that were needed to avoid it.
+ * `credited` is the withheld tax and the refundable credits on the same income (commentary 157/14).
+ */
+export function advanceSurcharge(tax: number, credited: number, payments: number[], rule: RuleBook) {
+  const base = positive(tax * rule("advance_tax_factor") - credited)
   let left = base * rule("advance_surcharge_rate")
   const used = QUARTERS.map((quarter, i) => {
     const rate = rule(`advance_credit_rate_${quarter}`)
@@ -154,8 +157,8 @@ export function advanceSurcharge(tax: number, withheld: number, payments: number
 }
 
 /** Art. 175 to 177: bonus on payments that were not needed to avoid the surcharge */
-export function advanceBonus(totalTax: number, withheld: number, payments: number[], used: number[], rule: RuleBook) {
-  let room = positive(totalTax * rule("advance_tax_factor") - withheld - sum(used))
+export function advanceBonus(totalTax: number, credited: number, payments: number[], used: number[], rule: RuleBook) {
+  let room = positive(totalTax * rule("advance_tax_factor") - credited - sum(used))
   return sum(
     QUARTERS.map((quarter, i) => {
       const counted = Math.min(payments[i] - used[i], room)
@@ -163,6 +166,13 @@ export function advanceBonus(totalTax: number, withheld: number, payments: numbe
       return counted * rule(`advance_bonus_rate_${quarter}`)
     }),
   )
+}
+
+/** Share of the low-activity credit that belongs to income with a surcharge (commentary 157/14) */
+export function surchargedShareOfCredit(activity: ActivityIncome, publicSalary: number, rule: RuleBook): number {
+  const total = sum(ACTIVITIES.map((kind) => positive(activity[kind]))) + publicSalary
+  const surcharged = sum(surchargedActivities(rule).map((kind) => positive(activity[kind])))
+  return total > 0 ? surcharged / total : 0
 }
 
 /**

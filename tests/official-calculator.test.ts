@@ -59,6 +59,58 @@ describe("same result as Tax-Calc", () => {
   })
 })
 
+/** Entered by Gaetan in Tax-Calc on 25 December 2026, income 2025, municipal tax 8% */
+describe("same result as Tax-Calc for the self-employed", () => {
+  const compute = (people: HouseholdInput["people"]) =>
+    computeHouseholdTax({ filingYear: 2026, people, municipalRate: 0.08 })
+  const toPay = (result: ReturnType<typeof compute>, official: number) =>
+    expect(Math.abs(-result.balance - official)).toBeLessThan(0.05)
+
+  it("shop owner: the low-activity credit lowers the surcharge", () => {
+    const result = compute([{ salary: 0, businessProfit: 40_000, businessContributions: 8_000 }])
+    expect(result.people[0].taxableIncome).toBeCloseTo(26_070, 2)
+    expect(result.refundableCredits.lowActivity).toBeCloseTo(315.24, 2)
+    expect(result.advanceSurcharge).toBeCloseTo(319.09, 1)
+    toPay(result, 5_676.55)
+  })
+  it("employee with a side activity", () => {
+    const result = compute([
+      {
+        salary: 45_000,
+        taxWithheld: 12_000,
+        socialContributionWithheld: 400,
+        professionIncome: 10_000,
+        professionContributions: 1_000,
+        secondaryActivity: true,
+      },
+    ])
+    expect(result.people[0].taxableIncome).toBeCloseTo(45_760.02, 2)
+    expect(result.socialContribution).toBeCloseTo(543.86, 1)
+    toPay(result, 3_238.49)
+  })
+  it("director with their own social status: no special social security contribution", () => {
+    const result = compute([
+      { salary: 0, directorPay: 60_000, directorContributions: 12_000, directorTaxWithheld: 14_000 },
+    ])
+    expect(result.advanceSurcharge).toBe(0)
+    expect(result.socialContribution).toBe(0)
+    // Tax-Calc said 2,037.68 with the contribution (554.25) switched on, so 1,483.43 without it
+    toPay(result, 1_483.43)
+  })
+  it("couple, one helps the other: the maximum counts the partner's own income", () => {
+    const result = compute([
+      { salary: 0, businessProfit: 60_000, businessContributions: 12_000, helperPaid: 12_000 },
+      { salary: 0, helperPay: 12_000, helperContributions: 2_000 },
+    ])
+    expect(result.maritalShare).toBeCloseTo(3_960, 2)
+    expect(result.people[0].taxableIncome).toBeCloseTo(32_040, 2)
+    expect(result.people[1].taxableIncome).toBeCloseTo(13_460, 2)
+    expect(result.advanceSurcharge).toBeCloseTo(514.52, 1)
+    expect(result.refundableCredits.lowActivity).toBeCloseTo(400, 2)
+    toPay(result, 9_229.72)
+  })
+})
+
 describe("special social security contribution", () => {
   const contribution = (people: HouseholdInput["people"]) =>
     computeHouseholdTax({ filingYear: 2026, people, municipalRate: 0 }).socialContribution

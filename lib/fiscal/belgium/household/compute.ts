@@ -8,6 +8,7 @@ import {
   lowActivityCredit,
   onlySurchargedIncome,
   surchargedActivities,
+  surchargedShareOfCredit,
   type ActivityIncome,
 } from "./self-employed"
 import type {
@@ -287,13 +288,14 @@ function socialContribution(taxable: number, single: boolean, rule: RuleBook): n
 }
 
 /**
- * Art. 87 and 88: the partner with the lower income receives part of the other's income,
- * up to 30% of the total. The maximum applies to the part received.
+ * Art. 87 and 88: the partner with the lower income receives part of the other's income, up to 30%
+ * of the total. The maximum applies to that 30%, so to the own income and the part received together
+ * (commentary 87/8).
  */
 function maritalShare(incomes: number[], input: HouseholdInput, rule: RuleBook): number {
   if (incomes.length < 2) return 0
   const max = rule(input.bothAged66 ? "marital_max_66" : "marital_max")
-  return Math.min(positive(sum(incomes) * rule("marital_rate") - Math.min(...incomes)), max)
+  return positive(Math.min(sum(incomes) * rule("marital_rate"), max) - Math.min(...incomes))
 }
 
 /** Art. 132: extra tax-free amount for one group of children */
@@ -482,6 +484,8 @@ function advances(
   input: HouseholdInput,
   rule: RuleBook,
   actual: { taxes: number[]; incomeTax: number },
+  /** Refundable credits per person: on the income with a surcharge, and in total */
+  credits: { surcharged: number[]; total: number },
 ): { surcharge: number; bonus: number } {
   const people: PersonInput[] = [...input.people]
   const payments = people.map(advancePayments)
@@ -492,7 +496,7 @@ function advances(
   if (sum(householdIncomes(alone.people, rule).map(workIncome)) > 0) {
     const taxes = surchargedTaxes(alone, rule)
     const base = sum(taxes) > sum(actual.taxes) ? actual.taxes : taxes
-    const results = base.map((tax, i) => advanceSurcharge(tax, withheld[i], payments[i], rule))
+    const results = base.map((tax, i) => advanceSurcharge(tax, withheld[i] + credits.surcharged[i], payments[i], rule))
     surcharge = sum(results.map((result) => result.surcharge))
     used = results.map((result) => result.used)
   }
@@ -501,7 +505,7 @@ function advances(
     surcharge,
     bonus: advanceBonus(
       actual.incomeTax,
-      sum(withheld) + sum(people.map((p) => positive(p.taxWithheld))),
+      sum(withheld) + sum(people.map((p) => positive(p.taxWithheld))) + credits.total,
       together(payments),
       together(used),
       rule,
@@ -676,8 +680,33 @@ function computeWithShare(
       ? ((r.tax - r.separateTax) * sum(surcharged.map((kind) => incomes[i][kind]))) / netIncome[i]
       : 0,
   )
+  // Calculated per person, before the marital quotient
+  const publicSalaries = people.map((p, i) => (p.publicServant ? ownIncomes[i].salary : 0))
+  const lowActivity = people.map((p, i) =>
+    lowActivityCredit(
+      {
+        activity: ownIncomes[i],
+        publicSalary: publicSalaries[i],
+        work: workIncome(ownIncomes[i]),
+        total: netIncome[i] - work[i] + workIncome(ownIncomes[i]),
+      },
+      p.secondaryActivity === true,
+      rule,
+    ),
+  )
+  const ownFunds = people.map((p) => Math.min(positive(p.ownFundsCredit), rule("own_funds_credit_max")))
   const { surcharge, bonus } = withAdvances
-    ? advances(input, rule, { taxes: moveToGiver(actualTaxes, ownIncomes.map(workIncome), share), incomeTax })
+    ? advances(
+        input,
+        rule,
+        { taxes: moveToGiver(actualTaxes, ownIncomes.map(workIncome), share), incomeTax },
+        {
+          surcharged: lowActivity.map(
+            (credit, i) => credit * surchargedShareOfCredit(ownIncomes[i], publicSalaries[i], rule) + ownFunds[i],
+          ),
+          total: sum(lowActivity) + sum(ownFunds),
+        },
+      )
     : { surcharge: 0, bonus: 0 }
   // Art. 466: calculated after the reductions, before credits and withheld tax
   const municipalTax = municipalBase * positive(input.municipalRate)
@@ -719,22 +748,8 @@ function computeWithShare(
     housingCheque: housingCheques(people, taxable, input, rule),
     businessLoan: sum(people.map((p) => businessLoan(p, rule))),
     advanceBonus: bonus,
-    ownFunds: sum(people.map((p) => Math.min(positive(p.ownFundsCredit), rule("own_funds_credit_max")))),
-    // Calculated per person, before the marital quotient
-    lowActivity: sum(
-      people.map((p, i) =>
-        lowActivityCredit(
-          {
-            activity: ownIncomes[i],
-            publicSalary: p.publicServant ? ownIncomes[i].salary : 0,
-            work: workIncome(ownIncomes[i]),
-            total: netIncome[i] - work[i] + workIncome(ownIncomes[i]),
-          },
-          p.secondaryActivity === true,
-          rule,
-        ),
-      ),
-    ),
+    ownFunds: sum(ownFunds),
+    lowActivity: sum(lowActivity),
     capitalGains: sum(capitalGains.map((difference) => positive(-difference))),
     dividends: sum(
       people.map((p) =>
