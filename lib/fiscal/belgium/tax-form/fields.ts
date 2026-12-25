@@ -9,7 +9,7 @@ import type { PersonFieldId } from "@/lib/wizard/person-fields"
 /** Codes of the first person. Those of the partner are 1000 higher. Several codes are added up. */
 export const PERSON_CODES: Partial<Record<PersonFieldId, number[]>> = {
   salary: [1250],
-  taxWithheld: [1286, 1225],
+  taxWithheld: [1286, 1225, 1758],
   socialContributionWithheld: [1287],
   commutingOther: [1254],
   resultBonus: [1242],
@@ -48,6 +48,26 @@ export const PERSON_CODES: Partial<Record<PersonFieldId, number[]>> = {
   smallStartupShares: [1320],
   growthShares: [1334],
   businessLoanLost: [3389],
+  businessProfit: [1600, 1602],
+  businessContributions: [1632],
+  businessExpenses: [1606],
+  professionIncome: [1650],
+  professionContributions: [1656],
+  professionExpenses: [1657],
+  directorPay: [1400, 1401],
+  directorContributions: [1405],
+  directorExpenses: [1406],
+  directorTaxWithheld: [1407],
+  helperPaid: [1611, 1669],
+  helperContributions: [1451],
+  helperExpenses: [1452],
+  investmentDeduction: [1614, 1662],
+  previousLosses: [1349, 1350],
+  ownFundsCredit: [1759],
+  gains10: [1686],
+  gains12: [1607, 1687],
+  gains16: [1603, 1605, 1653, 1655, 1690, 1694],
+  gains33: [1618, 1667, 1691],
 }
 
 /** Asked once for the whole household */
@@ -64,6 +84,13 @@ export const HOUSEHOLD_CODES: Partial<Record<HouseholdAmount, { codes: number[];
   donations: { codes: [1394], label: "Dons" },
 }
 
+/** Income of a secondary activity: any amount means that the activity is secondary */
+export const SECONDARY_ACTIVITY_CODES = [1617, 1668, 1453]
+/** The form only gives the total of the year, the calculation needs each quarter */
+export const ADVANCE_PAYMENTS_CODE = 1570
+/** Same amount as the pay given by the partner */
+export const HELPER_PAY_CODE = 1450
+
 /** Boxes to tick */
 export const BOX = {
   single: 1001,
@@ -74,6 +101,8 @@ export const BOX = {
   separated: 1018,
   /** "Non": no other adult lives with this parent and the children */
   noOtherAdult: 1101,
+  publicServant: 1290,
+  partnerPublicServant: 2290,
   severeDisability: 1028,
   partnerSevereDisability: 2028,
 } as const

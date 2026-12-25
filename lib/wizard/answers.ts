@@ -61,6 +61,8 @@ export interface WizardAnswers {
   /** Amounts of each person. Salary, tax withheld, pension savings and vouchers of the first person have their own keys above. */
   you: PersonDetails
   partner: PersonDetails
+  /** Someone on the declaration also works as self-employed, next to another status */
+  alsoSelfEmployed: boolean
   /** Said to have had no income at all. Only counts while no income is filled in. */
   noIncome: boolean
   bothAged66: boolean
@@ -103,6 +105,11 @@ export function isCouple(answers: WizardAnswers): boolean {
 
 export function bothHaveSalary(answers: WizardAnswers): boolean {
   return isCouple(answers) && answers.householdSituation === "CoupleDeuxRevenus"
+}
+
+/** Someone on the declaration works as self-employed */
+export function hasActivity(answers: WizardAnswers): boolean {
+  return answers.status === "Independant" || answers.alsoSelfEmployed
 }
 
 export function hasChildren(answers: WizardAnswers): boolean {
@@ -149,6 +156,12 @@ export const WIZARD_STEPS: WizardStep[] = [
   { id: "status", title: "Statut professionnel", shortTitle: "Statut" },
   { id: "situation", title: "Situation du ménage", shortTitle: "Ménage" },
   { id: "revenu", title: "Salaire et impôts retenus", shortTitle: "Salaire" },
+  {
+    id: "activity",
+    title: "Activité d'indépendant",
+    shortTitle: "Indépendant",
+    condition: hasActivity,
+  },
   { id: "otherIncome", title: "Autres revenus", shortTitle: "Autres revenus" },
   { id: "children", title: "Personnes à charge", shortTitle: "À charge" },
   {
@@ -210,6 +223,7 @@ export const defaultAnswers: WizardAnswers = {
   mortgageInsuranceLinkedToLoan: null,
   you: {},
   partner: {},
+  alsoSelfEmployed: false,
   noIncome: false,
   bothAged66: false,
   marriedThisYear: false,

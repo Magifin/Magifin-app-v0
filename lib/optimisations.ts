@@ -2,6 +2,7 @@ import type { TaxResult } from "@/lib/fiscal/belgium/types"
 import { firstPerson } from "@/lib/wizard/people"
 import {
   bothHaveSalary,
+  hasActivity,
   isCouple,
   needsLoanAmount,
   needsOldLoanDetails,
@@ -109,6 +110,17 @@ export function getIncompleteItems(saved: WizardAnswers): IncompleteItem[] {
       reason: "Sans ce montant, elle est comptée comme encore à payer. Indiquez 0 si rien n'a été retenu.",
       stepId: "revenu",
     },
+    hasActivity(answers) &&
+      people.some(
+        (p) =>
+          ((p.businessProfit ?? 0) > 0 && p.businessContributions === undefined) ||
+          ((p.professionIncome ?? 0) > 0 && p.professionContributions === undefined),
+      ) && {
+        id: "self_employed_contributions",
+        label: "Cotisations sociales d'indépendant",
+        reason: "Elles se déduisent de vos revenus. Indiquez 0 si vous n'en avez pas payé.",
+        stepId: "activity",
+      },
     answers.childcare === "Oui" &&
       answers.children + answers.sharedChildren > 0 &&
       (!answers.childcareCost || !answers.childcareDays) && {

@@ -613,6 +613,12 @@ export function ResultsContent() {
                     Dont {formatMoney(taxResult.municipalTax)} de taxe communale.
                   </p>
                 )}
+                {(taxResult.advanceSurcharge ?? 0) > 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    Dont {formatMoney(taxResult.advanceSurcharge ?? 0)} de majoration, parce que les versements
+                    anticipés manquent ou sont trop bas.
+                  </p>
+                )}
               </div>
 
               {/* LINE 2: Déjà prélevé vs Impôt dû = Remboursement / Complément */}

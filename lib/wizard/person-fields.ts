@@ -54,6 +54,33 @@ export type PersonFieldId =
   | "businessLoanRecent"
   | "businessLoanOlder"
   | "businessLoanLost"
+  | "businessProfit"
+  | "businessContributions"
+  | "businessExpenses"
+  | "professionIncome"
+  | "professionContributions"
+  | "professionExpenses"
+  | "directorPay"
+  | "directorContributions"
+  | "directorExpenses"
+  | "directorTaxWithheld"
+  | "helperPaid"
+  | "helperContributions"
+  | "helperExpenses"
+  | "secondaryActivity"
+  | "starter"
+  | "publicServant"
+  | "advancePayment1"
+  | "advancePayment2"
+  | "advancePayment3"
+  | "advancePayment4"
+  | "investmentDeduction"
+  | "previousLosses"
+  | "ownFundsCredit"
+  | "gains10"
+  | "gains12"
+  | "gains16"
+  | "gains33"
 
 export type PersonDetails = Partial<Record<PersonFieldId, number>> & { severeDisability?: boolean }
 
@@ -352,4 +379,154 @@ export const OTHER_EXPENSE_FIELDS: PersonField[] = [
     help: "Montant définitivement perdu.",
     info: "Si l'entreprise fait faillite et ne peut plus rembourser, une partie de la perte vous revient en une fois.",
   },
+]
+
+/** Yes or no for each person, stored as 1 or nothing */
+export const PUBLIC_SERVANT_FIELD: PersonField = {
+  id: "publicServant",
+  label: "Fonctionnaire nommé, sans contrat de travail",
+  info: "Un agent statutaire (nommé) n'a pas droit au bonus à l'emploi. Avec un revenu bas, il peut recevoir un crédit d'impôt à la place.",
+}
+
+const CONTRIBUTIONS =
+  "Vos cotisations trimestrielles d'indépendant, et votre pension libre complémentaire (PLCI)."
+const REAL_COSTS = "Facultatif. Sans montant, le forfait légal est appliqué. Magifin garde le plus avantageux des deux."
+
+export interface ActivityKind {
+  id: string
+  title: string
+  text: string
+  /** Only for a couple */
+  isHelper?: boolean
+  fields: PersonField[]
+}
+
+/** The first amount of each kind tells whether it applies */
+export const ACTIVITY_KINDS: ActivityKind[] = [
+  {
+    id: "business",
+    title: "Commerçant, artisan ou agriculteur",
+    text: "Magasin, horeca, bâtiment, vente en ligne, services commerciaux…",
+    fields: [
+      {
+        id: "businessProfit",
+        label: "Chiffre d'affaires moins les achats de marchandises",
+        help: "Hors TVA. Ne déduisez pas encore vos cotisations sociales ni vos autres frais.",
+      },
+      { id: "businessContributions", label: "Cotisations sociales payées", help: CONTRIBUTIONS },
+      { id: "businessExpenses", label: "Frais professionnels réels", help: REAL_COSTS },
+    ],
+  },
+  {
+    id: "profession",
+    title: "Profession libérale ou intellectuelle",
+    text: "Médecin, avocat, architecte, consultant, formateur, artiste…",
+    fields: [
+      { id: "professionIncome", label: "Recettes de l'année", help: "Hors TVA, avant tous les frais." },
+      { id: "professionContributions", label: "Cotisations sociales payées", help: CONTRIBUTIONS },
+      { id: "professionExpenses", label: "Frais professionnels réels", help: REAL_COSTS },
+    ],
+  },
+  {
+    id: "director",
+    title: "Dirigeant de votre société",
+    text: "Vous recevez une rémunération de votre SRL, SA ou autre société.",
+    fields: [
+      {
+        id: "directorPay",
+        label: "Rémunération imposable, avantages compris",
+        help: "Le total imposable de votre fiche fiscale 281.20.",
+      },
+      {
+        id: "directorTaxWithheld",
+        label: "Précompte professionnel de cette rémunération",
+        help: "Ne l'ajoutez pas au précompte de votre salaire.",
+      },
+      {
+        id: "directorContributions",
+        label: "Cotisations sociales que vous avez payées",
+        help: "Indiquez 0 si votre société les a payées et qu'elles ne sont pas dans votre rémunération.",
+      },
+      { id: "directorExpenses", label: "Frais professionnels réels", help: REAL_COSTS },
+    ],
+  },
+  {
+    id: "helper",
+    title: "Conjoint aidant",
+    text: "L'un de vous aide l'autre dans son activité et reçoit une rémunération pour cela.",
+    isHelper: true,
+    fields: [
+      {
+        id: "helperPaid",
+        label: "Rémunération attribuée au conjoint aidant",
+        help: "Dans la colonne de la personne qui la paie. Ne la comptez pas aussi dans les frais réels.",
+      },
+      {
+        id: "helperContributions",
+        label: "Cotisations sociales du conjoint aidant",
+        help: "Dans la colonne du conjoint aidant.",
+      },
+      {
+        id: "helperExpenses",
+        label: "Frais réels du conjoint aidant",
+        help: "Dans la colonne du conjoint aidant. Facultatif : sinon, le forfait légal est appliqué.",
+      },
+    ],
+  },
+]
+
+export const ACTIVITY_CHOICES: PersonField[] = [
+  {
+    id: "secondaryActivity",
+    label: "Activité complémentaire",
+    info: "Votre activité est complémentaire quand vous avez un autre emploi principal et que votre caisse d'assurances sociales vous a accordé ce statut.",
+  },
+  {
+    id: "starter",
+    label: "Indépendant à titre principal depuis 3 ans ou moins",
+    info: "Pendant vos trois premières années d'activité principale, vous ne payez pas de majoration si vous n'avez pas fait de versements anticipés.",
+  },
+]
+
+export const ADVANCE_FIELDS: PersonField[] = [
+  { id: "advancePayment1", label: "Versé au plus tard le 10 avril" },
+  { id: "advancePayment2", label: "Du 11 avril au 10 juillet" },
+  { id: "advancePayment3", label: "Du 11 juillet au 10 octobre" },
+  { id: "advancePayment4", label: "Du 11 octobre au 20 décembre" },
+]
+
+export const RARE_ACTIVITY_FIELDS: PersonField[] = [
+  {
+    id: "investmentDeduction",
+    label: "Déduction pour investissement",
+    help: "Le montant à déduire, pas le prix de l'investissement.",
+    info: "Un pourcentage du prix de certains investissements neufs, déduit en plus de l'amortissement. Votre comptable le calcule sur un formulaire séparé.",
+  },
+  {
+    id: "previousLosses",
+    label: "Pertes professionnelles des années précédentes",
+    help: "Le montant pas encore déduit. Il figure sur votre dernier avertissement-extrait de rôle.",
+  },
+  {
+    id: "ownFundsCredit",
+    label: "Crédit d'impôt pour moyens propres",
+    help: "Le crédit calculé, pas l'augmentation de vos moyens propres.",
+    info: "Un avantage pour les indépendants qui financent davantage leur activité avec leur propre argent.",
+  },
+  {
+    id: "gains10",
+    label: "Plus-values ou indemnités de cessation imposées à 10 %",
+    info: "Des taux réduits s'appliquent à certains montants reçus en vendant ou en arrêtant votre activité. Votre comptable vous dit quel taux s'applique.",
+  },
+  { id: "gains12", label: "Primes et indemnités imposées à 12,5 %" },
+  { id: "gains16", label: "Plus-values ou indemnités imposées à 16,5 %" },
+  { id: "gains33", label: "Plus-values ou indemnités imposées à 33 %" },
+]
+
+/** Everything asked on the page about self-employed work */
+export const ACTIVITY_FIELDS: PersonField[] = [
+  ...ACTIVITY_KINDS.flatMap((kind) => kind.fields),
+  ...ACTIVITY_CHOICES,
+  ...ADVANCE_FIELDS,
+  ...RARE_ACTIVITY_FIELDS,
 ]

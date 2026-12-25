@@ -13,6 +13,7 @@ import { SaveConflict } from "@/components/results/save-conflict"
 import { SaveSimulationDialog } from "@/components/results/save-simulation-dialog"
 import { StepTaxYear } from "@/components/wizard/step-tax-year"
 import { StepRegion } from "@/components/wizard/step-region"
+import { StepActivity } from "@/components/wizard/step-activity"
 import { StepStatus } from "@/components/wizard/step-status"
 import { StepSituation } from "@/components/wizard/step-situation"
 import { StepRevenu } from "@/components/wizard/step-revenu"
@@ -161,6 +162,7 @@ function WizardContent() {
       case "situation":
         return answers.householdSituation !== null
       case "revenu": // A pension or another income can still follow in the next step
+      case "activity":
       case "children":
       case "expenses":
         return true // Nothing to fill in is a valid answer
@@ -272,8 +274,14 @@ function WizardContent() {
               bothHaveSalary(answers) ? people : { ...people, partner: null }
             }
             noIncome={noIncome}
+            isSelfEmployed={answers.status === "Independant"}
+            isCouple={isCouple(answers)}
+            alsoSelfEmployed={answers.alsoSelfEmployed}
+            onAlsoSelfEmployedChange={(v) => setAnswer("alsoSelfEmployed", v)}
           />
         )
+      case "activity":
+        return <StepActivity {...people} taxYear={answers.taxYear} />
       case "otherIncome":
         return <StepOtherIncome {...people} taxYear={answers.taxYear} noIncome={noIncome} />
       case "children":

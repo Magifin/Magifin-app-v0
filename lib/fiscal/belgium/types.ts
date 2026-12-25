@@ -41,6 +41,8 @@ export interface TaxResult {
   suggestions?: Suggestion[]
   /** Part of estimatedTax that goes to the municipality */
   municipalTax?: number
+  /** Part of estimatedTax: surcharge of a self-employed person who paid too little in advance */
+  advanceSurcharge?: number
   /** Special social security contribution, on top of estimatedTax */
   socialContribution?: number
   effectiveTaxRate: number

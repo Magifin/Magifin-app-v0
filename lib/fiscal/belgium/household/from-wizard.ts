@@ -1,5 +1,5 @@
-import { bothHaveSalary, hasChildren, hasLegalPartner, isCouple, type IncomeBracket, type WizardAnswers } from "@/lib/wizard/answers"
-import type { PersonDetails, PersonFieldId } from "@/lib/wizard/person-fields"
+import { bothHaveSalary, hasActivity, hasChildren, hasLegalPartner, isCouple, type IncomeBracket, type WizardAnswers } from "@/lib/wizard/answers"
+import { ACTIVITY_FIELDS, type PersonDetails, type PersonFieldId } from "@/lib/wizard/person-fields"
 import { firstPerson } from "@/lib/wizard/people"
 import type { HouseholdInput, PersonInput } from "./types"
 
@@ -44,6 +44,11 @@ const INCOME_FIELDS: PersonFieldId[] = [
   "pension",
   "alimonyReceived",
   "foreignIncome",
+  "businessProfit",
+  "professionIncome",
+  "directorPay",
+  "businessExpenses",
+  "professionExpenses",
 ]
 
 /** True when the salary comes from the range the person chose, not from an exact amount */
@@ -51,6 +56,13 @@ const usesBracket = (answers: WizardAnswers) => !(answers.annualGrossIncome > 0)
 
 /** The amounts of each person on the declaration */
 function detailsOf(answers: WizardAnswers): PersonDetails[] {
+  const details = detailsWithActivity(answers)
+  if (hasActivity(answers)) return details
+  const none = Object.fromEntries(ACTIVITY_FIELDS.map(({ id }) => [id, undefined]))
+  return details.map((d) => ({ ...d, ...none }))
+}
+
+function detailsWithActivity(answers: WizardAnswers): PersonDetails[] {
   const you = firstPerson(answers)
   if (usesBracket(answers)) you.salary = BRACKET_MIDDLE[answers.incomeBracket!] * (1 - EMPLOYEE_CONTRIBUTION)
   if (!isCouple(answers)) return [you]
@@ -76,6 +88,9 @@ function person(details: PersonDetails): PersonInput {
     foreignSalaryNeighbour,
     foreignSalaryOther,
     investmentIncome,
+    secondaryActivity,
+    starter,
+    publicServant,
     salary = 0,
     ...same
   } = details
@@ -89,6 +104,9 @@ function person(details: PersonDetails): PersonInput {
       ? { rent: businessRent, cadastralIncome: businessCadastralIncome ?? 0 }
       : undefined,
     foreignSalary: { neighbour: foreignSalaryNeighbour, other: foreignSalaryOther },
+    secondaryActivity: Boolean(secondaryActivity),
+    starter: Boolean(starter),
+    publicServant: Boolean(publicServant),
     unsupportedIncome: { foreignIncome, investmentIncome },
   }
 }
@@ -169,10 +187,10 @@ export function mapWizardAnswers(answers: WizardAnswers): WizardMapping {
     return incomplete("municipality", "Indiquez votre commune : chaque commune a son propre taux.")
   }
   if (!answers.status) return incomplete("status", "Indiquez votre statut professionnel.")
-  if (answers.status !== "Salarie" && answers.status !== "Retraite") {
+  if (answers.status === "Etudiant") {
     return {
       status: "unsupported",
-      message: "Le calcul n'est pas encore disponible pour votre statut. Magifin commence par les salariés.",
+      message: "Le calcul n'est pas encore disponible pour les étudiants.",
     }
   }
   if (!answers.householdSituation) return incomplete("situation", "Indiquez votre situation familiale.")
@@ -192,11 +210,18 @@ export function mapWizardAnswers(answers: WizardAnswers): WizardMapping {
   })
 
   if (!hasIncome(answers) && !answers.noIncome) {
-    return incomplete("revenu", "Indiquez vos revenus, ou confirmez que vous n'en avez pas eu.")
+    return incomplete(hasActivity(answers) ? "activity" : "revenu", "Indiquez vos revenus, ou confirmez que vous n'en avez pas eu.")
   }
 
   const people = detailsOf(answers).map((d) => person(onlyWhatApplies(d)))
   addHomeLoan(answers, people)
+  // The helping partner receives what the other one pays
+  if (people.length === 2) {
+    people[0].helperPay = people[1].helperPaid
+    people[1].helperPay = people[0].helperPaid
+  } else {
+    people[0].helperPaid = undefined
+  }
 
   return {
     status: "ready",

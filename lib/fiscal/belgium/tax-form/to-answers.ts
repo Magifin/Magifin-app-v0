@@ -3,6 +3,7 @@ import type { ForeignRow } from "@/lib/tax-form/extract"
 import type { WizardAnswers } from "@/lib/wizard/answers"
 import type { HouseholdAmount, ImportedAnswers } from "@/lib/wizard/import"
 import {
+  ACTIVITY_FIELDS,
   EXPENSE_FIELDS,
   OTHER_EXPENSE_FIELDS,
   OTHER_INCOME_GROUPS,
@@ -14,18 +15,22 @@ import {
   type PersonFieldId,
 } from "@/lib/wizard/person-fields"
 import {
+  ADVANCE_PAYMENTS_CODE,
   BOX,
+  HELPER_PAY_CODE,
   HOUSEHOLD_CODES,
   NEIGHBOURS,
   OTHER_HOME_LOAN_CODES,
   OWN_CADASTRAL_INCOME_CODE,
   OWN_HOME_LOAN_CODES,
   PERSON_CODES,
+  SECONDARY_ACTIVITY_CODES,
 } from "./fields"
 import type { TaxFormCodes } from "./read-codes"
 
 const FIELDS: { stepId: string; fields: PersonField[] }[] = [
   { stepId: "revenu", fields: SALARY_FIELDS },
+  { stepId: "activity", fields: ACTIVITY_FIELDS },
   { stepId: "otherIncome", fields: OTHER_INCOME_GROUPS.flatMap((group) => group.fields) },
   { stepId: "services", fields: [{ ...VOUCHERS_FIELD, label: "Titres-services" }] },
   { stepId: "pension", fields: [{ ...PENSION_FIELD, label: "Épargne pension" }] },
@@ -104,9 +109,34 @@ export function toImportedAnswers(
 
   if (has("you", "salary", "foreignSalaryNeighbour", "foreignSalaryOther")) choices.status = "Salarie"
   else if (has("you", "pension")) choices.status = "Retraite"
-  if (choices.status) {
-    facts.push({ label: "Statut", value: choices.status === "Salarie" ? "Salarié(e)" : "Retraité(e)", stepId: "status" })
+
+  // Self-employed work
+  const activities = ["businessProfit", "professionIncome", "directorPay"] as const
+  if (has("you", ...activities) || has("partner", ...activities)) {
+    if (!choices.status && has("you", ...activities)) choices.status = "Independant"
+    else choices.alsoSelfEmployed = true
+    toCheck.push({
+      stepId: "activity",
+      message: "Activité d'indépendant : indiquez si vous avez commencé il y a 3 ans ou moins.",
+    })
   }
+  for (const [index, person] of PEOPLE.entries()) {
+    const flags = {
+      ...(total(SECONDARY_ACTIVITY_CODES.map((code) => code + index * PARTNER)) ? { secondaryActivity: 1 } : {}),
+      ...(isTicked(BOX.publicServant + index * PARTNER) ? { publicServant: 1 } : {}),
+    }
+    if (Object.keys(flags).length) choices[person] = flags
+    total([HELPER_PAY_CODE + index * PARTNER])
+  }
+  const advances = total([ADVANCE_PAYMENTS_CODE, ADVANCE_PAYMENTS_CODE + PARTNER])
+  if (advances) {
+    toCheck.push({
+      stepId: "activity",
+      message: `Versements anticipés : le document indique ${formatAmount(advances)} € au total. Répartissez ce montant par trimestre.`,
+    })
+  }
+  const STATUS = { Salarie: "Salarié(e)", Retraite: "Retraité(e)", Independant: "Indépendant(e)", Etudiant: "Étudiant(e)" }
+  if (choices.status) facts.push({ label: "Statut", value: STATUS[choices.status], stepId: "status" })
   if (has("you", "commutingOther") || has("partner", "commutingOther")) {
     toCheck.push({
       stepId: "otherIncome",
@@ -156,11 +186,11 @@ export function toImportedAnswers(
     toCheck.push({ stepId: "situation", message: "Votre situation familiale a peut-être changé. Vérifiez votre choix." })
   }
   if (isTicked(BOX.severeDisability)) {
-    choices.you = { severeDisability: true }
+    choices.you = { ...choices.you, severeDisability: true }
     facts.push({ label: "Handicap lourd reconnu", value: "Vous", stepId: "situation" })
   }
   if (isTicked(BOX.partnerSevereDisability)) {
-    choices.partner = { severeDisability: true }
+    choices.partner = { ...choices.partner, severeDisability: true }
     facts.push({ label: "Handicap lourd reconnu", value: "Partenaire", stepId: "situation" })
   }
 

@@ -112,6 +112,58 @@ export interface PersonInput {
   businessRent?: { cadastralIncome: number; rent: number }
   /** 1287: special social security contribution already withheld */
   socialContributionWithheld?: number
+  /** 1600: gross result of a trade, craft or farm, after the purchase of goods */
+  businessProfit?: number
+  /** 1632: social contributions, also the voluntary supplementary pension */
+  businessContributions?: number
+  /** 1606: actual expenses, used when higher than the standard amount */
+  businessExpenses?: number
+  /** 1650: receipts of a liberal profession */
+  professionIncome?: number
+  /** 1656 */
+  professionContributions?: number
+  /** 1657 */
+  professionExpenses?: number
+  /** 1400: director of a company */
+  directorPay?: number
+  /** 1405 */
+  directorContributions?: number
+  /** 1406 */
+  directorExpenses?: number
+  /** 1407: counts against the surcharge, tax withheld on a salary does not */
+  directorTaxWithheld?: number
+  /** 1611 and 1669: pay given to the helping partner */
+  helperPaid?: number
+  /** 1450: pay received as the helping partner */
+  helperPay?: number
+  /** 1451 */
+  helperContributions?: number
+  /** 1452 */
+  helperExpenses?: number
+  /** 1614 and 1662: amount to deduct, not the amount invested */
+  investmentDeduction?: number
+  /** 1349 and 1350: professional losses of earlier years */
+  previousLosses?: number
+  /** Gains and compensation with their own rate: 1686 (10%), 1607 (12.5%), 1603 and 1653 (16.5%), 1618 and 1667 (33%) */
+  gains10?: number
+  gains12?: number
+  gains16?: number
+  gains33?: number
+  /** Set by the engine: the same gains, taxed with the normal scale because that costs less */
+  normalGains?: number
+  /** 1570, split by quarter */
+  advancePayment1?: number
+  advancePayment2?: number
+  advancePayment3?: number
+  advancePayment4?: number
+  /** 1759: credit for an increase of own funds, as calculated on its form */
+  ownFundsCredit?: number
+  /** 1617, 1668 and 1453: the self-employed work is a secondary activity */
+  secondaryActivity?: boolean
+  /** 1552: still in the first three years as self-employed */
+  starter?: boolean
+  /** 1290: permanent position in the public sector, without employment contract */
+  publicServant?: boolean
   /** Income the engine cannot calculate yet. Any amount marks the result as incomplete. */
   unsupportedIncome?: {
     foreignIncome?: number
@@ -172,11 +224,14 @@ export interface HouseholdResult {
   /** On interest and dividends, without municipal tax */
   investmentTax: number
   municipalTax: number
+  /** For self-employed people who paid too little in advance. Included in totalTax. */
+  advanceSurcharge: number
   refundableCredits: Record<string, number>
   /** Negative when the refundable credits exceed the tax */
   totalTax: number
   /** Special contribution for social security, for the household */
   socialContribution: number
+  /** Withheld tax and advance payments */
   taxWithheld: number
   /** Positive: refund. Negative: amount to pay. */
   balance: number

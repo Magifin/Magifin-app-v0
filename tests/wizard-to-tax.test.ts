@@ -55,9 +55,34 @@ describe("from the wizard to the tax engine", () => {
     expect(mapWizardAnswers(wizard({ municipality: null }))).toMatchObject({ stepId: "municipality" })
     expect(mapWizardAnswers(wizard({ annualGrossIncome: 0 }))).toMatchObject({ stepId: "revenu" })
   })
-  it("does not calculate other regions or self-employed people", () => {
+  it("does not calculate other regions or students", () => {
     expect(mapWizardAnswers(wizard({ region: "Bruxelles" })).status).toBe("unsupported")
-    expect(mapWizardAnswers(wizard({ status: "Independant" })).status).toBe("unsupported")
+    expect(mapWizardAnswers(wizard({ status: "Etudiant" })).status).toBe("unsupported")
+  })
+  it("calculates self-employed work, as the main status or next to a salary", () => {
+    const you = { businessProfit: 30_000, starter: 1 }
+    const main = request({ status: "Independant", annualGrossIncome: 0, you })
+    expect(main.input.people[0]).toMatchObject({ salary: 0, businessProfit: 30_000, starter: true })
+    const both = request({ alsoSelfEmployed: true, you })
+    expect(both.input.people[0]).toMatchObject({ salary: 45_000, businessProfit: 30_000 })
+    // The box is no longer ticked
+    expect(request({ you }).input.people[0].businessProfit).toBeUndefined()
+  })
+  it("asks a self-employed person for their income", () => {
+    expect(mapWizardAnswers(wizard({ status: "Independant", annualGrossIncome: 0 }))).toMatchObject({
+      status: "incomplete",
+      stepId: "activity",
+    })
+  })
+  it("gives the pay of the helping partner to the other partner", () => {
+    const { input } = request({
+      status: "Independant",
+      householdSituation: "Couple",
+      annualGrossIncome: 0,
+      you: { businessProfit: 60_000, businessExpenses: 10_000, helperPaid: 15_000 },
+      partner: { helperContributions: 1_000 },
+    })
+    expect(input.people[1]).toMatchObject({ helperPay: 15_000, helperContributions: 1_000 })
   })
   it("ignores amounts that no longer apply", () => {
     const { input } = request({

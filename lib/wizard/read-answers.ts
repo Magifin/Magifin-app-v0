@@ -1,9 +1,11 @@
 import {
+  ACTIVITY_FIELDS,
   EXPENSE_FIELDS,
   OTHER_EXPENSE_FIELDS,
   OTHER_INCOME_GROUPS,
   PENSION_FIELD,
   PROPERTY_FIELDS,
+  PUBLIC_SERVANT_FIELD,
   SALARY_FIELDS,
   VOUCHERS_FIELD,
   type PersonDetails,
@@ -18,6 +20,8 @@ const AMOUNTS = [
   VOUCHERS_FIELD,
   ...EXPENSE_FIELDS,
   ...OTHER_EXPENSE_FIELDS,
+  ...ACTIVITY_FIELDS,
+  PUBLIC_SERVANT_FIELD,
 ].map((field) => field.id)
 
 /** Answers that are a choice. All other answers are amounts, counts, or yes/no. */
@@ -38,7 +42,7 @@ const CHOICES: Partial<Record<keyof WizardAnswers, readonly string[]>> = {
   mortgageInsuranceYesNo: YES_NO,
   hasOtherProperty: YES_NO,
 }
-const FLAGS: (keyof WizardAnswers)[] = ["mortgageInsuranceLinkedToLoan", "noIncome", "bothAged66", "marriedThisYear"]
+const FLAGS: (keyof WizardAnswers)[] = ["mortgageInsuranceLinkedToLoan", "noIncome", "alsoSelfEmployed", "bothAged66", "marriedThisYear"]
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)

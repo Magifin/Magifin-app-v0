@@ -1,0 +1,190 @@
+import type { RuleBook } from "./rule-book"
+import type { HouseholdInput, PersonInput } from "./types"
+
+const positive = (value = 0) => Math.max(0, value)
+const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
+
+/** Net income of each activity, before a loss is set against other income. Negative is a loss. */
+export interface ActivityIncome {
+  /** Trade, craft or farming ("bénéfices") */
+  business: number
+  /** Liberal professions ("profits") */
+  profession: number
+  director: number
+  helper: number
+}
+
+export const ACTIVITIES = ["business", "profession", "director", "helper"] as const
+
+/** Art. 51, 4°: standard expenses of the liberal professions */
+function professionStandard(base: number, rule: RuleBook): number {
+  let from = 0
+  let expenses = 0
+  for (const step of [1, 2, 3, 4]) {
+    const upTo = step < 4 ? rule(`profession_expenses_${step}`) : Infinity
+    expenses += positive(Math.min(base, upTo) - from) * rule(`profession_expenses_rate_${step}`)
+    from = upTo
+  }
+  return Math.min(expenses, rule("profession_expenses_max"))
+}
+
+/**
+ * Art. 49 to 53: income minus social contributions, then the higher of the standard and the actual
+ * expenses. The pay of a helping partner is an actual expense. Each category has its own maximum.
+ */
+export function activityIncome(person: PersonInput, rule: RuleBook): ActivityIncome {
+  const net = (
+    gross: number | undefined,
+    contributions: number | undefined,
+    actual: number,
+    standard: (base: number) => number,
+  ) => {
+    const base = positive(gross) - positive(contributions)
+    return base - Math.max(standard(positive(base)), actual)
+  }
+  const share = (name: string) => (base: number) =>
+    Math.min(base * rule(`${name}_expenses_rate`), rule(`${name}_expenses_max`))
+
+  const helperPaid = positive(person.helperPaid)
+  const paidByBusiness = positive(person.businessProfit) >= positive(person.professionIncome)
+  const business = net(
+    person.businessProfit,
+    person.businessContributions,
+    positive(person.businessExpenses) + (paidByBusiness ? helperPaid : 0),
+    share("business"),
+  )
+  const profession = net(
+    person.professionIncome,
+    person.professionContributions,
+    positive(person.professionExpenses) + (paidByBusiness ? 0 : helperPaid),
+    (base) => professionStandard(base, rule),
+  )
+
+  // Art. 68: the investment deduction cannot create a loss
+  const deduction = positive(person.investmentDeduction)
+  const fromBusiness = Math.min(deduction, positive(business))
+  return {
+    business: business - fromBusiness + positive(person.normalGains),
+    profession: profession - Math.min(deduction - fromBusiness, positive(profession)),
+    director: net(
+      person.directorPay,
+      person.directorContributions,
+      positive(person.directorExpenses),
+      share("director"),
+    ),
+    helper: net(person.helperPay, person.helperContributions, positive(person.helperExpenses), share("helper")),
+  }
+}
+
+/** Activities that owe the surcharge when too little was paid in advance (art. 157) */
+export function surchargedActivities(rule: RuleBook): (keyof ActivityIncome)[] {
+  return rule("advance_surcharge_business") ? [...ACTIVITIES] : ["director"]
+}
+
+/** The household as if the surcharged activities were its only income (commentary 157/9 to 157/12) */
+export function onlySurchargedIncome(input: HouseholdInput, rule: RuleBook): HouseholdInput {
+  const kept = surchargedActivities(rule)
+  const strip = (p: PersonInput): PersonInput => {
+    const other: PersonInput = {
+      salary: 0,
+      severeDisability: p.severeDisability,
+      pensionSavings: p.pensionSavings,
+      longTermSavings: p.longTermSavings,
+      serviceVouchers: p.serviceVouchers,
+      housingBonus: p.housingBonus,
+      employerShares: p.employerShares,
+      startupShares: p.startupShares,
+      smallStartupShares: p.smallStartupShares,
+      growthShares: p.growthShares,
+    }
+    // Art. 164: no surcharge in the first three years
+    if (p.starter) return other
+    const director = {
+      directorPay: p.directorPay,
+      directorContributions: p.directorContributions,
+      directorExpenses: p.directorExpenses,
+    }
+    if (!kept.includes("business")) return { ...other, ...director }
+    return {
+      ...other,
+      ...director,
+      businessProfit: p.businessProfit,
+      businessContributions: p.businessContributions,
+      businessExpenses: p.businessExpenses,
+      professionIncome: p.professionIncome,
+      professionContributions: p.professionContributions,
+      professionExpenses: p.professionExpenses,
+      helperPaid: p.helperPaid,
+      helperPay: p.helperPay,
+      helperContributions: p.helperContributions,
+      helperExpenses: p.helperExpenses,
+      investmentDeduction: p.investmentDeduction,
+      previousLosses: p.previousLosses,
+    }
+  }
+  return { ...input, people: input.people.map(strip) as HouseholdInput["people"] }
+}
+
+const QUARTERS = [1, 2, 3, 4] as const
+
+/** What was paid in advance, per quarter */
+export const advancePayments = (p: PersonInput): number[] =>
+  [p.advancePayment1, p.advancePayment2, p.advancePayment3, p.advancePayment4].map(positive)
+
+/** Art. 157 to 165: surcharge of one person, and the payments that were needed to avoid it */
+export function advanceSurcharge(tax: number, withheld: number, payments: number[], rule: RuleBook) {
+  const base = positive(tax * rule("advance_tax_factor") - withheld)
+  let left = base * rule("advance_surcharge_rate")
+  const used = QUARTERS.map((quarter, i) => {
+    const rate = rule(`advance_credit_rate_${quarter}`)
+    const needed = Math.min(payments[i], left / rate)
+    left -= needed * rate
+    return needed
+  })
+  const surcharge = left * rule("advance_surcharge_share")
+  const minimum = Math.max(rule("advance_surcharge_min"), base * rule("advance_surcharge_min_share"))
+  return { surcharge: surcharge < minimum ? 0 : surcharge, used }
+}
+
+/** Art. 175 to 177: bonus on payments that were not needed to avoid the surcharge */
+export function advanceBonus(totalTax: number, withheld: number, payments: number[], used: number[], rule: RuleBook) {
+  let room = positive(totalTax * rule("advance_tax_factor") - withheld - sum(used))
+  return sum(
+    QUARTERS.map((quarter, i) => {
+      const counted = Math.min(payments[i] - used[i], room)
+      room -= counted
+      return counted * rule(`advance_bonus_rate_${quarter}`)
+    }),
+  )
+}
+
+/**
+ * Art. 289ter: refundable credit for a low income from self-employed work or from a permanent
+ * position in the public sector.
+ */
+export function lowActivityCredit(
+  net: { activity: ActivityIncome; publicSalary: number; work: number; total: number },
+  secondary: boolean,
+  rule: RuleBook,
+): number {
+  const own = secondary ? 0 : positive(net.activity.business + net.activity.profession + net.activity.director)
+  const helper = positive(net.activity.helper)
+  const activity = own + helper + net.publicSalary
+  if (activity <= 0 || net.work <= 0 || net.total > rule("low_activity_max_income")) return 0
+  const from = rule("low_activity_from")
+  const fullFrom = rule("low_activity_full_from")
+  const fullTo = rule("low_activity_full_to")
+  const limit = rule("low_activity_max_income")
+  const scale = Math.min(
+    1,
+    positive((activity - from) / (fullFrom - from)),
+    positive((limit - activity) / (limit - fullTo)),
+  )
+  const capByTotal = Math.min(1, positive((limit - net.total) / (limit - fullTo)))
+  const amount =
+    (own * rule("low_activity_credit") +
+      helper * rule("low_activity_credit_helper") +
+      net.publicSalary * rule("low_activity_credit_public")) /
+    activity
+  return amount * Math.min(scale * Math.min(1, activity / net.work), capByTotal)
+}

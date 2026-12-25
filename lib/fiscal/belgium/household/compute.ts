@@ -1,4 +1,15 @@
 import { loadRuleBook, type RuleBook } from "./rule-book"
+import {
+  ACTIVITIES,
+  activityIncome,
+  advanceBonus,
+  advancePayments,
+  advanceSurcharge,
+  lowActivityCredit,
+  onlySurchargedIncome,
+  surchargedActivities,
+  type ActivityIncome,
+} from "./self-employed"
 import type {
   ChildrenInput,
   HouseholdInput,
@@ -61,7 +72,7 @@ function workLimit(work: number, first: number, firstRate: number, nextRate: num
   return Math.min(Math.min(work, first) * firstRate + positive(work - first) * nextRate, max)
 }
 
-interface PersonIncome {
+interface PersonIncome extends ActivityIncome {
   /** Net salary, taxed with the normal scale */
   salary: number
   /** Net income taxed at the average rate of this year, or of the last normal year */
@@ -78,6 +89,38 @@ interface PersonIncome {
   unemployment: number
   sickness: number
   replacement: number
+}
+
+/** Kinds of income taxed with the normal scale. The foreign salaries are parts of `salary`. */
+const KINDS = ["salary", ...ACTIVITIES, "pension", "unemployment", "sickness", "replacement"] as const
+const SALARY_PARTS = ["foreignNeighbour", "foreignOther"] as const
+
+/** Sets a loss against income, in proportion to each kind. Returns the income left and the loss left. */
+function deductLoss(income: PersonIncome, loss: number): { income: PersonIncome; loss: number } {
+  const total = workIncome(income)
+  const used = Math.min(loss, total)
+  if (used <= 0) return { income, loss }
+  const kept = 1 - used / total
+  const left = { ...income }
+  for (const kind of [...KINDS, ...SALARY_PARTS]) left[kind] *= kept
+  return { income: left, loss: loss - used }
+}
+
+/**
+ * Art. 23, 78 and 129: the loss of an activity goes against the other income of that person, then
+ * against that of the partner. Losses of earlier years come last.
+ */
+function householdIncomes(people: readonly PersonInput[], rule: RuleBook): PersonIncome[] {
+  const own = people.map((p) => {
+    const income = personIncome(p, rule)
+    const loss = sum(ACTIVITIES.map((kind) => positive(-income[kind])))
+    for (const kind of ACTIVITIES) income[kind] = positive(income[kind])
+    return deductLoss(income, loss)
+  })
+  return own.map(({ income }, i) => {
+    const partnerLoss = own[1 - i]?.loss ?? 0
+    return deductLoss(deductLoss(income, partnerLoss).income, positive(people[i].previousLosses)).income
+  })
 }
 
 /** Art. 51: the higher of the standard amount and the actual expenses, spread over all pay */
@@ -129,6 +172,7 @@ function personIncome(person: PersonInput, rule: RuleBook): PersonIncome {
 
   return {
     ...(actual > 0 && sumOf(withActual) < sumOf(standard) ? withActual : standard),
+    ...activityIncome(person, rule),
     pension: positive(person.pension),
     unemployment: positive(person.unemployment),
     sickness: positive(person.sickness),
@@ -138,7 +182,7 @@ function personIncome(person: PersonInput, rule: RuleBook): PersonIncome {
 
 /** Professional income taxed with the normal scale */
 function workIncome(income: PersonIncome): number {
-  return income.salary + income.pension + income.unemployment + income.sickness + income.replacement
+  return sum(KINDS.map((kind) => income[kind]))
 }
 
 /**
@@ -149,16 +193,7 @@ function moveShare(incomes: PersonIncome[], from: number, to: number, share: num
   if (share <= 0) return incomes
   const total = workIncome(incomes[from])
   const moved = structuredClone(incomes)
-  const kinds = [
-    "salary",
-    "foreignNeighbour",
-    "foreignOther",
-    "pension",
-    "unemployment",
-    "sickness",
-    "replacement",
-  ] as const
-  for (const kind of kinds) {
+  for (const kind of [...KINDS, ...SALARY_PARTS]) {
     const amount = (incomes[from][kind] * share) / total
     moved[from][kind] -= amount
     moved[to][kind] += amount
@@ -439,10 +474,65 @@ function housingCheques(people: PersonInput[], taxable: number[], input: Househo
   )
 }
 
-function computeWithShare(input: HouseholdInput, rule: RuleBook, share: number): HouseholdResult {
+/**
+ * Art. 157 to 168 and 175 to 177. The surcharge is on the tax of the self-employed income alone,
+ * and never on more than the tax that is really due on it.
+ */
+function advances(
+  input: HouseholdInput,
+  rule: RuleBook,
+  actual: { taxes: number[]; incomeTax: number },
+): { surcharge: number; bonus: number } {
+  const people: PersonInput[] = [...input.people]
+  const payments = people.map(advancePayments)
+  const withheld = people.map((p) => positive(p.directorTaxWithheld))
+  const alone = onlySurchargedIncome(input, rule)
+  let used = people.map(() => [0, 0, 0, 0])
+  let surcharge = 0
+  if (sum(householdIncomes(alone.people, rule).map(workIncome)) > 0) {
+    const taxes = surchargedTaxes(alone, rule)
+    const base = sum(taxes) > sum(actual.taxes) ? actual.taxes : taxes
+    const results = base.map((tax, i) => advanceSurcharge(tax, withheld[i], payments[i], rule))
+    surcharge = sum(results.map((result) => result.surcharge))
+    used = results.map((result) => result.used)
+  }
+  const together = (quarters: number[][]) => [0, 1, 2, 3].map((q) => sum(quarters.map((person) => person[q])))
+  return {
+    surcharge,
+    bonus: advanceBonus(
+      actual.incomeTax,
+      sum(withheld) + sum(people.map((p) => positive(p.taxWithheld))),
+      together(payments),
+      together(used),
+      rule,
+    ),
+  }
+}
+
+/** Tax per person on self-employed income alone. The marital quotient counts with the giving partner (157/13.1). */
+function surchargedTaxes(input: HouseholdInput, rule: RuleBook): number[] {
+  const incomes = householdIncomes(input.people, rule).map(workIncome)
+  const share = maritalShare(incomes, input, rule)
+  const taxes = computeWithShare(input, rule, share, false).people.map((p) => p.tax)
+  return moveToGiver(taxes, incomes, share)
+}
+
+function moveToGiver(taxes: number[], incomes: number[], share: number): number[] {
+  if (share <= 0) return taxes
+  const receiver = incomes[1] < incomes[0] ? 1 : 0
+  const moved = (taxes[receiver] * share) / (incomes[receiver] + share)
+  return taxes.map((tax, i) => (i === receiver ? tax - moved : tax + moved))
+}
+
+function computeWithShare(
+  input: HouseholdInput,
+  rule: RuleBook,
+  share: number,
+  withAdvances = true,
+): HouseholdResult {
   const single = input.people.length === 1
   const people: PersonInput[] = [...input.people]
-  const ownIncomes = people.map((p) => personIncome(p, rule))
+  const ownIncomes = householdIncomes(people, rule)
   const lower = !single && workIncome(ownIncomes[1]) < workIncome(ownIncomes[0]) ? 1 : 0
   const incomes = moveShare(ownIncomes, 1 - lower, lower, share)
   const work = incomes.map(workIncome)
@@ -557,7 +647,11 @@ function computeWithShare(input: HouseholdInput, rule: RuleBook, share: number):
       income.arrears * (person.previousAverageRate ?? averageRate) +
       income.youngAthlete * rule("sport_young_rate") +
       income.sport * rule("sport_rate") +
-      positive(person.casualWork) * rule("casual_work_rate")
+      positive(person.casualWork) * rule("casual_work_rate") +
+      positive(person.gains10) * rule("rate_separate_10") +
+      positive(person.gains12) * rule("rate_separate_12") +
+      positive(person.gains16) * rule("rate_separate_16") +
+      positive(person.gains33) * rule("rate_separate_33")
     const reduced = sum(Object.values(reductions))
     const tax = positive(due - reduced) + separateTax
     municipalBase += positive(due - reduced + foreignNeighbour) + separateTax
@@ -574,6 +668,17 @@ function computeWithShare(input: HouseholdInput, rule: RuleBook, share: number):
   })
 
   const incomeTax = sum(results.map((r) => r.tax))
+
+  // Part of each person's tax that comes from self-employed income, without starters
+  const surcharged = surchargedActivities(rule)
+  const actualTaxes = results.map((r, i) =>
+    netIncome[i] > 0 && !people[i].starter
+      ? ((r.tax - r.separateTax) * sum(surcharged.map((kind) => incomes[i][kind]))) / netIncome[i]
+      : 0,
+  )
+  const { surcharge, bonus } = withAdvances
+    ? advances(input, rule, { taxes: moveToGiver(actualTaxes, ownIncomes.map(workIncome), share), incomeTax })
+    : { surcharge: 0, bonus: 0 }
   // Art. 466: calculated after the reductions, before credits and withheld tax
   const municipalTax = municipalBase * positive(input.municipalRate)
   const investmentTax = sum(
@@ -613,6 +718,23 @@ function computeWithShare(input: HouseholdInput, rule: RuleBook, share: number):
     ),
     housingCheque: housingCheques(people, taxable, input, rule),
     businessLoan: sum(people.map((p) => businessLoan(p, rule))),
+    advanceBonus: bonus,
+    ownFunds: sum(people.map((p) => Math.min(positive(p.ownFundsCredit), rule("own_funds_credit_max")))),
+    // Calculated per person, before the marital quotient
+    lowActivity: sum(
+      people.map((p, i) =>
+        lowActivityCredit(
+          {
+            activity: ownIncomes[i],
+            publicSalary: p.publicServant ? ownIncomes[i].salary : 0,
+            work: workIncome(ownIncomes[i]),
+            total: netIncome[i] - work[i] + workIncome(ownIncomes[i]),
+          },
+          p.secondaryActivity === true,
+          rule,
+        ),
+      ),
+    ),
     capitalGains: sum(capitalGains.map((difference) => positive(-difference))),
     dividends: sum(
       people.map((p) =>
@@ -625,8 +747,10 @@ function computeWithShare(input: HouseholdInput, rule: RuleBook, share: number):
   }
 
   const totalTax =
-    incomeTax + municipalTax + investmentTax + capitalGainsTax - sum(Object.values(refundableCredits))
-  const taxWithheld = sum(people.map((p) => positive(p.taxWithheld)))
+    incomeTax + municipalTax + surcharge + investmentTax + capitalGainsTax - sum(Object.values(refundableCredits))
+  const taxWithheld = sum(
+    people.map((p) => positive(p.taxWithheld) + positive(p.directorTaxWithheld) + sum(advancePayments(p))),
+  )
   const contribution = people.some((p) => p.salary > 0) ? socialContribution(totalTaxable, single, rule) : 0
   const contributionWithheld = sum(people.map((p) => positive(p.socialContributionWithheld)))
 
@@ -653,6 +777,7 @@ function computeWithShare(input: HouseholdInput, rule: RuleBook, share: number):
     incomeTax,
     investmentTax: investmentTax + capitalGainsTax,
     municipalTax,
+    advanceSurcharge: surcharge,
     refundableCredits,
     totalTax,
     socialContribution: contribution,
@@ -661,6 +786,13 @@ function computeWithShare(input: HouseholdInput, rule: RuleBook, share: number):
     complete: missing.size === 0,
     missing: [...missing],
   }
+}
+
+/** The gains of a self-employed person, added to the activity they belong to. They bring no extra expenses. */
+function withNormalGains(p: PersonInput): Partial<PersonInput> {
+  const gains = positive(p.gains10) + positive(p.gains12) + positive(p.gains16) + positive(p.gains33)
+  if (gains === 0) return {}
+  return { gains10: 0, gains12: 0, gains16: 0, gains33: 0, normalGains: gains }
 }
 
 /** Art. 171: income with its own rate is taxed normally when that costs less */
@@ -679,18 +811,19 @@ function withNormalTaxation(input: HouseholdInput): HouseholdInput {
     severancePay: 0,
     youngAthletePay: 0,
     sportPay: 0,
+    ...withNormalGains(p),
   })) as HouseholdInput["people"]
   return { ...input, people }
 }
 
-/** Tax of an employee household in Wallonia. The rules come from `rule`, never from this file. */
+/** Tax of a household in Wallonia, for employees, self-employed people and pensioners. The rules come from `rule`, never from this file. */
 export function computeHouseholdTax(
   input: HouseholdInput,
   rule: RuleBook = loadRuleBook(input.filingYear),
 ): HouseholdResult {
   const results = [input, withNormalTaxation(input)].flatMap((option) => {
     const share = maritalShare(
-      option.people.map((p) => workIncome(personIncome(p, rule))),
+      householdIncomes(option.people, rule).map(workIncome),
       option,
       rule,
     )

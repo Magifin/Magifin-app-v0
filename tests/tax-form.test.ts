@@ -248,3 +248,25 @@ it("keeps the codes out of the browser", () => {
   const importing = files.filter((file) => /belgium\/tax-form/.test(readFileSync(file, "utf8")) && !file.startsWith("app/api/"))
   expect(importing).toEqual([])
 })
+
+describe("self-employed work on the form", () => {
+  it("fills in the activity and asks for the payments per quarter", () => {
+    const imported = read(
+      [1001, "X"],
+      [1600, "40.000,00"],
+      [1632, "8.000,00"],
+      [1606, "12.000,00"],
+      [1570, "3.000,00"],
+    )
+    expect(imported.choices.status).toBe("Independant")
+    expect(imported.toCheck.filter(({ stepId }) => stepId === "activity")).toHaveLength(2)
+    const { answers, openSteps } = confirmImport(imported, 2026, reviewLines(imported, 2026))
+    expect(answers.you).toMatchObject({ businessProfit: 40_000, businessContributions: 8_000, businessExpenses: 12_000 })
+    expect(openSteps).toContain("activity")
+  })
+  it("keeps the salary next to a secondary activity", () => {
+    const { answers } = accept([1001, "X"], [1250, "30.000,00"], [1290, "X"], [1650, "5.000,00"], [1668, "5.000,00"])
+    expect(answers).toMatchObject({ status: "Salarie", alsoSelfEmployed: true })
+    expect(answers.you).toMatchObject({ professionIncome: 5_000, secondaryActivity: 1, publicServant: 1 })
+  })
+})
