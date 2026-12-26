@@ -11,7 +11,7 @@ interface EditAnswersProps {
 /** Goes straight to one question of the wizard, to change only that answer */
 export function EditAnswers({ answers, simulationId }: EditAnswersProps) {
   return (
-    <section className="mb-6 rounded-2xl border border-border bg-card p-6 shadow-sm">
+    <section className="rounded-2xl border border-border bg-card p-6 shadow-sm">
       <h2 className="flex items-center gap-2 font-[family-name:var(--font-heading)] font-bold text-card-foreground">
         <Edit3 className="h-4 w-4 text-accent" />
         Modifier mes réponses

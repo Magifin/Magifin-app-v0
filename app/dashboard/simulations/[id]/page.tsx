@@ -1,19 +1,19 @@
 "use client"
 
-import { useState, useEffect, use } from "react"
+import { useState, useEffect, useMemo, use } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
   ArrowLeft,
-  Calendar,
-  Calculator,
-  FileText,
   Trash2,
   Copy,
   Edit3,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { LAST_VIEWED_KEY } from "@/lib/wizard-store"
+import { EditAnswers } from "@/components/results/edit-answers"
+import { FolderTabs } from "@/components/folder/folder-tabs"
+import { formatMoney } from "@/lib/formatMoney"
+import { LAST_VIEWED_KEY, withDefaultAnswers } from "@/lib/wizard-store"
 import { buildResumeUrl } from "@/lib/resume-url"
 import { useAuth } from "@/lib/auth-context"
 import { cn } from "@/lib/utils"
@@ -21,7 +21,6 @@ import type { Simulation } from "@/lib/supabase/types"
 import { useTaxResult } from "@/lib/use-tax-result"
 import { UnsavedSimulationBanner } from "@/components/unsaved-simulation-banner"
 import { formatDeclarationYear } from "@/lib/format-declaration-year"
-import { DashboardHeader } from "@/components/dashboard/header"
 import {
   DeleteSimulationDialog,
   RenameSimulationDialog,
@@ -41,9 +40,13 @@ export default function SimulationDetailPage({
   const [isLoading, setIsLoading] = useState(true)
   const {
     result: liveResult,
+    report,
     mapping,
     loading: isComputingTax,
+    error: taxError,
   } = useTaxResult(simulation?.wizard_answers ?? null)
+  const answers = useMemo(() => withDefaultAnswers(simulation?.wizard_answers ?? {}), [simulation])
+  const [isEditing, setIsEditing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [isDuplicating, setIsDuplicating] = useState(false)
   const [duplicateError, setDuplicateError] = useState<string | null>(null)
@@ -96,17 +99,7 @@ export default function SimulationDetailPage({
       day: "numeric",
       month: "long",
       year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
     }).format(new Date(dateStr))
-  }
-
-  const formatMoney = (amount: number) => {
-    return new Intl.NumberFormat("fr-BE", {
-      style: "currency",
-      currency: "EUR",
-      maximumFractionDigits: 0,
-    }).format(amount)
   }
 
   if (authLoading) {
@@ -147,243 +140,102 @@ export default function SimulationDetailPage({
     )
   }
 
-  const { wizard_answers } = simulation
-  // Calculated again with the current rules; the saved result is only a fallback
-  const tax_result = liveResult ?? simulation.tax_result
+  const isPaid = report?.level === "paid"
 
   return (
-    <div>
+    <div className="mx-auto max-w-4xl">
       <UnsavedSimulationBanner />
 
-      {/* Header with navigation */}
-      <div className="mb-4 flex items-center gap-2">
-        <Link
-          href="/dashboard/simulations"
-          className="inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
+      <Link
+        href="/dashboard/simulations"
+        className="inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        Mes simulations
+      </Link>
+
+      <div className="mt-3 mb-6 flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h1 className="font-[family-name:var(--font-heading)] text-2xl font-bold break-words text-foreground sm:text-3xl">
+              {simulation.name}
+            </h1>
+            {report && (
+              <span
+                className={cn(
+                  "rounded-full px-3 py-1 text-xs font-semibold text-foreground",
+                  isPaid ? "bg-accent/20" : "bg-foreground/10",
+                )}
+              >
+                {isPaid ? "Débloquée" : "Compte gratuit"}
+              </span>
+            )}
+          </div>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {formatDeclarationYear(simulation.tax_year - 1)}, créée le {formatDate(simulation.created_at)}
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          className="shrink-0"
+          aria-expanded={isEditing}
+          onClick={() => setIsEditing((open) => !open)}
         >
-          <ArrowLeft className="h-4 w-4" />
-          Retour aux simulations
-        </Link>
+          <Edit3 className="mr-2 h-4 w-4" />
+          Modifier mes réponses
+        </Button>
       </div>
 
-      <DashboardHeader
-        title={simulation.name}
-        description={`Créée le ${formatDate(simulation.created_at)} - ${formatDeclarationYear(simulation.tax_year - 1)}`}
-      />
-
-      {/* Tax Result Card */}
-      <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-        <div className="mb-6 flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent/10 text-accent">
-            <Calculator className="h-5 w-5" />
-          </div>
-          <h2 className="font-[family-name:var(--font-heading)] font-bold text-card-foreground">
-            Résultat fiscal
-          </h2>
+      {isEditing && (
+        <div className="mb-6">
+          <EditAnswers answers={answers} simulationId={id} />
         </div>
+      )}
 
-        {!liveResult && (
-          <p className="mb-6 rounded-lg border border-amber-500/40 bg-amber-500/5 p-4 text-sm text-foreground">
-            Ancien résultat, calculé avant la mise à jour des règles fiscales.{" "}
+      {liveResult && report ? (
+        <FolderTabs simulationId={id} answers={answers} result={liveResult} report={report} mapping={mapping} />
+      ) : (
+        <section className="rounded-2xl bg-card p-6 shadow-sm sm:p-10">
+          <h2 className="font-[family-name:var(--font-heading)] text-lg font-bold text-foreground">
+            Cette simulation doit être complétée
+          </h2>
+          <p className="mt-2 text-foreground">
             {mapping && mapping.status !== "ready"
               ? mapping.message
-              : "Le nouveau calcul n'a pas pu être effectué."}
+              : (taxError ?? "Le calcul n'a pas pu être effectué. Rechargez la page pour réessayer.")}
           </p>
-        )}
-
-        {/* Fiscal summary - 2 rows */}
-        <div className="space-y-6">
-          {/* Row 1: Main metrics */}
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
-            <div>
-              <dt className="text-xs text-muted-foreground">Revenu imposable</dt>
-              <dd className="mt-1 font-[family-name:var(--font-heading)] text-lg font-semibold text-card-foreground">
-                {formatMoney(tax_result.taxableIncome)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted-foreground">Avantages appliqués</dt>
-              <dd className="mt-1 font-[family-name:var(--font-heading)] text-lg font-semibold text-accent">
-                −{formatMoney(tax_result.appliedOptimizations.total)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted-foreground">Impôt estimé</dt>
-              <dd className="mt-1 font-[family-name:var(--font-heading)] text-lg font-semibold text-card-foreground">
-                {formatMoney(tax_result.estimatedTax)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted-foreground">Taux effectif</dt>
-              <dd className="mt-1 font-[family-name:var(--font-heading)] text-lg font-semibold text-card-foreground">
-                {(tax_result.effectiveTaxRate * 100).toFixed(1)}%
-              </dd>
-            </div>
-          </dl>
-
-          {/* Row 2: Withholding and balance */}
-          <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="rounded-lg bg-muted/30 p-4">
-              <dt className="text-xs text-muted-foreground mb-1">Impôts déjà payés</dt>
-              <dd className="font-[family-name:var(--font-heading)] text-lg font-semibold text-card-foreground">
-                {formatMoney(tax_result.taxesAlreadyPaid)}
-              </dd>
-            </div>
-            <div
-              className={cn(
-                "rounded-lg p-4",
-                tax_result.refundOrBalance >= 0
-                  ? "bg-accent/10"
-                  : "bg-destructive/10"
-              )}
-            >
-              <dt
-                className={cn(
-                  "text-xs mb-1",
-                  tax_result.refundOrBalance >= 0
-                    ? "text-accent"
-                    : "text-destructive"
-                )}
-              >
-                {tax_result.refundOrBalance >= 0
-                  ? "Remboursement estimé"
-                  : "Montant encore dû"}
-              </dt>
-              <dd
-                className={cn(
-                  "font-[family-name:var(--font-heading)] text-lg font-semibold",
-                  tax_result.refundOrBalance >= 0
-                    ? "text-accent"
-                    : "text-destructive"
-                )}
-              >
-                {tax_result.refundOrBalance >= 0
-                  ? formatMoney(tax_result.refundOrBalance)
-                  : "−" + formatMoney(Math.abs(tax_result.refundOrBalance))}
-              </dd>
-            </div>
-          </dl>
-        </div>
-      </div>
-
-      {/* Wizard Answers Summary */}
-      <div className="mt-6 rounded-2xl border border-border bg-card p-6 shadow-sm">
-        <h2 className="mb-4 font-[family-name:var(--font-heading)] font-bold text-card-foreground">
-          Données de la simulation
-        </h2>
-        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-          {wizard_answers.region && (
-            <div>
-              <dt className="text-xs text-muted-foreground">Région</dt>
-              <dd className="mt-1 text-sm font-medium text-card-foreground">
-                {wizard_answers.region}
-              </dd>
-            </div>
-          )}
-          {wizard_answers.status && (
-            <div>
-              <dt className="text-xs text-muted-foreground">Statut</dt>
-              <dd className="mt-1 text-sm font-medium text-card-foreground">
-                {wizard_answers.status}
-              </dd>
-            </div>
-          )}
-          {wizard_answers.annualGrossIncome > 0 && (
-            <div>
-              <dt className="text-xs text-muted-foreground">Salaire imposable</dt>
-              <dd className="mt-1 text-sm font-medium text-card-foreground">
-                {formatMoney(wizard_answers.annualGrossIncome)}
-              </dd>
-            </div>
-          )}
-          {!(wizard_answers.annualGrossIncome > 0) && wizard_answers.incomeBracket && (
-            <div>
-              <dt className="text-xs text-muted-foreground">Tranche de revenu</dt>
-              <dd className="mt-1 text-sm font-medium text-card-foreground">
-                {wizard_answers.incomeBracket}
-              </dd>
-            </div>
-          )}
-          {wizard_answers.children > 0 && (
-            <div>
-              <dt className="text-xs text-muted-foreground">Enfants à charge</dt>
-              <dd className="mt-1 text-sm font-medium text-card-foreground">
-                {wizard_answers.children}
-              </dd>
-            </div>
-          )}
-          {wizard_answers.pensionSaving === "Oui" && wizard_answers.pensionSavingAmount > 0 && (
-            <div>
-              <dt className="text-xs text-muted-foreground">Épargne pension</dt>
-              <dd className="mt-1 text-sm font-medium text-card-foreground">
-                {formatMoney(wizard_answers.pensionSavingAmount)}
-              </dd>
-            </div>
-          )}
-          {wizard_answers.housingStatus && (
-            <div>
-              <dt className="text-xs text-muted-foreground">Logement</dt>
-              <dd className="mt-1 text-sm font-medium text-card-foreground">
-                {wizard_answers.housingStatus}
-              </dd>
-            </div>
-          )}
-        </dl>
-      </div>
-
-      {/* Navigation CTA and embedded action buttons */}
-      <div className="mt-8 border-t border-border pt-6">
-        {duplicateError && (
-          <p role="alert" className="mb-4 text-sm text-destructive">
-            {duplicateError}
+          <p className="mt-2 text-sm text-muted-foreground">
+            Ancien résultat, calculé avec d&apos;anciennes règles :{" "}
+            {simulation.tax_result.refundOrBalance < 0 ? "à payer" : "remboursement de"}{" "}
+            {formatMoney(Math.abs(simulation.tax_result.refundOrBalance))}.
           </p>
-        )}
-        <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-between">
-          {/* Group 1: Navigation actions */}
-          <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-            <Button variant="outline" asChild>
-              <Link href={buildResumeUrl(undefined, id)}>
-                <Calculator className="mr-2 h-4 w-4" />
-                Modifier
-              </Link>
+          {mapping?.status === "incomplete" && (
+            <Button className="mt-5" asChild>
+              <Link href={buildResumeUrl(mapping.stepId, id)}>Compléter</Link>
             </Button>
-            <Button variant="outline" asChild>
-              <Link href={`/results?simulationId=${id}`}>
-                Voir résultats
-              </Link>
-            </Button>
-            <Button variant="outline" asChild>
-              <Link href={`/dashboard/optimisation?simulationId=${id}`}>
-                Voir optimisation fiscale
-              </Link>
-            </Button>
-          </div>
+          )}
+        </section>
+      )}
 
-          {/* Spacer */}
-          <div className="w-full sm:w-auto" />
-
-          {/* Group 2: Management actions */}
-          <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-end">
-            <Button variant="outline" onClick={() => setIsRenaming(true)}>
-              <Edit3 className="mr-2 h-4 w-4" />
-              Renommer
-            </Button>
-            <Button variant="outline" onClick={handleDuplicate} disabled={isDuplicating}>
-              <Copy className="mr-2 h-4 w-4" />
-              {isDuplicating ? "Duplication..." : "Dupliquer"}
-            </Button>
-            <Button
-              variant="outline"
-              size="icon"
-              className="h-9 w-9 text-destructive hover:bg-destructive/10"
-              onClick={() => setIsDeleting(true)}
-            >
-              <Trash2 className="h-4 w-4" />
-              <span className="sr-only">Supprimer</span>
-            </Button>
-          </div>
-        </div>
+      <div className="mt-6 flex flex-wrap items-center gap-2">
+        <Button variant="ghost" size="sm" onClick={() => setIsRenaming(true)}>
+          <Edit3 className="mr-2 h-4 w-4" />
+          Renommer
+        </Button>
+        <Button variant="ghost" size="sm" onClick={handleDuplicate} disabled={isDuplicating}>
+          <Copy className="mr-2 h-4 w-4" />
+          {isDuplicating ? "Duplication..." : "Dupliquer pour un essai"}
+        </Button>
+        <Button variant="ghost" size="sm" className="text-destructive" onClick={() => setIsDeleting(true)}>
+          <Trash2 className="mr-2 h-4 w-4" />
+          Supprimer
+        </Button>
       </div>
+      {duplicateError && (
+        <p role="alert" className="mt-2 text-sm text-destructive">
+          {duplicateError}
+        </p>
+      )}
 
       <RenameSimulationDialog
         simulation={isRenaming ? simulation : null}

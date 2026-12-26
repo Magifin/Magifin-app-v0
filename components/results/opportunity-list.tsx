@@ -1,72 +1,72 @@
 import Link from "next/link"
-import { ArrowRight, ExternalLink, Lock } from "lucide-react"
+import { ArrowRight, Lock } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Fold } from "@/components/ui/fold"
+import { PartnerButton } from "@/components/results/partner-button"
+import { Tag } from "@/components/results/tag"
+import { UnlockCard } from "@/components/results/unlock-card"
 import type { Opportunity, TaxReport } from "@/lib/fiscal/belgium/report-types"
-import { formatMoney } from "@/lib/formatMoney"
-import { OFFERS_URL, PARTNER_URL } from "@/lib/offers"
 import { buildResumeUrl } from "@/lib/resume-url"
-import { track } from "@/lib/track"
 
-function OpenItem({ item, simulationId }: { item: Opportunity; simulationId?: string }) {
-  const { gain, why, todo, proof, stepId, isInsurance } = item.details!
+interface ItemProps {
+  item: Opportunity
+  simulationId?: string
+  isExample?: boolean
+}
+
+function OpenItem({ item, simulationId, isExample }: ItemProps) {
+  const { gain, why, todo, proof, stepId } = item.details!
   return (
-    <li className="rounded-xl border border-border bg-card p-5">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h3 className="font-semibold text-card-foreground">{item.title}</h3>
-        <p className="font-semibold text-accent">{gain}</p>
-      </div>
-      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{why}</p>
-      <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-        <div>
-          <dt className="font-medium text-card-foreground">À faire</dt>
-          <dd className="mt-1 text-muted-foreground">{todo}</dd>
-        </div>
-        <div>
-          <dt className="font-medium text-card-foreground">Preuve à garder</dt>
-          <dd className="mt-1 text-muted-foreground">{proof}</dd>
-        </div>
-      </dl>
-      <div className="mt-4 flex flex-wrap items-center gap-3">
+    <Fold
+      defaultOpen={isExample}
+      title={
+        <>
+          {item.title}
+          {isExample && <span className="block text-xs font-normal text-muted-foreground">Votre exemple gratuit</span>}
+        </>
+      }
+      aside={<span className="max-w-[45%] text-right text-sm font-semibold text-accent">{gain}</span>}
+    >
+      <div className="max-w-2xl space-y-3 pb-5 text-sm leading-relaxed text-muted-foreground">
+        <p>{why}</p>
+        <p>
+          <strong className="text-card-foreground">À faire :</strong> {todo}
+        </p>
+        <p>
+          <strong className="text-card-foreground">Preuve à garder :</strong> {proof}
+        </p>
         {item.when === "now" && stepId && (
-          <Button size="sm" asChild>
+          <Button asChild>
             <Link href={buildResumeUrl(stepId, simulationId)}>
-              C&apos;est mon cas, ajouter
-              <ArrowRight className="ml-2 h-3.5 w-3.5" />
+              C&apos;est mon cas
+              <ArrowRight className="ml-2 h-4 w-4" />
             </Link>
           </Button>
         )}
-        {isInsurance && (
-          <>
-            <Button
-              size="sm"
-              variant="outline"
-              asChild
-              onClick={() => track("click_insurance_cta", { source: item.id })}
-            >
-              <a href={PARTNER_URL} target="_blank" rel="noopener noreferrer">
-                Demander une offre à Maron
-                <ExternalLink className="ml-2 h-3.5 w-3.5" />
-              </a>
-            </Button>
-            <span className="text-xs text-muted-foreground">Assurances Maron est partenaire de Magifin.</span>
-          </>
-        )}
+        {item.isPartner && <PartnerButton source={item.id} />}
       </div>
-    </li>
+    </Fold>
   )
 }
 
-function LockedItem({ item }: { item: Opportunity }) {
-  return (
-    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl border border-dashed border-border bg-muted/30 p-5">
-      <h3 className="font-semibold text-card-foreground">{item.title}</h3>
-      <p className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Lock className="h-4 w-4 shrink-0" />
-        Montant, conditions et preuve
-      </p>
-    </li>
-  )
-}
+const LockedItem = ({ title }: { title: string }) => (
+  <p className="flex min-h-14 items-center justify-between gap-4 py-3">
+    <span className="font-semibold text-card-foreground">{title}</span>
+    <span className="flex items-center gap-2 text-sm text-muted-foreground">
+      <Lock className="h-4 w-4 shrink-0" aria-hidden />
+      Verrouillé
+    </span>
+  </p>
+)
+
+const Heading = ({ title, tag }: { title: string; tag?: React.ReactNode }) => (
+  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+    <h2 className="font-[family-name:var(--font-heading)] text-lg font-bold text-foreground">{title}</h2>
+    {tag}
+  </div>
+)
+
+const listClass = "mt-3 divide-y divide-border border-y border-border"
 
 interface OpportunityListProps {
   report: TaxReport
@@ -76,74 +76,83 @@ interface OpportunityListProps {
 
 /** The advantages that the answers do not use yet, for someone with an account */
 export function OpportunityList({ report, taxYear, simulationId }: OpportunityListProps) {
-  const { opportunities, summary, level } = report
-  const { payBefore, filingYear, max } = summary.later
-  const groups = [
-    {
-      when: "now",
-      title: "À vérifier pour cette déclaration",
-      text: "Beaucoup de personnes oublient ces avantages. Ajoutez ceux qui vous concernent : votre résultat change tout de suite.",
-    },
-    {
-      when: "later",
-      title: filingYear === taxYear ? `À faire avant le 31 décembre ${payBefore}` : "Pour payer moins l'année prochaine",
-      text: `${max >= 1 ? `Jusqu'à ${formatMoney(Math.floor(max))} en moins. ` : ""}${
-        filingYear === taxYear
-          ? "Un versement fait à temps compte encore pour cette déclaration."
-          : `Un versement avant le 31 décembre ${payBefore} compte pour la déclaration ${filingYear}. Il ne change pas le résultat ci-dessus.`
-      }`,
-    },
-  ]
-  const isAnyLocked = opportunities.some((item) => !item.details)
-  if (opportunities.length === 0) return null
+  const { opportunities, summary, level, hiddenCount } = report
+  const { payBefore, filingYear } = summary.later
+  const isFree = level === "free"
+  const now = opportunities.filter((item) => item.when === "now")
+  const later = opportunities.filter((item) => item.when === "later")
+  const isThisYear = filingYear === taxYear
 
   return (
-    <div className="mb-6 space-y-8">
-      {groups.map(({ when, title, text }) => {
-        const items = opportunities.filter((item) => item.when === when)
-        if (items.length === 0) return null
-        return (
-          <section key={when}>
-            <h2 className="font-[family-name:var(--font-heading)] text-xl font-bold text-foreground">{title}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">{text}</p>
-            <ul className="mt-4 space-y-3">
-              {items.map((item) =>
-                item.details ? (
-                  <OpenItem key={item.id} item={item} simulationId={simulationId} />
+    <div className="space-y-10">
+      <section>
+        <Heading title="Pour cette déclaration" tag={now.length > 0 && <Tag tone="check">À vérifier</Tag>} />
+        {now.length === 0 ? (
+          <p className="mt-2 text-sm text-muted-foreground">
+            Magifin ne trouve plus d&apos;avantage oublié dans vos réponses.
+          </p>
+        ) : (
+          <ul className={listClass}>
+            {now.map((item) => (
+              <li key={item.id}>
+                {item.details ? (
+                  <OpenItem item={item} simulationId={simulationId} isExample={isFree} />
                 ) : (
-                  <LockedItem key={item.id} item={item} />
-                ),
-              )}
-            </ul>
-          </section>
-        )
-      })}
-      {level === "free" && isAnyLocked && <UnlockBanner taxYear={taxYear} guide={report.guide} />}
-    </div>
-  )
-}
+                  <LockedItem title={item.title} />
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
-/** What the paid offer adds. It only promises the filing guide for a year that has one. */
-export function UnlockBanner({ taxYear, guide }: { taxYear: number; guide: TaxReport["guide"] }) {
-  return (
-    <section className="flex flex-col gap-5 rounded-2xl bg-primary p-6 text-primary-foreground sm:flex-row sm:items-center sm:justify-between">
-      <div>
-        <h2 className="font-[family-name:var(--font-heading)] text-lg font-bold">
-          Débloquez toute votre déclaration {taxYear}
-        </h2>
-        <p className="mt-1 max-w-md text-sm leading-relaxed text-primary-foreground/90">
-          Chaque avantage avec son montant et sa preuve
-          {guide.status === "locked" &&
-            `, et vos ${guide.lineCount} lignes prêtes à recopier : partie, page, code et montant`}
-          .
-        </p>
-      </div>
-      <Button variant="secondary" className="shrink-0" asChild>
-        <Link href={OFFERS_URL}>
-          Voir les offres
-          <ArrowRight className="ml-2 h-4 w-4" />
-        </Link>
-      </Button>
-    </section>
+      {isFree && (
+        <UnlockCard
+          title="Découvrez tous vos avantages"
+          text="Le montant, les conditions et la preuve de chacun, puis votre guide pour compléter MyMinfin."
+          simulationId={simulationId}
+        />
+      )}
+
+      {later.length + hiddenCount > 0 && (
+        <section>
+          <Heading
+            title={isThisYear ? `À faire avant le 31 décembre ${payBefore}` : "Pour payer moins l'année prochaine"}
+            tag={later.some((item) => item.isPartner) && <Tag tone="partner">Partenaire</Tag>}
+          />
+          <p className="mt-1 text-sm text-muted-foreground">
+            {isThisYear
+              ? "Un versement fait à temps compte encore pour cette déclaration."
+              : `Un versement avant le 31 décembre ${payBefore} compte pour la déclaration ${filingYear}.`}
+          </p>
+          <ul className={listClass}>
+            {later.map((item) => (
+              <li key={item.id}>
+                {item.details ? (
+                  <OpenItem item={item} simulationId={simulationId} />
+                ) : (
+                  <p className="py-4 font-semibold text-card-foreground">{item.title}</p>
+                )}
+              </li>
+            ))}
+            {hiddenCount > 0 && (
+              <li className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
+                <Lock className="h-4 w-4 shrink-0" aria-hidden />
+                {hiddenCount === 1 ? "1 autre idée" : `${hiddenCount} autres idées`}, avec la déclaration débloquée
+              </li>
+            )}
+          </ul>
+          {isFree && later.length > 0 && (
+            <div className="mt-4 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="max-w-md text-sm text-muted-foreground">
+                Ces versements réduisent votre impôt. Assurances Maron, partenaire de Magifin, vous présente les
+                produits.
+              </p>
+              <PartnerButton source="folder_free" />
+            </div>
+          )}
+        </section>
+      )}
+    </div>
   )
 }
