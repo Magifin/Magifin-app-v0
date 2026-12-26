@@ -1,12 +1,13 @@
 "use client"
 
+import { DividendAmount } from "@/components/wizard/dividend-amount"
 import { OptionalAmounts } from "@/components/wizard/optional-amounts"
 import { NoIncome, type NoIncomeProps } from "@/components/wizard/no-income"
-import { PersonAmount, type PeopleProps } from "@/components/wizard/person-amounts"
+import type { PeopleProps } from "@/components/wizard/person-amounts"
 import { StepHeading } from "@/components/wizard/step-heading"
 import { cn } from "@/lib/utils"
 import type { YesNo } from "@/lib/wizard-store"
-import { DIVIDEND_FIELD, otherIncomeGroups } from "@/lib/wizard/person-fields"
+import { otherIncomeGroups } from "@/lib/wizard/person-fields"
 
 interface StepOtherIncomeProps extends PeopleProps {
   taxYear: number | null
@@ -58,13 +59,7 @@ export function StepOtherIncome({
         </div>
         {hasDividends === "Oui" && (
           <div className="mt-5">
-            <PersonAmount
-              {...people}
-              field={{
-                ...DIVIDEND_FIELD,
-                help: "Le montant est sur le relevé de votre banque. Vous pouvez aussi l'ajouter plus tard.",
-              }}
-            />
+            <DividendAmount {...people} />
           </div>
         )}
       </fieldset>
