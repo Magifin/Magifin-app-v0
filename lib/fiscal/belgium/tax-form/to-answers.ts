@@ -178,7 +178,7 @@ export function toImportedAnswers(
         slot: { household: "childcareDays" },
         stepId,
         missing:
-          "Votre document ne l'indique pas. Additionnez les jours de chaque enfant : ils figurent sur vos attestations fiscales. Sans ce nombre, vos frais de garde ne sont pas comptés.",
+          "Votre déclaration donne le total payé, pas le nombre de jours. Magifin en a besoin pour compter vos frais de garde. Il figure sur vos attestations : additionnez les jours de chaque enfant. Vous pouvez aussi répondre plus tard.",
       })
     }
   }

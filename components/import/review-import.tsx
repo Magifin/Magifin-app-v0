@@ -205,7 +205,7 @@ export function ReviewImport({ imported, started, onRestart }: ReviewImportProps
                     data-to-confirm={line.isToConfirm || undefined}
                     className={cn(
                       "flex flex-wrap items-center justify-between gap-3 py-3",
-                      (line.isToConfirm || (line.missing && !line.current)) && "-mx-3 rounded-lg bg-amber-500/10 px-3",
+                      line.isToConfirm && "-mx-3 rounded-lg bg-amber-500/10 px-3",
                     )}
                   >
                     <div className="min-w-0 flex-1 basis-52">
@@ -227,7 +227,7 @@ export function ReviewImport({ imported, started, onRestart }: ReviewImportProps
                       )}
                       {line.missing && !line.current && (
                         <p className="mt-1 text-xs text-muted-foreground">
-                          <span className="font-medium text-foreground">À compléter.</span> {line.missing}
+                          {line.missing}
                         </p>
                       )}
                       {isIncomplete && line.isToConfirm && (

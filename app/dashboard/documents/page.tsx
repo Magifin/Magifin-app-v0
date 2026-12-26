@@ -180,7 +180,7 @@ export default function DocumentsPage() {
                 text="Chaque ligne à compléter dans MyMinfin, avec son code et son montant."
               >
                 <Button variant="outline" size="sm" asChild>
-                  <Link href={buildFolderUrl(simulation.id, "remplir")}>Voir ma déclaration</Link>
+                  <Link href={buildFolderUrl(simulation.id, "remplir")}>Remplir ma déclaration</Link>
                 </Button>
               </Row>
             )}
