@@ -1,6 +1,5 @@
 import Link from "next/link"
-import { Calendar, CircleAlert, Plus } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { ArrowRight, Calendar } from "lucide-react"
 import type { WizardMapping } from "@/lib/fiscal/belgium/household/from-wizard"
 import { isProvisionalTaxYear } from "@/lib/fiscal/tax-year"
 import type { TaxResult } from "@/lib/fiscal/belgium/types"
@@ -69,28 +68,23 @@ export function ResultAmount({ answers, result, mapping, simulationId, isHero }:
       </p>
 
       {incomplete.length > 0 ? (
-        <div className="mt-6 w-full max-w-2xl rounded-2xl border border-destructive/25 bg-destructive/5 p-4 text-left sm:p-5">
-          <p className="flex items-center gap-2 font-semibold text-foreground">
-            <CircleAlert className="h-5 w-5 shrink-0 text-destructive" aria-hidden />
+        <div className="mt-4 max-w-xl text-sm leading-relaxed">
+          <p className="font-semibold text-destructive">
             Estimation, {incomplete.length} information{incomplete.length > 1 && "s"} manquante
             {incomplete.length > 1 && "s"}
           </p>
-          <ul className="mt-3 divide-y divide-destructive/15 text-sm leading-relaxed">
+          <ul className="mt-1 space-y-1">
             {incomplete.map((item) => (
-              <li
-                key={item.id}
-                className="flex flex-col items-start gap-3 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
-              >
-                <span>
-                  <span className="block font-medium text-foreground">{item.label}</span>
-                  <span className="text-muted-foreground">{item.reason}</span>
-                </span>
-                <Button size="sm" className="shrink-0" asChild>
-                  <Link href={buildResumeUrl(item.stepId, simulationId)} aria-label={`Ajouter : ${item.label}`}>
-                    <Plus className="mr-1 h-4 w-4" aria-hidden />
-                    Ajouter
-                  </Link>
-                </Button>
+              <li key={item.id} className="text-muted-foreground">
+                <span className="font-medium text-foreground">{item.label}.</span> {item.reason}{" "}
+                <Link
+                  href={buildResumeUrl(item.stepId, simulationId)}
+                  aria-label={`Ajouter : ${item.label}`}
+                  className="inline-flex items-center gap-1 font-semibold whitespace-nowrap text-destructive underline underline-offset-4 hover:no-underline"
+                >
+                  L&apos;ajouter
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+                </Link>
               </li>
             ))}
           </ul>
