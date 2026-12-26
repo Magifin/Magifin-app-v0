@@ -7,6 +7,7 @@ import {
   isCouple,
   needsLoanAmount,
   needsOldLoanDetails,
+  receivedDividends,
   type WizardAnswers,
 } from "@/lib/wizard/answers"
 import {
@@ -103,6 +104,8 @@ export function listAnswers(answers: WizardAnswers): AnswerLine[] {
         ]
       case "revenu":
         return [["Tranche de salaire", !answers.annualGrossIncome && answers.incomeBracket]]
+      case "otherIncome":
+        return [["Dividendes d'actions", receivedDividends(answers) === "Oui" && "Oui"]]
       case "children":
         return [
           count("Enfants à charge", answers.children),

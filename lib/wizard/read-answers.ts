@@ -41,6 +41,7 @@ const CHOICES: Partial<Record<keyof WizardAnswers, readonly string[]>> = {
   pensionSaving: YES_NO,
   hasMortgagePayments: YES_NO,
   mortgageInsuranceYesNo: YES_NO,
+  hasDividends: YES_NO,
   hasOtherProperty: YES_NO,
 }
 const FLAGS: (keyof WizardAnswers)[] = ["mortgageInsuranceLinkedToLoan", "noIncome", "alsoSelfEmployed", "bothAged66", "marriedThisYear"]

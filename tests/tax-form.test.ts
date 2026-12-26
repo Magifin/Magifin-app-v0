@@ -157,6 +157,16 @@ describe("turning the codes into answers", () => {
     }
   })
 
+  it("still asks about dividends that the tax return does not mention", () => {
+    const salary: [number, string] = [1250, "45.000,00"]
+    const withBonus = accept(salary, [1242, "500,00"])
+    expect(withBonus.answers.hasDividends).toBeNull()
+    expect(withBonus.openSteps).toContain("otherIncome")
+    const declared = accept(salary, [1437, "120,00"])
+    expect(declared.answers).toMatchObject({ hasDividends: "Oui", you: { dividendTaxWithheld: 120 } })
+    expect(declared.openSteps).not.toContain("otherIncome")
+  })
+
   it("asks a parent whether another adult lives there", () => {
     const parent: [number, string][] = [[1001, "X"], [1030, "2"], [1250, "38.000,00"]]
     expect(accept(...parent).answers.householdSituation).toBeNull()

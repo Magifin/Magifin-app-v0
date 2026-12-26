@@ -37,6 +37,7 @@ import {
   bothHaveSalary,
   isCouple,
   needsLoanAmount,
+  receivedDividends,
   needsOldLoanDetails,
   wizardStore,
 } from "@/lib/wizard-store"
@@ -182,7 +183,7 @@ function WizardContent() {
           !(isCouple(answers) && needsDirectorStatus(answers.partner))
         )
       case "otherIncome":
-        return noIncome === null || noIncome.value
+        return receivedDividends(answers) !== null && (noIncome === null || noIncome.value)
       case "childcare":
         return answers.childcare !== null
       case "services":
@@ -312,7 +313,18 @@ function WizardContent() {
           />
         )
       case "otherIncome":
-        return <StepOtherIncome {...people} taxYear={answers.taxYear} noIncome={noIncome} />
+        return (
+          <StepOtherIncome
+            {...people}
+            taxYear={answers.taxYear}
+            hasDividends={receivedDividends(answers)}
+            onHasDividendsChange={(value) => {
+              setAnswer("hasDividends", value)
+              if (value === "Non") people.onClear(["dividendTaxWithheld"])
+            }}
+            noIncome={noIncome}
+          />
+        )
       case "children":
         return <StepChildren answers={answers} onChange={setAnswer} />
       case "childcare":
