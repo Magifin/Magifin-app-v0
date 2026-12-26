@@ -3,6 +3,7 @@ import Link from "next/link"
 import { ArrowLeft, Check } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { PRICES } from "@/lib/offers"
+import { buildFolderUrl } from "@/lib/resume-url"
 import { cn } from "@/lib/utils"
 
 export const metadata: Metadata = { title: "Offres | Magifin" }
@@ -24,7 +25,7 @@ const OFFERS = [
   {
     name: "Une déclaration",
     price: euros(PRICES.declaration),
-    period: "payé une seule fois, sans abonnement",
+    period: "par déclaration, payé une seule fois",
     features: [
       "Tous vos avantages, avec leur montant",
       "Les conditions et la preuve à garder pour chacun",
@@ -45,22 +46,24 @@ const OFFERS = [
   },
 ]
 
-export default function OffersPage() {
+export default async function OffersPage({ searchParams }: { searchParams: Promise<{ simulationId?: string }> }) {
+  const { simulationId } = await searchParams
+  const backUrl = typeof simulationId === "string" ? buildFolderUrl(simulationId) : "/results"
   return (
     <div className="min-h-screen bg-background">
       <main className="mx-auto max-w-5xl px-6 py-10 sm:py-16">
         <Link
-          href="/results"
+          href={backUrl}
           className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" />
           Revenir à mon résultat
         </Link>
         <h1 className="mt-8 font-[family-name:var(--font-heading)] text-3xl font-bold text-foreground text-balance sm:text-4xl">
-          Simulez gratuitement, payez seulement pour déclarer
+          Débloquez votre guide pour compléter MyMinfin
         </h1>
         <p className="mt-3 max-w-2xl text-muted-foreground">
-          Le paiement n&apos;est pas encore ouvert. Ces prix peuvent encore changer avant le lancement.
+          Simulez gratuitement, autant que vous voulez. Chaque déclaration complète se débloque à part. Le paiement n&apos;est pas encore ouvert. Ces prix peuvent encore changer avant le lancement.
         </p>
 
         <div className="mt-10 grid gap-6 md:grid-cols-3">
@@ -85,7 +88,7 @@ export default function OffersPage() {
               </ul>
               {price === euros(0) ? (
                 <Button variant="outline" className="mt-auto" asChild>
-                  <Link href="/results">Continuer gratuitement</Link>
+                  <Link href={backUrl}>Continuer gratuitement</Link>
                 </Button>
               ) : (
                 <Button variant={isMain ? "default" : "outline"} className="mt-auto" disabled>

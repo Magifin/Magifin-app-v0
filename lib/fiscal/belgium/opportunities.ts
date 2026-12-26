@@ -164,13 +164,13 @@ function toPay(answers: WizardAnswers, input: HouseholdInput, year: PaymentYear)
         title: used ? "Épargne pension à compléter" : "Épargne pension",
         when: "later",
         max: pension.gain,
+        isPartner: true,
         details: {
           gain: `Jusqu'à ${euros(pension.gain)} par an`,
           why: `L'État rend ${Math.round(rule("pension_low_rate") * 100)} % de ce que vous versez, plus un peu de taxe communale. L'argent reste à vous, bloqué pour votre pension.`,
           todo: `Versez jusqu'à ${euros(max)}${perPerson(pension.people)} ${deadline}. Ouvert entre 18 et 64 ans.`,
           proof: "L'attestation 281.60 de la banque ou de l'assureur.",
           stepId: "pension",
-          isInsurance: true,
         },
       })
     }
@@ -189,13 +189,13 @@ function toPay(answers: WizardAnswers, input: HouseholdInput, year: PaymentYear)
         title: "Épargne à long terme",
         when: "later",
         max: longTerm.gain,
+        isPartner: true,
         details: {
           gain: `Jusqu'à ${euros(longTerm.gain)} par an`,
           why: "Une assurance-vie d'au moins 10 ans donne une réduction d'impôt en plus de l'épargne pension. Votre maximum dépend de vos revenus et de votre prêt.",
           todo: `Versez jusqu'à ${[...new Set(payments)].join(" et ")}${payments.length > 1 && new Set(payments).size === 1 ? " par personne" : ""} ${deadline}.`,
           proof: "L'attestation annuelle de l'assureur.",
           stepId: "expenses",
-          isInsurance: true,
         },
       })
     }

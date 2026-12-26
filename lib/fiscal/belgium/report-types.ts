@@ -11,8 +11,6 @@ export interface OpportunityDetails {
   proof: string
   /** Question where the amount is filled in */
   stepId?: string
-  /** The insurance partner can help with this one */
-  isInsurance?: boolean
 }
 
 /** An advantage that the answers do not use yet */
@@ -21,6 +19,8 @@ export interface Opportunity {
   title: string
   /** "now": the money may already be spent. "later": a payment before the end of the year. */
   when: "now" | "later"
+  /** The insurance partner can help with this one. Free accounts see this too, without the amounts. */
+  isPartner?: boolean
   /** Missing when the person has no access to it. The server never sends it in that case. */
   details?: OpportunityDetails
 }
@@ -83,6 +83,8 @@ export interface TaxReport {
   level: AccessLevel
   summary: AdvantageSummary
   opportunities: Opportunity[]
+  /** Ideas for next year that this person cannot see, not even by name */
+  hiddenCount: number
   guide: GuideState
 }
 
