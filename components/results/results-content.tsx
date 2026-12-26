@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState, type ReactNode } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { ArrowRight, Edit3 } from "lucide-react"
-import { AccountDropdown } from "@/components/account-dropdown"
 import { AdvantageOverview } from "@/components/results/advantage-overview"
 import { EditAnswers } from "@/components/results/edit-answers"
 import { PartnerButton } from "@/components/results/partner-button"
@@ -36,9 +35,6 @@ function Header({ isVisitor, editUrl }: { isVisitor: boolean; editUrl: string })
     <header className="border-b border-border/50 px-4 py-4 sm:px-6">
       <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <Link href="/" className="flex items-center gap-2 transition-opacity hover:opacity-80">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">
-            M
-          </span>
           <span className="font-[family-name:var(--font-heading)] text-lg font-bold tracking-tight text-foreground">
             Magifin
           </span>
@@ -53,7 +49,6 @@ function Header({ isVisitor, editUrl }: { isVisitor: boolean; editUrl: string })
             Accueil
           </Link>
         </nav>
-        <AccountDropdown />
         {isVisitor && (
           <Link
             href={LOGIN_URL}
@@ -222,10 +217,12 @@ export function ResultsContent() {
   const isUnfinished = !!mapping && mapping.status !== "ready"
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <Header
-        isVisitor={!authLoading && !user}
-        editUrl={buildResumeUrl(getLastCompletedStepId(completedStepIds, answers) ?? undefined)}
-      />
+      {!user && (
+        <Header
+          isVisitor={!authLoading}
+          editUrl={buildResumeUrl(getLastCompletedStepId(completedStepIds, answers) ?? undefined)}
+        />
+      )}
       <main className="mx-auto w-full max-w-4xl flex-1 space-y-6 px-6 py-12 sm:py-16">
         {content}
         {(error || isUnfinished) && !linkedId && !isEmpty && <EditAnswers answers={answers} />}

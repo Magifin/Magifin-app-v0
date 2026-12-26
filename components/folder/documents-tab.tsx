@@ -1,11 +1,18 @@
 import Link from "next/link"
-import { ArrowRight, CheckCircle2 } from "lucide-react"
+import { ArrowRight } from "lucide-react"
+import { DocumentStatus } from "@/components/documents/document-status"
 import { Button } from "@/components/ui/button"
 import type { NeededDocument } from "@/lib/dashboard-items"
-import { buildImportUrl, buildResumeUrl } from "@/lib/resume-url"
+import { buildImportUrl, buildResumeUrl, type FolderTab } from "@/lib/resume-url"
+
+interface DocumentsTabProps {
+  documents: NeededDocument[]
+  simulationId: string
+  onOpenTab: (tab: FolderTab) => void
+}
 
 /** The papers this declaration needs. The files themselves are kept on the page Documents. */
-export function DocumentsTab({ documents, simulationId }: { documents: NeededDocument[]; simulationId: string }) {
+export function DocumentsTab({ documents, simulationId, onOpenTab }: DocumentsTabProps) {
   return (
     <div className="space-y-8">
       <section className="flex flex-col items-start gap-4 rounded-2xl bg-accent/10 p-6 sm:flex-row sm:items-center sm:justify-between">
@@ -18,7 +25,7 @@ export function DocumentsTab({ documents, simulationId }: { documents: NeededDoc
           </p>
         </div>
         <Button asChild>
-          <Link href={buildImportUrl(simulationId)}>Importer le PDF</Link>
+          <Link href={buildImportUrl(simulationId, "folder")}>Importer le PDF</Link>
         </Button>
       </section>
 
@@ -26,6 +33,12 @@ export function DocumentsTab({ documents, simulationId }: { documents: NeededDoc
         <h2 className="font-[family-name:var(--font-heading)] text-lg font-bold text-foreground">
           Fiches et attestations à réunir
         </h2>
+        {documents.length > 0 && (
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+            Gardez ces papiers : ils prouvent les montants de votre déclaration. Vous voyez aussi d&apos;où vient
+            chaque montant.
+          </p>
+        )}
         {documents.length === 0 ? (
           <p className="mt-2 text-sm text-muted-foreground">
             Aucun document n&apos;est nécessaire selon vos réponses.
@@ -38,26 +51,29 @@ export function DocumentsTab({ documents, simulationId }: { documents: NeededDoc
                   <span className="block font-semibold text-card-foreground">{doc.name}</span>
                   <span className="block text-sm text-muted-foreground">{doc.category}</span>
                 </span>
-                {doc.filledIn ? (
-                  <span className="flex items-center gap-2 text-sm text-foreground">
-                    <CheckCircle2 className="h-4 w-4 text-accent" aria-hidden />
-                    Montant indiqué
-                  </span>
-                ) : (
-                  <Button variant="outline" size="sm" asChild>
-                    <Link href={buildResumeUrl(doc.stepId, simulationId)}>Compléter</Link>
-                  </Button>
-                )}
+                <span className="flex flex-wrap items-center gap-3">
+                  <DocumentStatus state={doc.state} />
+                  {doc.state === "missing" && (
+                    <Button variant="outline" size="sm" asChild>
+                      <Link href={buildResumeUrl(doc.stepId, simulationId)} aria-label={`Ajouter : ${doc.name}`}>
+                        Ajouter
+                      </Link>
+                    </Button>
+                  )}
+                </span>
               </li>
             ))}
           </ul>
         )}
-        <Button variant="outline" className="mt-5" asChild>
-          <Link href="/dashboard/documents">
-            Lire une fiche ou garder un fichier
+        <div className="mt-5 flex flex-wrap justify-between gap-3">
+          <Button variant="outline" asChild>
+            <Link href="/dashboard/documents">Ajouter une fiche ou un fichier</Link>
+          </Button>
+          <Button onClick={() => onOpenTab("remplir")}>
+            Remplir ma déclaration
             <ArrowRight className="ml-2 h-4 w-4" />
-          </Link>
-        </Button>
+          </Button>
+        </div>
       </section>
     </div>
   )

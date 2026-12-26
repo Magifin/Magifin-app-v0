@@ -5,8 +5,8 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { AccountDropdown } from "@/components/account-dropdown"
+import { useMenuPlace } from "@/lib/open-simulation"
 import {
-  Home,
   LayoutDashboard,
   Calculator,
   FileText,
@@ -16,7 +16,6 @@ import {
 } from "lucide-react"
 
 const navItems = [
-  { label: "Accueil", href: "/", icon: Home },
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "Simulations", href: "/dashboard/simulations", icon: FolderOpen },
   { label: "Fiscalité", href: "/dashboard/optimisation", icon: Calculator },
@@ -27,6 +26,7 @@ const navItems = [
 
 export function DashboardMobileNav() {
   const pathname = usePathname()
+  const { simulation, parentPage } = useMenuPlace()
   const activeRef = useRef<HTMLAnchorElement>(null)
 
   // The row is wider than a phone: the page that is open must not be hidden at its end
@@ -38,10 +38,7 @@ export function DashboardMobileNav() {
     <div className="border-b border-border/50 lg:hidden">
       {/* Header with logo, CTA, and account menu */}
       <div className="flex items-center justify-between px-4 py-3 gap-2">
-        <Link href="/" className="flex items-center gap-2 transition-opacity hover:opacity-80">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary">
-            <span className="text-xs font-bold text-primary-foreground">M</span>
-          </div>
+        <Link href="/dashboard" className="flex items-center gap-2 transition-opacity hover:opacity-80">
           <span className="font-[family-name:var(--font-heading)] text-lg font-bold tracking-tight text-foreground">
             Magifin
           </span>
@@ -56,7 +53,9 @@ export function DashboardMobileNav() {
         {navItems.map((item) => {
           const isActive =
             pathname === item.href ||
-            (item.href !== "/dashboard" && item.href !== "/" && pathname.startsWith(item.href))
+            parentPage === item.href ||
+            (item.href === "/dashboard/simulations" && simulation !== null) ||
+            (item.href !== "/dashboard" && pathname.startsWith(item.href))
           return (
             <Link
               key={item.href}

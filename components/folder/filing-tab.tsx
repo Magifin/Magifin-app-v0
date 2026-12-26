@@ -8,11 +8,12 @@ import { MYMINFIN_URL } from "@/lib/myminfin"
 interface FilingTabProps {
   guide: GuideState
   taxYear: number
+  unlockedYears?: number[]
   simulationId: string
 }
 
 /** The lines to copy into MyMinfin, or how many are ready */
-export function FilingTab({ guide, taxYear, simulationId }: FilingTabProps) {
+export function FilingTab({ guide, taxYear, unlockedYears, simulationId }: FilingTabProps) {
   if (guide.status === "ready") {
     return (
       <div className="space-y-6">
@@ -55,6 +56,8 @@ export function FilingTab({ guide, taxYear, simulationId }: FilingTabProps) {
       <UnlockCard
         title="Ouvrez votre guide MyMinfin"
         text="La liste à suivre ligne par ligne, à imprimer ou à garder à côté de vous."
+        taxYear={taxYear}
+        unlockedYears={unlockedYears}
         simulationId={simulationId}
         tab="remplir"
       />

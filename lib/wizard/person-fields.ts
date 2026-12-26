@@ -267,11 +267,18 @@ export const OTHER_INCOME_GROUPS: FieldGroup[] = [
   },
 ]
 
-/** The groups with only what exists for this declaration year */
+/** Asked as a question of its own, because many people forget it */
+export const DIVIDEND_FIELD = OTHER_INCOME_GROUPS.flatMap((group) => group.fields).find(
+  (field) => field.id === "dividendTaxWithheld",
+)!
+
+/** The list to tick, with only what exists for this declaration year */
 export function otherIncomeGroups(taxYear: number | null): FieldGroup[] {
   return OTHER_INCOME_GROUPS.map((group) => ({
     ...group,
-    fields: group.fields.filter((field) => !field.fromYear || (taxYear ?? 0) >= field.fromYear),
+    fields: group.fields.filter(
+      (field) => field !== DIVIDEND_FIELD && (!field.fromYear || (taxYear ?? 0) >= field.fromYear),
+    ),
   }))
 }
 

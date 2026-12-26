@@ -1,8 +1,8 @@
 "use client"
 
-import { useEffect, useRef, useState, useCallback } from "react"
+import { Suspense, useEffect, useRef, useState, useCallback } from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import {
   FileText,
   Calendar,
@@ -24,7 +24,9 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { useAuth } from "@/lib/auth-context"
 import { getDefaultTaxYear } from "@/lib/supabase/types"
-import { buildResumeUrl } from "@/lib/resume-url"
+import { setListYear, setMenuYears } from "@/lib/open-simulation"
+import { buildResumeUrl, buildSimulationsUrl } from "@/lib/resume-url"
+import { loadCurrentSimulation } from "@/lib/use-current-simulation"
 import { cn } from "@/lib/utils"
 import { UnsavedSimulationBanner } from "@/components/unsaved-simulation-banner"
 import { DashboardHeader } from "@/components/dashboard/header"
@@ -49,13 +51,15 @@ interface SimulationListItem {
   }
 }
 
-export default function SimulationsPage() {
+function SimulationList() {
   const router = useRouter()
   const { user, isLoading: authLoading } = useAuth()
 
   const [simulations, setSimulations] = useState<SimulationListItem[]>([])
   const [availableYears, setAvailableYears] = useState<number[]>([])
-  const [selectedYear, setSelectedYear] = useState<number | null>(null)
+  const [defaultYear, setDefaultYear] = useState<number | null>(null)
+  // The menu on the left and the buttons above the list both choose the year with the address
+  const selectedYear = Number(useSearchParams().get("annee")) || defaultYear
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [yearsFailed, setYearsFailed] = useState(false)
@@ -66,12 +70,16 @@ export default function SimulationsPage() {
   const fetchYears = useCallback(async () => {
     setYearsFailed(false)
     try {
-      const { years } = await requestJson<{ years: number[] }>("/api/simulations/years")
+      const [{ years }, current] = await Promise.all([
+        requestJson<{ years: number[] }>("/api/simulations/years"),
+        loadCurrentSimulation().catch(() => null),
+      ])
       setAvailableYears(years)
-      setSelectedYear((year) => year ?? years[0] ?? getDefaultTaxYear())
+      setMenuYears(years)
+      setDefaultYear((year) => year ?? current?.simulation?.tax_year ?? years[0] ?? getDefaultTaxYear())
     } catch {
       setYearsFailed(true)
-      setSelectedYear((year) => year ?? getDefaultTaxYear())
+      setDefaultYear((year) => year ?? getDefaultTaxYear())
     }
   }, [])
 
@@ -115,7 +123,10 @@ export default function SimulationsPage() {
     setSimulations((prev) => prev.filter((s) => s.id !== id))
     setTotal((prev) => prev - 1)
     requestJson<{ years: number[] }>("/api/simulations/years")
-      .then(({ years }) => setAvailableYears(years))
+      .then(({ years }) => {
+        setAvailableYears(years)
+        setMenuYears(years)
+      })
       .catch(() => {}) // The year of the deleted simulation then stays in the list until a reload
   }
 
@@ -135,6 +146,11 @@ export default function SimulationsPage() {
       fetchYears()
     }
   }, [authLoading, user, fetchYears])
+
+  useEffect(() => {
+    setListYear(selectedYear)
+    return () => setListYear(null)
+  }, [selectedYear])
 
   // Fetch simulations when year is selected - use minimal dependencies
   useEffect(() => {
@@ -186,7 +202,7 @@ export default function SimulationsPage() {
   }
 
   // Generate year tabs (available years + default year if not present)
-  const yearTabs = [...new Set([...availableYears, getDefaultTaxYear()])].sort(
+  const yearTabs = [...new Set([...availableYears, getDefaultTaxYear(), ...(selectedYear ? [selectedYear] : [])])].sort(
     (a, b) => b - a
   )
 
@@ -204,7 +220,7 @@ export default function SimulationsPage() {
         {yearTabs.map((year) => (
           <button
             key={year}
-            onClick={() => setSelectedYear(year)}
+            onClick={() => router.push(buildSimulationsUrl(year))}
             className={cn(
               "flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition-colors whitespace-nowrap",
               selectedYear === year
@@ -288,7 +304,7 @@ export default function SimulationsPage() {
                         {sim.name}
                       </h3>
                       <p className="text-xs text-muted-foreground">
-                        Créée le {formatDate(sim.created_at)}
+                        Modifiée le {formatDate(sim.updated_at)}
                       </p>
                     </div>
                   </div>
@@ -350,7 +366,7 @@ export default function SimulationsPage() {
                       router.push(`/dashboard/simulations/${sim.id}`)
                     }}
                   >
-                    Voir résultats
+                    Voir mes résultats
                     <ArrowRight className="ml-2 h-3.5 w-3.5" />
                   </Button>
                   <DropdownMenu>
@@ -427,5 +443,13 @@ export default function SimulationsPage() {
         onDeleted={handleDeleted}
       />
     </div>
+  )
+}
+
+export default function SimulationsPage() {
+  return (
+    <Suspense>
+      <SimulationList />
+    </Suspense>
   )
 }

@@ -1,5 +1,5 @@
 import { formatAmount } from "@/lib/amount"
-import { hasChildren, type WizardAnswers } from "@/lib/wizard/answers"
+import { hasChildren, receivedDividends, type WizardAnswers } from "@/lib/wizard/answers"
 import { computeHouseholdTax } from "./household/compute"
 import type { RuleBook } from "./household/rule-book"
 import type { HouseholdInput, PersonInput } from "./household/types"
@@ -104,8 +104,8 @@ function toDeclare(answers: WizardAnswers, input: HouseholdInput, rule: RuleBook
     "dividendTaxWithheld",
     rule("dividend_exempt_max") * rule("dividend_withholding_rate"),
   )
-  // Someone who filled in a lower amount has already asked for all of it
-  if (dividends.people > 0 && input.people.every((p) => !p.dividendTaxWithheld)) {
+  // Only for someone who has dividends. A lower amount that is filled in has already been asked back in full.
+  if (receivedDividends(answers) === "Oui" && dividends.people > 0 && input.people.every((p) => !p.dividendTaxWithheld)) {
     found.push({
       id: "dividends",
       title: "Impôt retenu sur vos dividendes",

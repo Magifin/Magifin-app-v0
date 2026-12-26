@@ -8,6 +8,7 @@ import { loadRuleBook } from "@/lib/fiscal/belgium/household/rule-book"
 import { buildTaxAnswer } from "@/lib/fiscal/belgium/report"
 import type { AccessLevel, FilingGuide } from "@/lib/fiscal/belgium/report-types"
 import { officialFormUrl } from "@/lib/official-form"
+import { getIncompleteItems } from "@/lib/optimisations"
 import { buildFilingGuide } from "@/lib/fiscal/belgium/tax-form/guide"
 import { readTaxFormCodes } from "@/lib/fiscal/belgium/tax-form/read-codes"
 import { toImportedAnswers } from "@/lib/fiscal/belgium/tax-form/to-answers"
@@ -51,7 +52,7 @@ function answerFor(level: AccessLevel, changes: Partial<WizardAnswers> = {}) {
   })
 }
 
-const family: Partial<WizardAnswers> = { children: 2, housingStatus: "ProprietaireSansPret" }
+const family: Partial<WizardAnswers> = { children: 2, housingStatus: "ProprietaireSansPret", hasDividends: "Oui" }
 
 describe("what each access level receives", () => {
   it("a visitor gets the outcome and totals, never the advantages or the lines", () => {
@@ -94,12 +95,27 @@ describe("what each access level receives", () => {
 
 describe("the amounts of the advantages", () => {
   it("the promised maximum is what the result really changes by", () => {
-    const { report, result } = answerFor("visitor")
+    const { report, result } = answerFor("visitor", { hasDividends: "Oui" })
     const rule = loadRuleBook(2026)
     const withheld = rule("dividend_exempt_max") * rule("dividend_withholding_rate")
     const after = answerFor("visitor", { you: { dividendTaxWithheld: withheld } })
     expect(after.result.refundOrBalance - result.refundOrBalance).toBeCloseTo(report.summary.now.max, 6)
     expect(after.report.summary.now.max).toBe(0)
+  })
+
+  it.each([
+    [null, false],
+    ["Non", false],
+    ["Oui", true],
+  ] as const)("only mentions dividends to someone who received them: %s", (hasDividends, expected) => {
+    const { report } = answerFor("paid", { hasDividends })
+    expect(report.opportunities.some((o) => o.id === "dividends")).toBe(expected)
+    expect(report.summary.now.max > 0).toBe(expected)
+    // Without the amount, the result says what is missing
+    const isMissing = (changes: Partial<WizardAnswers>) =>
+      getIncompleteItems(wizard({ hasDividends, ...changes })).some((item) => item.id === "dividends")
+    expect(isMissing({})).toBe(expected)
+    expect(isMissing({ you: { dividendTaxWithheld: 120 } })).toBe(false)
   })
 
   it("only promises pension savings below the ceiling", () => {

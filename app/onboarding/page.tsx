@@ -39,9 +39,6 @@ export default function OnboardingPage() {
       <div className="flex flex-col items-center gap-10">
         {/* Logo */}
         <div className="flex items-center gap-2.5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary">
-            <span className="text-base font-bold text-primary-foreground">M</span>
-          </div>
           <span className="font-[family-name:var(--font-heading)] text-2xl font-bold tracking-tight text-foreground">
             Magifin
           </span>

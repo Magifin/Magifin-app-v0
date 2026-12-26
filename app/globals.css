@@ -10,8 +10,10 @@
   --card-foreground: oklch(0.15 0.03 160);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.15 0.03 160);
-  --primary: oklch(0.30 0.06 160);
+  --primary: oklch(0.43 0.088 164);
   --primary-foreground: oklch(0.98 0.005 155);
+  /* Large amounts: thin strokes look lighter than a filled button, so they are a bit darker */
+  --amount: oklch(0.365 0.076 162);
   --secondary: oklch(0.95 0.01 155);
   --secondary-foreground: oklch(0.20 0.04 160);
   --muted: oklch(0.94 0.008 155);
@@ -28,14 +30,16 @@
   --chart-3: oklch(0.40 0.06 160);
   --chart-4: oklch(0.65 0.10 165);
   --chart-5: oklch(0.60 0.06 250);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.36 0.07 162);
-  --sidebar-foreground: oklch(0.98 0.005 155);
-  --sidebar-primary: oklch(0.55 0.12 165);
-  --sidebar-primary-foreground: oklch(0.98 0.005 155);
-  --sidebar-accent: oklch(0.45 0.075 162);
-  --sidebar-accent-foreground: oklch(0.95 0.005 155);
-  --sidebar-border: oklch(0.28 0.04 160);
+  --radius: 0.875rem;
+  --sidebar: oklch(0.41 0.082 165);
+  --sidebar-glow: oklch(0.54 0.105 160);
+  --sidebar-glow-end: oklch(0.51 0.09 178);
+  --sidebar-foreground: oklch(0.99 0.005 155);
+  --sidebar-primary: oklch(0.99 0.005 155);
+  --sidebar-primary-foreground: oklch(0.38 0.08 164);
+  --sidebar-accent: oklch(0.99 0.005 155);
+  --sidebar-accent-foreground: oklch(0.38 0.08 164);
+  --sidebar-border: oklch(0.55 0.085 163);
   --sidebar-ring: oklch(0.45 0.08 160);
 }
 
@@ -51,6 +55,7 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-amount: var(--amount);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -71,6 +76,8 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -80,6 +87,13 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
   --font-family-heading: var(--font-heading);
+}
+
+/* The left menu: deep green, with a soft light in two corners */
+@utility bg-sidebar-panel {
+  background:
+    radial-gradient(130% 55% at 0% 0%, var(--sidebar-glow), transparent 70%),
+    radial-gradient(120% 45% at 100% 100%, var(--sidebar-glow-end), transparent 70%), var(--sidebar);
 }
 
 @layer base {

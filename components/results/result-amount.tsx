@@ -1,5 +1,6 @@
 import Link from "next/link"
-import { Calendar } from "lucide-react"
+import { Calendar, CircleAlert, Plus } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import type { WizardMapping } from "@/lib/fiscal/belgium/household/from-wizard"
 import { isProvisionalTaxYear } from "@/lib/fiscal/tax-year"
 import type { TaxResult } from "@/lib/fiscal/belgium/types"
@@ -61,29 +62,32 @@ export function ResultAmount({ answers, result, mapping, simulationId, isHero }:
         className={cn(
           "font-[family-name:var(--font-heading)] font-extrabold tracking-tight",
           isHero ? "mt-6 text-5xl sm:text-7xl" : "mt-1 text-5xl sm:text-6xl",
-          isToPay ? "text-destructive" : "text-primary",
+          isToPay ? "text-destructive" : "text-amount",
         )}
       >
         {formatCents(balance)}
       </p>
 
       {incomplete.length > 0 ? (
-        <div className="mt-4 max-w-xl text-sm leading-relaxed">
-          <p className="font-semibold text-foreground">
+        <div className={cn("mt-6 text-left", isHero && "w-full max-w-2xl")}>
+          <h3 className="flex items-center gap-2 font-semibold text-amber-800">
+            <CircleAlert className="h-5 w-5 shrink-0 text-amber-600" aria-hidden />
             Estimation, {incomplete.length} information{incomplete.length > 1 && "s"} manquante
             {incomplete.length > 1 && "s"}
-          </p>
-          <ul className="mt-1 space-y-1">
+          </h3>
+          <ul className="mt-3 divide-y divide-border border-y border-border">
             {incomplete.map((item) => (
-              <li key={item.id} className="text-muted-foreground">
-                <span className="text-foreground">{item.label}.</span> {item.reason}{" "}
-                <Link
-                  href={buildResumeUrl(item.stepId, simulationId)}
-                  aria-label={`Ajouter : ${item.label}`}
-                  className="font-semibold whitespace-nowrap text-primary underline underline-offset-2"
-                >
-                  L&apos;ajouter
-                </Link>
+              <li key={item.id} className="flex items-center justify-between gap-4 py-3">
+                <div className="min-w-0">
+                  <p className="font-semibold text-foreground">{item.label}</p>
+                  <p className="text-sm text-muted-foreground">{item.reason}</p>
+                </div>
+                <Button asChild className="shrink-0">
+                  <Link href={buildResumeUrl(item.stepId, simulationId)} aria-label={`Ajouter : ${item.label}`}>
+                    <Plus className="h-4 w-4" aria-hidden />
+                    Ajouter
+                  </Link>
+                </Button>
               </li>
             ))}
           </ul>
@@ -101,7 +105,12 @@ export function ResultAmount({ answers, result, mapping, simulationId, isHero }:
         </p>
       )}
       {isProvisionalTaxYear(taxYear) && (
-        <p className="mt-4 max-w-xl rounded-xl border border-border bg-muted/50 p-4 text-left text-sm text-muted-foreground">
+        <p
+          className={cn(
+            "mt-4 rounded-xl border border-border bg-muted/50 p-4 text-left text-sm text-muted-foreground",
+            isHero && "max-w-2xl",
+          )}
+        >
           <strong className="text-foreground">Résultat provisoire.</strong> Les règles définitives pour la déclaration{" "}
           {taxYear} (revenus de {taxYear! - 1}) ne sont pas encore publiées. Magifin les mettra à jour dès leur
           publication.

@@ -1,5 +1,6 @@
 import {
   getAvailableSteps,
+  receivedDividends,
   withDefaultAnswers,
   WIZARD_STEPS,
   type WizardAnswers,
@@ -143,6 +144,8 @@ export function confirmImport(
     else people.onPartnerChange(slot.field, current)
   }
 
+  answers.hasDividends = receivedDividends(answers)
+
   const isFilledIn = (stepId: string) => lines.some((line) => line.stepId === stepId && (line.current ?? 0) > 0)
   if (isFilledIn("services")) answers.serviceVouchers = "Oui"
   if (isFilledIn("pension")) answers.pensionSaving = "Oui"
@@ -154,6 +157,8 @@ export function confirmImport(
     if (changed.includes(stepId) || imported.toCheck.some((check) => check.stepId === stepId)) return false
     const ofStep = lines.filter((line) => line.stepId === stepId)
     if (ofStep.some((line) => line.current === undefined)) return false
+    // A tax return only shows dividends that were declared, not the ones that were forgotten
+    if (stepId === "otherIncome" && answers.hasDividends === null) return false
     if (started?.answeredSteps.includes(stepId)) return true
     // Always asked: this is where people find what they forgot to declare
     if (stepId === "expenses") return false
@@ -167,10 +172,15 @@ export function confirmImport(
   return { answers, openSteps: available.filter((stepId) => !importedSteps.includes(stepId)) }
 }
 
-/** After an import, the questions it answered are skipped */
+/**
+ * After an import, the questions it answered are skipped. Someone who opens such a question wants to change
+ * something, and the next answers can depend on it: from there, every question follows.
+ */
 export function nextOpenStepId(currentStepId: string, answers: WizardAnswers): string | null {
+  const { importedSteps } = answers
   const steps = getAvailableSteps(answers).map((step) => step.id)
-  return steps.slice(steps.indexOf(currentStepId) + 1).find((id) => !answers.importedSteps.includes(id)) ?? null
+  const following = steps.slice(steps.indexOf(currentStepId) + 1)
+  return (importedSteps.includes(currentStepId) ? following[0] : following.find((id) => !importedSteps.includes(id))) ?? null
 }
 
 export const stepTitle = (stepId: string) => WIZARD_STEPS.find((step) => step.id === stepId)?.title ?? ""

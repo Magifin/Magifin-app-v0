@@ -8,6 +8,14 @@ function isDashboardPath(pathname: string) {
   return pathname === '/dashboard' || pathname.startsWith('/dashboard/')
 }
 
+/** Keeps any refreshed or cleared auth cookies, so browser and server stay in sync. */
+function redirectWithCookies(url: URL, supabaseResponse: NextResponse) {
+  const redirectResponse = NextResponse.redirect(url)
+  supabaseResponse.cookies.getAll().forEach((cookie) => redirectResponse.cookies.set(cookie))
+  redirectResponse.headers.set('Cache-Control', DASHBOARD_CACHE_CONTROL)
+  return redirectResponse
+}
+
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
     request,
@@ -57,13 +65,14 @@ export async function updateSession(request: NextRequest) {
     loginUrl.search = ''
     loginUrl.searchParams.set('redirect', `${pathname}${search}`)
 
-    const redirectResponse = NextResponse.redirect(loginUrl)
-    // Keep any refreshed or cleared auth cookies so browser and server stay in sync.
-    supabaseResponse.cookies.getAll().forEach((cookie) =>
-      redirectResponse.cookies.set(cookie),
-    )
-    redirectResponse.headers.set('Cache-Control', DASHBOARD_CACHE_CONTROL)
-    return redirectResponse
+    return redirectWithCookies(loginUrl, supabaseResponse)
+  }
+
+  // Someone who is signed in starts in the personal space, not on the page for visitors
+  if (pathname === '/' && user) {
+    const dashboardUrl = request.nextUrl.clone()
+    dashboardUrl.pathname = '/dashboard'
+    return redirectWithCookies(dashboardUrl, supabaseResponse)
   }
 
   if (isDashboard) {

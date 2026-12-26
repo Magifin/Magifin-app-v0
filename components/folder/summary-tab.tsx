@@ -114,6 +114,8 @@ export function SummaryTab({
               ? "Tous vos avantages en détail, et chaque ligne à compléter dans MyMinfin."
               : "Tous vos avantages en détail, avec le montant, les conditions et la preuve de chacun."
           }
+          taxYear={answers.taxYear ?? 0}
+          unlockedYears={report.unlockedYears}
           simulationId={simulationId}
         />
       )}

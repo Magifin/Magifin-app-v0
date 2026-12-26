@@ -8,12 +8,14 @@ import {
   Trash2,
   Copy,
   Edit3,
+  Lock,
 } from "lucide-react"
 import { AccountDropdown } from "@/components/account-dropdown"
 import { Button } from "@/components/ui/button"
 import { EditAnswers } from "@/components/results/edit-answers"
 import { FolderTabs } from "@/components/folder/folder-tabs"
 import { formatMoney } from "@/lib/formatMoney"
+import { setOpenSimulation } from "@/lib/open-simulation"
 import { LAST_VIEWED_KEY, withDefaultAnswers } from "@/lib/wizard-store"
 import { buildResumeUrl } from "@/lib/resume-url"
 import { useAuth } from "@/lib/auth-context"
@@ -53,6 +55,14 @@ export default function SimulationDetailPage({
   const [duplicateError, setDuplicateError] = useState<string | null>(null)
   const [isRenaming, setIsRenaming] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
+
+  const name = simulation?.name
+  const taxYear = simulation?.tax_year
+  useEffect(() => {
+    if (!name || !taxYear) return
+    setOpenSimulation({ id, name, taxYear })
+    return () => setOpenSimulation(null)
+  }, [id, name, taxYear])
 
   useEffect(() => {
     if (authLoading) return
@@ -134,7 +144,7 @@ export default function SimulationDetailPage({
         className="inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
       >
         <ArrowLeft className="h-4 w-4" />
-        Mes simulations
+        Toutes mes simulations
       </Link>
       {/* On smaller screens the bar at the top of the page has it */}
       <div className="hidden lg:block">
@@ -155,6 +165,8 @@ export default function SimulationDetailPage({
   }
 
   const isPaid = report?.level === "paid"
+  // Paid for another declaration, not for this one
+  const isOtherYear = !isPaid && !!report?.unlockedYears?.length
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -170,11 +182,12 @@ export default function SimulationDetailPage({
             {report && (
               <span
                 className={cn(
-                  "rounded-full px-3 py-1 text-xs font-semibold text-foreground",
+                  "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold text-foreground",
                   isPaid ? "bg-accent/20" : "bg-foreground/10",
                 )}
               >
-                {isPaid ? "Débloquée" : "Compte gratuit"}
+                {isOtherYear && <Lock className="h-3.5 w-3.5" aria-hidden />}
+                {isPaid ? "Débloquée" : isOtherYear ? "Pas encore débloquée" : "Compte gratuit"}
               </span>
             )}
           </div>

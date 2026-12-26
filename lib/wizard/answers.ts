@@ -79,6 +79,8 @@ export interface WizardAnswers {
   dependants66: number
   otherDependants: number
   childcareDays: number
+  /** Read it with `receivedDividends`: older simulations only have an amount */
+  hasDividends: YesNo
   hasOtherProperty: YesNo
   mortgageYear: number | null
   mortgageBorrowers: MortgageBorrowers
@@ -95,6 +97,8 @@ export interface WizardAnswers {
   importedSteps: string[]
   /** Questions whose answer really comes from that document */
   documentSteps: string[]
+  /** Income or saving of each tax certificate that Magifin read, such as "salary" */
+  readCertificates: string[]
 }
 
 /** Married or legal cohabitants */
@@ -127,6 +131,12 @@ export function hasChildren(answers: WizardAnswers): boolean {
 
 const paysLoan = (answers: WizardAnswers) =>
   answers.housingStatus === "ProprietaireAvecPret" && answers.hasMortgagePayments === "Oui"
+
+/** Whether anyone on the declaration received share dividends. Null while nobody has said so. */
+export function receivedDividends(answers: WizardAnswers): YesNo {
+  const people = isCouple(answers) ? [answers.you, answers.partner] : [answers.you]
+  return people.some((person) => (person.dividendTaxWithheld ?? 0) > 0) ? "Oui" : answers.hasDividends
+}
 
 /** Loan from 1989 to 2004 for the own home, which still has its own rules */
 export function needsOldLoanDetails(answers: WizardAnswers): boolean {
@@ -245,6 +255,7 @@ export const defaultAnswers: WizardAnswers = {
   dependants66: 0,
   otherDependants: 0,
   childcareDays: 0,
+  hasDividends: null,
   hasOtherProperty: null,
   mortgageYear: null,
   mortgageBorrowers: null,
@@ -255,11 +266,13 @@ export const defaultAnswers: WizardAnswers = {
   importedYear: null,
   importedSteps: [],
   documentSteps: [],
+  readCertificates: [],
 }
 
 /** Simulations saved before a question existed do not have its answer */
 export function withDefaultAnswers(answers: Partial<WizardAnswers>): WizardAnswers {
-  return { ...defaultAnswers, ...answers }
+  const all = { ...defaultAnswers, ...answers }
+  return { ...all, hasDividends: receivedDividends(all) }
 }
 
 // === Helper functions ===

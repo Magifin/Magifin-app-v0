@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { ExternalLink, ShieldCheck } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -37,10 +37,12 @@ interface ChooseDocumentProps {
   onRead: (imported: ImportedAnswers) => void
   /** The document completes a simulation that already has answers */
   isStarted: boolean
+  /** Already chosen on another page */
+  file: File | null
 }
 
-export function ChooseDocument({ onRead, isStarted }: ChooseDocumentProps) {
-  const [isReading, setIsReading] = useState(false)
+export function ChooseDocument({ onRead, isStarted, file }: ChooseDocumentProps) {
+  const [isReading, setIsReading] = useState(file !== null)
   const [error, setError] = useState<string | null>(null)
 
   const read = async (file: File) => {
@@ -55,14 +57,21 @@ export function ChooseDocument({ onRead, isStarted }: ChooseDocumentProps) {
     }
   }
 
+  const hasRead = useRef(false)
+  useEffect(() => {
+    if (!file || hasRead.current) return
+    hasRead.current = true
+    read(file)
+  })
+
   return (
     <div>
       <h1 className="font-[family-name:var(--font-heading)] text-2xl font-bold text-foreground sm:text-3xl">
-        {isStarted ? "Ajoutez votre déclaration à votre simulation" : "Commencez avec votre déclaration"}
+        {isStarted ? "Ajoutez votre déclaration MyMinfin" : "Commencez avec votre déclaration"}
       </h1>
       <p className="mt-2 text-muted-foreground">
         {isStarted
-          ? "Magifin lit les montants et vous les vérifiez. Ils remplacent vos réponses, et tout le reste est gardé."
+          ? "Téléchargez le PDF sur MyMinfin, puis déposez-le ici. Magifin reprend les montants, vous les vérifiez, et vos autres réponses sont gardées."
           : "Magifin lit les montants, vous les vérifiez, puis vous répondez seulement aux questions qui restent."}
       </p>
 

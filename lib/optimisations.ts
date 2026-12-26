@@ -111,7 +111,7 @@ export function getIncompleteItems(saved: WizardAnswers): IncompleteItem[] {
   const answers = withDefaultAnswers(saved)
   const you = firstPerson(answers)
   const people = isCouple(answers) ? [you, answers.partner] : [you]
-  const nobodyHas = (id: "pensionSavings" | "serviceVouchers") => people.every((p) => !p[id])
+  const nobodyHas = (id: "pensionSavings" | "serviceVouchers" | "dividendTaxWithheld") => people.every((p) => !p[id])
   const salaries = !hasSalaryStep(answers) ? [] : bothHaveSalary(answers) ? [you, answers.partner] : [you]
   const paid = salaries.filter((p) => (p.salary ?? 0) > 0)
   const items: (IncompleteItem | false)[] = [
@@ -159,6 +159,13 @@ export function getIncompleteItems(saved: WizardAnswers): IncompleteItem[] {
         label: "Frais de garde d'enfants",
         reason: "Indiquez le montant payé et le nombre de jours.",
         stepId: "childcare",
+      },
+    answers.hasDividends === "Oui" &&
+      nobodyHas("dividendTaxWithheld") && {
+        id: "dividends",
+        label: "Impôt retenu sur vos dividendes",
+        reason: "Sans ce montant, l'impôt que vous pouvez récupérer n'est pas compté.",
+        stepId: "otherIncome",
       },
     answers.serviceVouchers === "Oui" &&
       nobodyHas("serviceVouchers") && {

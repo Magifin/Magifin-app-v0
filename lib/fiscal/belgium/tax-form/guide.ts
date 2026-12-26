@@ -1,3 +1,4 @@
+import { FILING_GUIDE_YEARS } from "@/lib/fiscal/tax-year"
 import type { WizardAnswers } from "@/lib/wizard/answers"
 import { hasLegalPartner, isCouple } from "@/lib/wizard/answers"
 import { computeHouseholdTax } from "../household/compute"
@@ -12,7 +13,6 @@ import { checkDigits } from "./read-codes"
  * Server only: this is what people pay for. Checked against the official preparation documents
  * (parts 1 and 2) for Wallonia, filed in 2026. Another year needs its own check first.
  */
-const CHECKED_YEAR = 2026
 
 /** Code, section, and how the form calls it */
 type Place = [code: number, rubric: string, label: string]
@@ -532,7 +532,7 @@ export function buildFilingGuide(
   rule: RuleBook,
   isApproximate: boolean,
 ): FilingGuide | null {
-  if (input.filingYear !== CHECKED_YEAR) return null
+  if (!FILING_GUIDE_YEARS.includes(input.filingYear)) return null
   const household = householdValues(input, answers, rule)
   const [you, partner] = input.people.map((_, index) => personValues(input, index, answers, rule))
 

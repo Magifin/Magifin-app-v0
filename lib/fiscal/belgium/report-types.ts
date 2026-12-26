@@ -81,6 +81,8 @@ export type GuideState =
 
 export interface TaxReport {
   level: AccessLevel
+  /** The declarations this account has paid for, added when the access is checked */
+  unlockedYears?: number[]
   summary: AdvantageSummary
   opportunities: Opportunity[]
   /** Ideas for next year that this person cannot see, not even by name */

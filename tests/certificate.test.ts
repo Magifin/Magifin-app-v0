@@ -75,6 +75,15 @@ describe("reading a tax certificate", () => {
     expect(isTaxReturn([salary])).toBe(false)
   })
 
+  it("recognises a short tax return by its tax year", () => {
+    const title: [string, number][] = [["Exercice d'imposition 2026 - Revenus de l'année 2025", 100]]
+    const codes = ["1030-37", "1250-11", "1286-72"].map((code): [string, number][] => [[code, 40]])
+    expect(isTaxReturn([page(title, ...codes)])).toBe(true)
+    expect(isTaxReturn([page(title)])).toBe(false)
+    expect(isTaxReturn([page(heading("10"), title, ...codes)])).toBe(false)
+    expect(isTaxReturn([page([["Avertissement-extrait de rôle", 100]], title, ...codes)])).toBe(false)
+  })
+
   it("reports amounts without a question", () => {
     const certificate = read(
       page(heading("20"), [["400", 40], ["60.000,00", 200]], [["407", 40], ["10.000,00", 200]], [["402", 40], ["500,00", 200]]),
@@ -216,5 +225,26 @@ describe("documents page", () => {
   it("asks the certificate of the company, not accounts, from someone who runs their own company", () => {
     const answers = withDefaultAnswers({ status: "Independant", householdSituation: "Isole", you: { directorPay: 60_000 } })
     expect(getNeededDocuments(answers).map((d) => d.id)).toEqual(["director"])
+  })
+
+  it("says where the amount of each paper comes from", () => {
+    const stateOf = (saved: Parameters<typeof withDefaultAnswers>[0]) =>
+      getNeededDocuments(withDefaultAnswers({ status: "Salarie", householdSituation: "Isole", ...saved })).map((d) => d.state)
+    const typed = { annualGrossIncome: 45_000, taxesAlreadyPaid: 12_000 }
+    expect(stateOf({})).toEqual(["missing"])
+    expect(stateOf(typed)).toEqual(["typed"])
+    expect(stateOf({ ...typed, documentSteps: ["revenu"] })).toEqual(["return"])
+    expect(stateOf({ ...typed, documentSteps: ["revenu"], readCertificates: ["salary"] })).toEqual(["certificate"])
+    // Two papers of one question: only one of them has to be in the tax return
+    const two = { ...typed, you: { pension: 9_000, dividendTaxWithheld: 120 }, documentSteps: ["otherIncome"] }
+    expect(stateOf(two)).toEqual(["typed", "filled", "filled"])
+  })
+
+  it("remembers which certificates were read", () => {
+    const amounts = [{ id: "salary" as const, label: "", value: 30_000, candidates: [] }]
+    const read = addCertificate(withDefaultAnswers({ status: "Salarie", householdSituation: "Isole" }), amounts, "you", "add")
+    expect(read.readCertificates).toEqual(["salary"])
+    expect(readAnswers(read)?.readCertificates).toEqual(["salary"])
+    expect(readAnswers({ ...read, readCertificates: ["salary", "evil"] })?.readCertificates).toEqual(["salary"])
   })
 })

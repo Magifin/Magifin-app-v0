@@ -3,6 +3,12 @@ import { firstPerson } from "@/lib/wizard/people"
 import { hasActivity, hasChildren, isCouple, withDefaultAnswers, type WizardAnswers } from "@/lib/wizard/answers"
 import type { PersonFieldId } from "@/lib/wizard/person-fields"
 
+/**
+ * Where the amount of a paper comes from: nowhere yet, typed, a certificate or a tax return that Magifin read.
+ * "filled" when a question holds several papers and Magifin does not know which one was in the tax return.
+ */
+export type DocumentState = "missing" | "typed" | "certificate" | "return" | "filled"
+
 export interface NeededDocument {
   id: string
   name: string
@@ -13,6 +19,7 @@ export interface NeededDocument {
   isReadable?: boolean
   /** True when the amount of this document is already in the answers */
   filledIn: boolean
+  state: DocumentState
   stepId: string
 }
 
@@ -26,7 +33,7 @@ export function getNeededDocuments(saved: WizardAnswers): NeededDocument[] {
   // Someone who is only paid by their own company has no accounts of their own
   const hasAccounts = active && (has("businessProfit", "professionIncome") || !has("directorPay", "helperPaid"))
 
-  const documents: (NeededDocument | false)[] = [
+  const documents: (Omit<NeededDocument, "state"> | false)[] = [
     (answers.status === "Salarie" || (answers.alsoSalary === "Oui" && has("salary"))) && {
       id: "salary",
       group: "income",
@@ -151,6 +158,14 @@ export function getNeededDocuments(saved: WizardAnswers): NeededDocument[] {
         filledIn: (answers.mortgageInsuranceAnnualPremium ?? 0) > 0,
         stepId: "mortgageInsurance",
       },
+    answers.hasDividends === "Oui" && {
+      id: "dividends",
+      group: "advantage",
+      name: "Relevé de dividendes de votre banque",
+      category: "Dividendes",
+      filledIn: has("dividendTaxWithheld"),
+      stepId: "otherIncome",
+    },
     has("longTermSavings") && {
       id: "longTermSavings",
       group: "advantage",
@@ -184,7 +199,14 @@ export function getNeededDocuments(saved: WizardAnswers): NeededDocument[] {
       stepId: "expenses",
     },
   ]
-  return documents.filter((document) => document !== false)
+  const needed = documents.filter((document) => document !== false)
+  const stateOf = ({ id, filledIn, stepId }: (typeof needed)[number]): DocumentState => {
+    if (!filledIn) return "missing"
+    if (answers.readCertificates.includes(id === "director" ? "directorPay" : id)) return "certificate"
+    if (!answers.documentSteps.includes(stepId)) return "typed"
+    return needed.filter((other) => other.stepId === stepId && other.filledIn).length > 1 ? "filled" : "return"
+  }
+  return needed.map((document) => ({ ...document, state: stateOf(document) }))
 }
 
 export interface Proof {

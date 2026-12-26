@@ -11,6 +11,7 @@ import {
   type PersonDetails,
 } from "@/lib/wizard/person-fields"
 import { defaultAnswers, WIZARD_STEPS, type WizardAnswers } from "@/lib/wizard/answers"
+import { CERTIFICATE_IDS } from "@/lib/wizard/certificate"
 
 const AMOUNTS = [
   ...SALARY_FIELDS,
@@ -41,6 +42,7 @@ const CHOICES: Partial<Record<keyof WizardAnswers, readonly string[]>> = {
   pensionSaving: YES_NO,
   hasMortgagePayments: YES_NO,
   mortgageInsuranceYesNo: YES_NO,
+  hasDividends: YES_NO,
   hasOtherProperty: YES_NO,
 }
 const FLAGS: (keyof WizardAnswers)[] = ["mortgageInsuranceLinkedToLoan", "noIncome", "alsoSelfEmployed", "bothAged66", "marriedThisYear"]
@@ -86,6 +88,11 @@ export function readAnswers(value: unknown): WizardAnswers | null {
     if (key === "importedSteps" || key === "documentSteps") {
       if (!Array.isArray(answer)) return null
       answers[key] = WIZARD_STEPS.map((step) => step.id).filter((id) => answer.includes(id))
+      continue
+    }
+    if (key === "readCertificates") {
+      if (!Array.isArray(answer)) return null
+      answers[key] = CERTIFICATE_IDS.filter((id) => answer.includes(id))
       continue
     }
     const valid = CHOICES[key]

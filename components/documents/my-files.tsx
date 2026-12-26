@@ -60,7 +60,7 @@ function AddDialog({ incomeYear, onAdd, onClose }: AddDialogProps) {
       <DialogContent>
         <form onSubmit={save} className="grid gap-5">
           <DialogHeader>
-            <DialogTitle>Ajouter un document</DialogTitle>
+            <DialogTitle>Ajouter un fichier</DialogTitle>
             <DialogDescription>
               PDF ou photo, 10 Mo maximum. Il est gardé dans votre espace privé, en Europe : aucun autre utilisateur ne
               peut le voir.
@@ -196,7 +196,7 @@ export function MyFiles({ files, incomeYear }: MyFilesProps) {
         </div>
         <Button onClick={() => setIsAdding(true)} disabled={!documents || isFull}>
           <Plus className="mr-2 h-4 w-4" />
-          Ajouter un document
+          Ajouter un fichier
         </Button>
       </div>
 
