@@ -12,6 +12,20 @@ const signed = (amount: number) => `${amount < 0 ? "−" : "+"} ${formatCents(am
 const dueOf = (result: TaxResult) => result.estimatedTax + (result.socialContribution ?? 0)
 const balanceLabel = (balance: number) => (balance < 0 ? "Montant estimé à payer" : "Remboursement estimé")
 
+/** The outcome in its colour, next to the title of the calculation */
+export function BalanceAmount({ balance }: { balance: number }) {
+  return (
+    <span className={cn("shrink-0 font-bold whitespace-nowrap", balance < 0 ? BAD : GOOD)}>
+      {balance < 0 ? (
+        <span className="text-sm font-medium">À payer </span>
+      ) : (
+        <span className="sr-only">Remboursement estimé : </span>
+      )}
+      {formatCents(balance)}
+    </span>
+  )
+}
+
 interface KeyNumbersProps {
   result: TaxResult
   summary: AdvantageSummary

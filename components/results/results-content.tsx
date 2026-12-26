@@ -11,7 +11,7 @@ import { PartnerButton } from "@/components/results/partner-button"
 import { ResultAmount } from "@/components/results/result-amount"
 import { SaveConflict } from "@/components/results/save-conflict"
 import { Tag } from "@/components/results/tag"
-import { KeyNumbers } from "@/components/results/tax-breakdown"
+import { BalanceAmount, KeyNumbers } from "@/components/results/tax-breakdown"
 import { AccountButtons, VisitorTeaser } from "@/components/results/visitor-teaser"
 import { Button } from "@/components/ui/button"
 import { Fold } from "@/components/ui/fold"
@@ -188,7 +188,10 @@ export function ResultsContent() {
         <VisitorTeaser summary={report.summary} taxYear={taxYear} />
         <EditAnswers answers={answers} />
         <section className="rounded-2xl border border-border bg-card px-6 shadow-sm">
-          <Fold title="Voir le calcul de mon impôt">
+          <Fold
+            title="Voir le calcul de mon impôt"
+            aside={<BalanceAmount balance={result.refundOrBalance} />}
+          >
             <div className="space-y-5 pb-6">
               <KeyNumbers result={result} summary={report.summary} />
               <p className="text-sm text-muted-foreground">

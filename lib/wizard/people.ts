@@ -41,3 +41,8 @@ export function peopleOf(answers: WizardAnswers, setAnswer: SetAnswer) {
       setAnswer("partner", { ...answers.partner, [id]: value }),
   }
 }
+
+/** More tax withheld than salary is most often a missing zero, so the person is asked to check */
+export function isWithheldAboveSalary({ salary = 0, taxWithheld = 0 }: PersonDetails) {
+  return salary > 0 && taxWithheld > salary
+}
