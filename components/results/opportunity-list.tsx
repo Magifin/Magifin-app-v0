@@ -111,6 +111,7 @@ export function OpportunityList({ report, taxYear, simulationId }: OpportunityLi
           title="Découvrez tous vos avantages"
           text="Le montant, les conditions et la preuve de chacun, puis votre guide pour compléter MyMinfin."
           simulationId={simulationId}
+          tab="avantages"
         />
       )}
 

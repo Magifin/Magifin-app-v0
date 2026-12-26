@@ -3,7 +3,7 @@ import Link from "next/link"
 import { ArrowLeft, Check } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { PRICES } from "@/lib/offers"
-import { buildFolderUrl } from "@/lib/resume-url"
+import { buildFolderUrl, readFolderTab } from "@/lib/resume-url"
 import { cn } from "@/lib/utils"
 
 export const metadata: Metadata = { title: "Offres | Magifin" }
@@ -46,9 +46,9 @@ const OFFERS = [
   },
 ]
 
-export default async function OffersPage({ searchParams }: { searchParams: Promise<{ simulationId?: string }> }) {
-  const { simulationId } = await searchParams
-  const backUrl = typeof simulationId === "string" ? buildFolderUrl(simulationId) : "/results"
+export default async function OffersPage({ searchParams }: { searchParams: Promise<Record<string, unknown>> }) {
+  const { simulationId, tab } = await searchParams
+  const backUrl = typeof simulationId === "string" ? buildFolderUrl(simulationId, readFolderTab(tab)) : "/results"
   return (
     <div className="min-h-screen bg-background">
       <main className="mx-auto max-w-5xl px-6 py-10 sm:py-16">

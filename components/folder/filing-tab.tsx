@@ -56,6 +56,7 @@ export function FilingTab({ guide, taxYear, simulationId }: FilingTabProps) {
         title="Ouvrez votre guide MyMinfin"
         text="La liste à suivre ligne par ligne, à imprimer ou à garder à côté de vous."
         simulationId={simulationId}
+        tab="remplir"
       />
     </div>
   )

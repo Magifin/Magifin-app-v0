@@ -11,7 +11,7 @@ import { getNeededDocuments } from "@/lib/dashboard-items"
 import type { WizardMapping } from "@/lib/fiscal/belgium/household/from-wizard"
 import type { TaxReport } from "@/lib/fiscal/belgium/report-types"
 import type { TaxResult } from "@/lib/fiscal/belgium/types"
-import { buildFolderUrl, type FolderTab } from "@/lib/resume-url"
+import { buildFolderUrl, readFolderTab, type FolderTab } from "@/lib/resume-url"
 import type { WizardAnswers } from "@/lib/wizard-store"
 
 const TABS: { id: FolderTab; label: string }[] = [
@@ -32,8 +32,7 @@ interface FolderTabsProps {
 
 /** Everything about one declaration. The open tab is in the address, so it survives a reload. */
 export function FolderTabs({ simulationId, answers, result, report, mapping }: FolderTabsProps) {
-  const wanted = useSearchParams().get("tab")
-  const tab = TABS.find(({ id }) => id === wanted)?.id ?? "resume"
+  const tab = readFolderTab(useSearchParams().get("tab")) ?? "resume"
   const openTab = (id: FolderTab) => {
     window.history.replaceState(null, "", buildFolderUrl(simulationId, id))
     window.scrollTo({ top: 0 })

@@ -9,6 +9,7 @@ import {
   Copy,
   Edit3,
 } from "lucide-react"
+import { AccountDropdown } from "@/components/account-dropdown"
 import { Button } from "@/components/ui/button"
 import { EditAnswers } from "@/components/results/edit-answers"
 import { FolderTabs } from "@/components/folder/folder-tabs"
@@ -126,16 +127,29 @@ export default function SimulationDetailPage({
     )
   }
 
+  const topRow = (
+    <div className="flex items-center justify-between gap-4">
+      <Link
+        href="/dashboard/simulations"
+        className="inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        Mes simulations
+      </Link>
+      {/* On smaller screens the bar at the top of the page has it */}
+      <div className="hidden lg:block">
+        <AccountDropdown />
+      </div>
+    </div>
+  )
+
   if (error || !simulation) {
     return (
-      <div className="flex flex-col items-center justify-center py-20">
-        <p className="text-destructive">{error || "Simulation non trouvée"}</p>
-        <Button asChild variant="outline" className="mt-4">
-          <Link href="/dashboard/simulations">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Retour aux simulations
-          </Link>
-        </Button>
+      <div className="mx-auto max-w-4xl">
+        {topRow}
+        <p role="alert" className="py-20 text-center text-destructive">
+          {error || "Simulation non trouvée"}
+        </p>
       </div>
     )
   }
@@ -145,14 +159,7 @@ export default function SimulationDetailPage({
   return (
     <div className="mx-auto max-w-4xl">
       <UnsavedSimulationBanner />
-
-      <Link
-        href="/dashboard/simulations"
-        className="inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        Mes simulations
-      </Link>
+      {topRow}
 
       <div className="mt-3 mb-6 flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
