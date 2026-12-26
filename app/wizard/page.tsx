@@ -532,23 +532,18 @@ function WizardContent() {
         onStepClick={handleStepClick}
       />
 
-      <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-6 py-10">
-        {/* Step indicator with optional greeting */}
-        <div className="mb-6 text-center">
-          {profile?.first_name && (
-            <p className="mb-1 text-sm text-muted-foreground">
-              Bonjour, {profile.first_name}
-            </p>
-          )}
-          <p className="text-sm text-muted-foreground">
-            {"Étape"} {currentIndex + 1} {"sur"} {totalSteps}
-          </p>
-          {answers.taxYear !== null && currentStepId !== "taxYear" && (
-            <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-0.5 text-xs text-muted-foreground">
-              {"Déclaration"} {answers.taxYear} {"· revenus"} {answers.taxYear - 1}
-            </p>
-          )}
-        </div>
+      <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-6 pt-6 pb-10">
+        <p className="mb-5 text-center text-sm text-muted-foreground">
+          {[
+            profile?.first_name && `Bonjour, ${profile.first_name}`,
+            `Étape ${currentIndex + 1} sur ${totalSteps}`,
+            answers.taxYear !== null &&
+              currentStepId !== "taxYear" &&
+              `Déclaration ${answers.taxYear}, revenus ${answers.taxYear - 1}`,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
 
         {changedElsewhere && (
           <div className="mb-8">

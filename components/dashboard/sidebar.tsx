@@ -153,7 +153,7 @@ export function DashboardSidebar() {
 
 
   return (
-    <aside className="sticky top-3 my-3 ml-3 hidden h-[calc(100vh-1.5rem)] w-64 shrink-0 overflow-hidden rounded-3xl bg-linear-to-b from-sidebar to-sidebar-end shadow-lg lg:flex lg:flex-col">
+    <aside className="sticky top-3 my-3 ml-3 hidden h-[calc(100vh-1.5rem)] w-64 shrink-0 overflow-hidden rounded-3xl bg-sidebar-panel shadow-lg lg:flex lg:flex-col">
       {/* Logo */}
       <Link href="/dashboard" className="px-6 pt-7 pb-5 text-center transition-opacity hover:opacity-80">
         <span className="font-[family-name:var(--font-heading)] text-2xl font-bold tracking-tight text-sidebar-foreground">

@@ -150,9 +150,9 @@ export function OpportunityList({ report, taxYear, simulationId }: OpportunityLi
             )}
           </ul>
           {later.some((item) => item.isPartner) && (
-            <div className="mt-5 flex flex-col items-start gap-5 rounded-2xl bg-sky-500/10 p-6 sm:flex-row sm:items-center sm:justify-between">
+            <div className="mt-5 flex flex-col items-start gap-5 rounded-2xl border border-border p-6 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-start gap-4">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-card text-primary">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent/15 text-primary">
                   <PiggyBank className="h-5 w-5" aria-hidden />
                 </span>
                 <div className="max-w-md">
