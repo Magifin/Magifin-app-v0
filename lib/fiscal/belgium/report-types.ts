@@ -57,13 +57,19 @@ export interface GuideSection {
   lines: GuideLine[]
 }
 
+/** Something Magifin cannot fill in, with its place on the form when there is one */
+export interface ManualPart {
+  text: string
+  part?: number
+  page?: number
+}
+
 export interface FilingGuide {
   status: "ready"
   filingYear: number
   isCouple: boolean
   sections: GuideSection[]
-  /** What Magifin cannot fill in */
-  manual: string[]
+  manual: ManualPart[]
 }
 
 export type GuideState =
