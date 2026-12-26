@@ -89,7 +89,7 @@ export default function DocumentsPage() {
           )}
         >
           <Icon className="h-3 w-3" />
-          {doc.filledIn ? "Montant indiqué" : "Montant à compléter"}
+          {doc.filledIn ? "Montant déjà rempli" : "Montant manquant"}
         </span>
         <div className="flex gap-2">
           {doc.isReadable && (

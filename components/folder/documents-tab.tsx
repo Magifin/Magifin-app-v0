@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { ArrowRight, CheckCircle2 } from "lucide-react"
+import { ArrowRight, CheckCircle2, CircleAlert } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import type { NeededDocument } from "@/lib/dashboard-items"
 import { buildImportUrl, buildResumeUrl } from "@/lib/resume-url"
@@ -26,6 +26,12 @@ export function DocumentsTab({ documents, simulationId }: { documents: NeededDoc
         <h2 className="font-[family-name:var(--font-heading)] text-lg font-bold text-foreground">
           Fiches et attestations à réunir
         </h2>
+        {documents.length > 0 && (
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+            Gardez ces papiers : ils prouvent les montants de votre déclaration. Magifin vous dit aussi si le montant de
+            chaque papier est déjà dans vos réponses.
+          </p>
+        )}
         {documents.length === 0 ? (
           <p className="mt-2 text-sm text-muted-foreground">
             Aucun document n&apos;est nécessaire selon vos réponses.
@@ -41,12 +47,20 @@ export function DocumentsTab({ documents, simulationId }: { documents: NeededDoc
                 {doc.filledIn ? (
                   <span className="flex items-center gap-2 text-sm text-foreground">
                     <CheckCircle2 className="h-4 w-4 text-accent" aria-hidden />
-                    Montant indiqué
+                    Montant déjà rempli
                   </span>
                 ) : (
-                  <Button variant="outline" size="sm" asChild>
-                    <Link href={buildResumeUrl(doc.stepId, simulationId)}>Compléter</Link>
-                  </Button>
+                  <span className="flex flex-wrap items-center gap-3 text-sm text-foreground">
+                    <span className="flex items-center gap-2">
+                      <CircleAlert className="h-4 w-4 text-destructive" aria-hidden />
+                      Montant manquant
+                    </span>
+                    <Button variant="outline" size="sm" asChild>
+                      <Link href={buildResumeUrl(doc.stepId, simulationId)} aria-label={`Ajouter : ${doc.name}`}>
+                        Ajouter
+                      </Link>
+                    </Button>
+                  </span>
                 )}
               </li>
             ))}

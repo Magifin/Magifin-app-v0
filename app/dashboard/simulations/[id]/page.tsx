@@ -8,6 +8,7 @@ import {
   Trash2,
   Copy,
   Edit3,
+  Lock,
 } from "lucide-react"
 import { AccountDropdown } from "@/components/account-dropdown"
 import { Button } from "@/components/ui/button"
@@ -155,6 +156,8 @@ export default function SimulationDetailPage({
   }
 
   const isPaid = report?.level === "paid"
+  // Paid for another declaration, not for this one
+  const isOtherYear = !isPaid && !!report?.unlockedYears?.length
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -170,11 +173,12 @@ export default function SimulationDetailPage({
             {report && (
               <span
                 className={cn(
-                  "rounded-full px-3 py-1 text-xs font-semibold text-foreground",
-                  isPaid ? "bg-accent/20" : "bg-foreground/10",
+                  "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold text-foreground",
+                  isPaid ? "bg-accent/20" : isOtherYear ? "bg-destructive/10" : "bg-foreground/10",
                 )}
               >
-                {isPaid ? "Débloquée" : report.unlockedYears?.length ? "Pas encore débloquée" : "Compte gratuit"}
+                {isOtherYear && <Lock className="h-3 w-3 text-destructive" aria-hidden />}
+                {isPaid ? "Débloquée" : isOtherYear ? "Pas encore débloquée" : "Compte gratuit"}
               </span>
             )}
           </div>

@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { ArrowRight, Lock } from "lucide-react"
+import { ArrowRight, Lock, PiggyBank } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Fold } from "@/components/ui/fold"
 import { PartnerButton } from "@/components/results/partner-button"
@@ -149,13 +149,23 @@ export function OpportunityList({ report, taxYear, simulationId }: OpportunityLi
               </li>
             )}
           </ul>
-          {isFree && later.length > 0 && (
-            <div className="mt-4 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <p className="max-w-md text-sm text-muted-foreground">
-                Ces versements réduisent votre impôt. Assurances Maron, partenaire de Magifin, vous présente les
-                produits.
-              </p>
-              <PartnerButton source="folder_free" />
+          {later.some((item) => item.isPartner) && (
+            <div className="mt-5 flex flex-col items-start gap-5 rounded-2xl bg-sky-500/10 p-6 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-4">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-card text-primary">
+                  <PiggyBank className="h-5 w-5" aria-hidden />
+                </span>
+                <div className="max-w-md">
+                  <p className="font-[family-name:var(--font-heading)] font-bold text-foreground">
+                    Épargnez et payez moins d&apos;impôt
+                  </p>
+                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                    Assurances Maron, partenaire de Magifin, vous présente les produits d&apos;épargne pension et
+                    d&apos;épargne à long terme.
+                  </p>
+                </div>
+              </div>
+              <PartnerButton source={isFree ? "folder_free" : "folder_paid"} isMain />
             </div>
           )}
         </section>

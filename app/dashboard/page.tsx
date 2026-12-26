@@ -224,7 +224,7 @@ export default function DashboardPage() {
                 <div>
                   <p className="text-sm text-card-foreground">{doc.name}</p>
                   <p className="text-xs text-muted-foreground">
-                    {doc.filledIn ? "Montant indiqué" : "Montant à compléter"}
+                    {doc.filledIn ? "Montant déjà rempli" : "Montant manquant"}
                   </p>
                 </div>
               </li>

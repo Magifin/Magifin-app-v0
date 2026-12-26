@@ -172,10 +172,15 @@ export function confirmImport(
   return { answers, openSteps: available.filter((stepId) => !importedSteps.includes(stepId)) }
 }
 
-/** After an import, the questions it answered are skipped */
+/**
+ * After an import, the questions it answered are skipped. Someone who opens such a question wants to change
+ * something, and the next answers can depend on it: from there, every question follows.
+ */
 export function nextOpenStepId(currentStepId: string, answers: WizardAnswers): string | null {
+  const { importedSteps } = answers
   const steps = getAvailableSteps(answers).map((step) => step.id)
-  return steps.slice(steps.indexOf(currentStepId) + 1).find((id) => !answers.importedSteps.includes(id)) ?? null
+  const following = steps.slice(steps.indexOf(currentStepId) + 1)
+  return (importedSteps.includes(currentStepId) ? following[0] : following.find((id) => !importedSteps.includes(id))) ?? null
 }
 
 export const stepTitle = (stepId: string) => WIZARD_STEPS.find((step) => step.id === stepId)?.title ?? ""

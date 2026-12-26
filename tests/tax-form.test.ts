@@ -299,6 +299,10 @@ it("goes to the next question that is still open", () => {
   expect(nextOpenStepId("municipality", answers)).toBe("revenu")
   expect(nextOpenStepId("revenu", answers)).toBe("otherIncome")
   expect(nextOpenStepId("expenses", answers)).toBeNull()
+  // Opened to change it: the salary can depend on the household, so nothing is skipped any more
+  const filled = { ...answers, importedSteps: [...answers.importedSteps, "municipality", "revenu", "otherIncome"] }
+  expect(nextOpenStepId("situation", filled)).toBe("revenu")
+  expect(nextOpenStepId("revenu", filled)).toBe("otherIncome")
 })
 
 describe("from a tax return to the refund of the official calculator", () => {
