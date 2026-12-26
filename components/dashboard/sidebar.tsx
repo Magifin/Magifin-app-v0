@@ -86,9 +86,9 @@ export function DashboardSidebar() {
 
 
   return (
-    <aside className="hidden w-64 shrink-0 border-r border-sidebar-border bg-sidebar lg:flex lg:flex-col">
+    <aside className="sticky top-0 hidden h-screen w-64 shrink-0 border-r border-sidebar-border bg-sidebar lg:flex lg:flex-col">
       {/* Logo */}
-      <Link href="/" className="flex items-center gap-2 px-6 py-5 transition-opacity hover:opacity-80">
+      <Link href="/" className="flex items-center gap-2.5 px-6 pt-7 pb-5 transition-opacity hover:opacity-80">
         <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sidebar-primary">
           <span className="text-sm font-bold text-sidebar-primary-foreground">
             M
@@ -100,7 +100,7 @@ export function DashboardSidebar() {
       </Link>
 
       {/* Navigation */}
-      <nav className="flex flex-1 flex-col gap-1 px-3 py-4">
+      <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-3">
         {navItems.map((item) => {
           const isActive =
             pathname === item.href ||
@@ -109,14 +109,15 @@ export function DashboardSidebar() {
             <Link
               key={item.href}
               href={item.href}
+              aria-current={isActive ? "page" : undefined}
               className={cn(
-                "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors",
                 isActive
-                  ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                  : "text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
+                  ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground shadow-sm"
+                  : "font-medium text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
               )}
             >
-              <item.icon className="h-4 w-4 shrink-0" />
+              <item.icon className={cn("h-[18px] w-[18px] shrink-0", isActive && "text-accent")} aria-hidden />
               {item.label}
             </Link>
           )
@@ -132,7 +133,7 @@ export function DashboardSidebar() {
         ) : authUser ? (
           <>
           <div className="flex items-center gap-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-sidebar-accent text-xs font-semibold text-sidebar-accent-foreground">
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-sidebar-primary text-xs font-semibold text-sidebar-primary-foreground">
               {initials || "U"}
             </div>
             <div className="flex-1 truncate">
@@ -140,7 +141,7 @@ export function DashboardSidebar() {
                 {displayName}
               </p>
               {displayEmail && (
-                <p className="truncate text-xs text-sidebar-foreground/60">
+                <p className="truncate text-xs text-sidebar-foreground/70">
                   {displayEmail}
                 </p>
               )}
@@ -150,7 +151,7 @@ export function DashboardSidebar() {
               onClick={signOut}
               disabled={isSigningOut}
               aria-busy={isSigningOut}
-              className="text-sidebar-foreground/50 transition-colors hover:text-sidebar-foreground disabled:cursor-not-allowed disabled:opacity-50"
+              className="text-sidebar-foreground/60 transition-colors hover:text-sidebar-foreground disabled:cursor-not-allowed disabled:opacity-50"
               aria-label="Se déconnecter"
             >
               <LogOut className="h-4 w-4" />

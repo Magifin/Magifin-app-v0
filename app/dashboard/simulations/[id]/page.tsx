@@ -173,10 +173,8 @@ export default function SimulationDetailPage({
             {report && (
               <span
                 className={cn(
-                  "inline-flex items-center gap-1.5 text-xs font-semibold",
-                  isOtherYear
-                    ? "text-destructive"
-                    : cn("rounded-full px-3 py-1 text-foreground", isPaid ? "bg-accent/20" : "bg-foreground/10"),
+                  "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold text-foreground",
+                  isPaid ? "bg-accent/20" : "bg-foreground/10",
                 )}
               >
                 {isOtherYear && <Lock className="h-3.5 w-3.5" aria-hidden />}
