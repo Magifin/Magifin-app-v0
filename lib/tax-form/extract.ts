@@ -28,15 +28,15 @@ export interface TaxFormContent {
 }
 
 const PRINTED_CODE = /(?<![\d-])[1-4]\d{3}-\d{2}(?![\d-])/g
-const AMOUNT = /(?<![\d.,])(?:\d{1,3}(?:[. ]\d{3})+|\d+),\d{2}(?![\d,]|\s*%)/g
+export const AMOUNT = /(?<![\d.,])(?:\d{1,3}(?:[. ]\d{3})+|\d+),\d{2}(?![\d,]|\s*%)/g
 const DOTS = /^[.…\s]+$/
 /** Filled in values sit slightly above the dotted line of their code. Lines are 8 points or more apart. */
 const SAME_LINE = 5
 
-const isOnLine = (a: PlacedText, b: PlacedText) => Math.abs(a.y - b.y) <= SAME_LINE
+export const isOnLine = (a: PlacedText, b: PlacedText) => Math.abs(a.y - b.y) <= SAME_LINE
 
 /** Every match in the text, with its own place on the page */
-const find = (items: PlacedText[], pattern: RegExp): PlacedText[] =>
+export const find = (items: PlacedText[], pattern: RegExp): PlacedText[] =>
   items.flatMap((item) =>
     [...item.text.matchAll(pattern)].map((match) => ({
       ...item,
@@ -46,7 +46,7 @@ const find = (items: PlacedText[], pattern: RegExp): PlacedText[] =>
   )
 
 /** The closest one to the left, on the same line */
-const before = (item: PlacedText, candidates: PlacedText[]) =>
+export const before = (item: PlacedText, candidates: PlacedText[]) =>
   candidates
     .filter((candidate) => candidate.x < item.x && isOnLine(candidate, item))
     .sort((a, b) => b.x - a.x || Math.abs(a.y - item.y) - Math.abs(b.y - item.y))[0]
@@ -78,13 +78,17 @@ function readForeignRows(items: PlacedText[]): ForeignRow[] {
   })
 }
 
-/** Null when these pages are not a tax return, or are a scan without text */
-export function extractTaxForm(pages: PlacedText[][]): TaxFormContent | null {
-  const clean = pages.map((items) =>
+/** Without empty pieces of text and without special spaces */
+export const cleanPages = (pages: PlacedText[][]) =>
+  pages.map((items) =>
     items
       .map((item) => ({ ...item, text: item.text.replace(/[\u00a0\u202f]/g, " ").trim() }))
       .filter((item) => item.text),
   )
+
+/** Null when these pages are not a tax return, or are a scan without text */
+export function extractTaxForm(pages: PlacedText[][]): TaxFormContent | null {
+  const clean = cleanPages(pages)
   const start = clean.flat().map((item) => item.text).join(" ")
   const year = start.match(/exercice\s+d.imposition\s+20\d\d/i)?.[0]
   const region = start.match(/région\s+(?:wallonne|flamande|de\s+bruxelles)/i)?.[0]

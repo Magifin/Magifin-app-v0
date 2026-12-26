@@ -4,7 +4,7 @@ import {
   WIZARD_STEPS,
   type WizardAnswers,
 } from "@/lib/wizard/answers"
-import { peopleOf } from "@/lib/wizard/people"
+import { firstPerson, peopleOf } from "@/lib/wizard/people"
 import type { PersonFieldId } from "@/lib/wizard/person-fields"
 
 /** Answers taken from a tax return, before and after the user has checked them */
@@ -44,6 +44,8 @@ export interface ImportedAnswers {
 export interface ReviewLine extends ImportedAmount {
   /** Amount of an earlier year, to fill in again */
   previous?: number
+  /** What the simulation already says, when the document is added to one */
+  existing?: number
   /** What will be used. Undefined while it is still to be filled in. */
   current: number | undefined
 }
@@ -54,27 +56,66 @@ const isStable = ({ stepId, slot }: ImportedAmount) =>
   STABLE_STEPS.includes(stepId) &&
   !("household" in slot && ["childrenUnderThree", "sharedChildrenUnderThree"].includes(slot.household))
 
-/** An earlier return says what is probably still true. Its amounts are only shown as a reminder. */
-export function reviewLines(imported: ImportedAnswers, taxYear: number): ReviewLine[] {
+/** A simulation that was already started, and the questions it has an answer to */
+export interface StartedSimulation {
+  answers: WizardAnswers
+  answeredSteps: string[]
+}
+
+function existingAmount({ slot }: ImportedAmount, { answers }: StartedSimulation): number | undefined {
+  if ("household" in slot) return answers[slot.household] || undefined
+  const details = slot.person === "you" ? firstPerson(answers) : answers.partner
+  return Number(details[slot.field]) || undefined
+}
+
+/**
+ * An earlier return says what is probably still true. Its amounts are only shown as a reminder, and
+ * never replace an amount that `started` already has.
+ */
+export function reviewLines(
+  imported: ImportedAnswers,
+  taxYear: number,
+  started: StartedSimulation | null = null,
+): ReviewLine[] {
   const isSameYear = imported.filingYear === taxYear
-  return imported.amounts.map((amount) =>
-    isSameYear || isStable(amount)
-      ? { ...amount, current: amount.value }
-      : { ...amount, current: undefined, previous: amount.value },
+  return imported.amounts.map((amount) => {
+    const existing = started ? existingAmount(amount, started) : undefined
+    return isSameYear || isStable(amount)
+      ? { ...amount, existing, current: amount.value }
+      : { ...amount, existing, current: existing, previous: amount.value }
+  })
+}
+
+/** The situation of an earlier year does not replace the one that was filled in for this year */
+function withoutAnswered(choices: Partial<WizardAnswers>, { answers }: StartedSimulation): Partial<WizardAnswers> {
+  const defaults = withDefaultAnswers({})
+  return Object.fromEntries(
+    Object.entries(choices).filter(([key]) => {
+      const id = key as keyof WizardAnswers
+      return JSON.stringify(answers[id]) === JSON.stringify(defaults[id])
+    }),
   )
 }
 
 /**
  * The answers after the check, and the questions that are still open. The questions in `changed` are
- * asked again, with the old answer filled in.
+ * asked again, with the old answer filled in. Answers of `started` stay where the document says nothing.
  */
 export function confirmImport(
   imported: ImportedAnswers,
   taxYear: number,
   lines: ReviewLine[],
   changed: string[] = [],
+  started: StartedSimulation | null = null,
 ) {
-  const answers = withDefaultAnswers({ ...imported.choices, taxYear })
+  const choices = started && imported.filingYear !== taxYear ? withoutAnswered(imported.choices, started) : imported.choices
+  const answers = withDefaultAnswers({
+    ...started?.answers,
+    ...choices,
+    you: { ...started?.answers.you, ...choices.you },
+    partner: { ...started?.answers.partner, ...choices.partner },
+    taxYear,
+  })
   if (imported.filingYear !== taxYear) answers.marriedThisYear = false
   const people = peopleOf(answers, (key, value) => {
     answers[key] = value
@@ -94,11 +135,13 @@ export function confirmImport(
 
   const available = getAvailableSteps(answers).map((step) => step.id)
   const importedSteps = available.filter((stepId) => {
-    // Always asked: this is where people find what they forgot to declare
-    if (stepId === "expenses" || changed.includes(stepId) || imported.toCheck.some((check) => check.stepId === stepId)) return false
+    if (changed.includes(stepId) || imported.toCheck.some((check) => check.stepId === stepId)) return false
     const ofStep = lines.filter((line) => line.stepId === stepId)
-    const isAnswered = stepId === "taxYear" || imported.facts.some((fact) => fact.stepId === stepId) || ofStep.length > 0
-    return isAnswered && ofStep.every((line) => line.current !== undefined)
+    if (ofStep.some((line) => line.current === undefined)) return false
+    if (started?.answeredSteps.includes(stepId)) return true
+    // Always asked: this is where people find what they forgot to declare
+    if (stepId === "expenses") return false
+    return stepId === "taxYear" || imported.facts.some((fact) => fact.stepId === stepId) || ofStep.length > 0
   })
   answers.importedYear = imported.filingYear
   answers.importedSteps = importedSteps

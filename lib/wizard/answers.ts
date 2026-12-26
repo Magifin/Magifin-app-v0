@@ -91,7 +91,7 @@ export interface WizardAnswers {
   donations: number
   /** Filing year of the tax return these answers were first filled in from */
   importedYear: number | null
-  /** Questions that this tax return answered */
+  /** Questions that this tax return answered, or that already had an answer when it was added */
   importedSteps: string[]
 }
 

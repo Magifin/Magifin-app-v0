@@ -1,12 +1,13 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useState } from "react"
 import Link from "next/link"
-import { FileUp, Loader2, ShieldCheck } from "lucide-react"
+import { ExternalLink, ShieldCheck } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { PdfDropzone } from "@/components/documents/pdf-dropzone"
+import { MYMINFIN_URL } from "@/lib/myminfin"
 import { requestJson } from "@/lib/request-json"
 import { readTaxFormPdf } from "@/lib/tax-form/read-pdf"
-import { cn } from "@/lib/utils"
 import type { ImportedAnswers } from "@/lib/wizard/import"
 
 const DOCUMENTS = [
@@ -21,19 +22,28 @@ const DOCUMENTS = [
 ]
 
 const STEPS = [
-  "Ouvrez MyMinfin et connectez-vous, par exemple avec itsme.",
-  "Allez dans la partie consacrée à votre déclaration, puis choisissez l'année.",
-  "Téléchargez la déclaration en PDF et déposez-la ici.",
+  {
+    title: "Connectez-vous à MyMinfin",
+    text: "Le site officiel du SPF Finances. Utilisez itsme ou votre carte d'identité.",
+  },
+  {
+    title: "Téléchargez votre déclaration en PDF",
+    text: "Ouvrez la déclaration de cette année. Celles des années précédentes sont dans « Mes documents ».",
+  },
+  { title: "Déposez le PDF ici", text: "Magifin lit les montants et vous les montre avant de continuer." },
 ]
 
-export function ChooseDocument({ onRead }: { onRead: (imported: ImportedAnswers) => void }) {
-  const input = useRef<HTMLInputElement>(null)
+interface ChooseDocumentProps {
+  onRead: (imported: ImportedAnswers) => void
+  /** The document completes a simulation that already has answers */
+  isStarted: boolean
+}
+
+export function ChooseDocument({ onRead, isStarted }: ChooseDocumentProps) {
   const [isReading, setIsReading] = useState(false)
-  const [isOver, setIsOver] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const read = async (file: File | undefined) => {
-    if (!file || isReading) return
+  const read = async (file: File) => {
     setError(null)
     setIsReading(true)
     try {
@@ -48,10 +58,12 @@ export function ChooseDocument({ onRead }: { onRead: (imported: ImportedAnswers)
   return (
     <div>
       <h1 className="font-[family-name:var(--font-heading)] text-2xl font-bold text-foreground sm:text-3xl">
-        Commencez avec votre déclaration
+        {isStarted ? "Ajoutez votre déclaration à votre simulation" : "Commencez avec votre déclaration"}
       </h1>
       <p className="mt-2 text-muted-foreground">
-        Magifin lit les montants, vous les vérifiez, puis vous répondez seulement aux questions qui restent.
+        {isStarted
+          ? "Magifin lit les montants et vous les vérifiez. Ils remplacent vos réponses, et tout le reste est gardé."
+          : "Magifin lit les montants, vous les vérifiez, puis vous répondez seulement aux questions qui restent."}
       </p>
 
       <div className="mt-6 grid gap-3 sm:grid-cols-2">
@@ -63,46 +75,32 @@ export function ChooseDocument({ onRead }: { onRead: (imported: ImportedAnswers)
         ))}
       </div>
 
-      <div
-        onDragOver={(e) => {
-          e.preventDefault()
-          setIsOver(true)
-        }}
-        onDragLeave={() => setIsOver(false)}
-        onDrop={(e) => {
-          e.preventDefault()
-          setIsOver(false)
-          read(e.dataTransfer.files[0])
-        }}
-        className={cn(
-          "mt-6 flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed p-8 text-center transition-colors",
-          isOver ? "border-primary bg-primary/5" : "border-border bg-card",
-        )}
-      >
-        {isReading ? (
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        ) : (
-          <FileUp className="h-8 w-8 text-primary" />
-        )}
-        <p className="font-medium text-foreground" aria-live="polite">
-          {isReading ? "Lecture de votre document…" : "Déposez votre PDF ici"}
-        </p>
-        <Button onClick={() => input.current?.click()} disabled={isReading}>
-          Choisir un fichier
-        </Button>
-        <input
-          ref={input}
-          type="file"
-          accept="application/pdf,.pdf"
-          className="sr-only"
-          tabIndex={-1}
-          aria-label="Votre déclaration en PDF"
-          onChange={(e) => {
-            read(e.target.files?.[0])
-            e.target.value = "" // The same file can be chosen again
-          }}
-        />
-      </div>
+      <ol className="mt-8 space-y-5">
+        {STEPS.map(({ title, text }, index) => (
+          <li key={title} className="flex gap-4">
+            <span
+              aria-hidden
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground"
+            >
+              {index + 1}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="font-medium text-foreground">{title}</p>
+              <p className="mt-0.5 text-sm text-muted-foreground">{text}</p>
+              {index === 0 && (
+                <Button variant="outline" size="sm" className="mt-3" asChild>
+                  <a href={MYMINFIN_URL} target="_blank" rel="noopener noreferrer">
+                    Ouvrir MyMinfin
+                    <ExternalLink className="ml-2 h-4 w-4" />
+                  </a>
+                </Button>
+              )}
+            </div>
+          </li>
+        ))}
+      </ol>
+
+      <PdfDropzone className="mt-6" label="Votre déclaration en PDF" isReading={isReading} onFile={read} />
       {error && (
         <p role="alert" className="mt-3 text-sm text-destructive">
           {error}
@@ -115,29 +113,14 @@ export function ChooseDocument({ onRead }: { onRead: (imported: ImportedAnswers)
         votre nom ni votre numéro national.
       </p>
 
-      <div className="mt-8 rounded-xl border border-border bg-card p-5">
-        <h2 className="font-semibold text-foreground">Où trouver ce document ?</h2>
-        <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
-          {STEPS.map((step) => (
-            <li key={step}>{step}</li>
-          ))}
-        </ol>
-        <a
-          href="https://www.myminfin.be"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-3 inline-block text-sm font-medium text-primary underline-offset-4 hover:underline"
-        >
-          Ouvrir MyMinfin
-        </a>
-      </div>
-
-      <p className="mt-6 text-center text-sm text-muted-foreground">
-        Pas de document sous la main ?{" "}
-        <Link href="/wizard?new=true" className="font-medium text-primary underline-offset-4 hover:underline">
-          Répondre aux questions
-        </Link>
-      </p>
+      {!isStarted && (
+        <p className="mt-6 text-center text-sm text-muted-foreground">
+          Pas de document sous la main ?{" "}
+          <Link href="/wizard?new=true" className="font-medium text-primary underline-offset-4 hover:underline">
+            Répondre aux questions
+          </Link>
+        </p>
+      )}
     </div>
   )
 }

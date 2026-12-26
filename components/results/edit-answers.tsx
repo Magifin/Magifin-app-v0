@@ -1,6 +1,6 @@
 import Link from "next/link"
-import { Edit3 } from "lucide-react"
-import { buildResumeUrl } from "@/lib/resume-url"
+import { Edit3, FileUp } from "lucide-react"
+import { buildImportUrl, buildResumeUrl } from "@/lib/resume-url"
 import { getAvailableSteps, type WizardAnswers } from "@/lib/wizard-store"
 
 interface EditAnswersProps {
@@ -30,6 +30,13 @@ export function EditAnswers({ answers, simulationId }: EditAnswersProps) {
           </Link>
         ))}
       </div>
+      <Link
+        href={buildImportUrl(simulationId)}
+        className="mt-4 inline-flex items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline"
+      >
+        <FileUp className="h-4 w-4" />
+        Ajouter ou remplacer ma déclaration MyMinfin (PDF)
+      </Link>
     </section>
   )
 }
