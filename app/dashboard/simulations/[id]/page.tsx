@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button"
 import { EditAnswers } from "@/components/results/edit-answers"
 import { FolderTabs } from "@/components/folder/folder-tabs"
 import { formatMoney } from "@/lib/formatMoney"
+import { setOpenSimulation } from "@/lib/open-simulation"
 import { LAST_VIEWED_KEY, withDefaultAnswers } from "@/lib/wizard-store"
 import { buildResumeUrl } from "@/lib/resume-url"
 import { useAuth } from "@/lib/auth-context"
@@ -54,6 +55,13 @@ export default function SimulationDetailPage({
   const [duplicateError, setDuplicateError] = useState<string | null>(null)
   const [isRenaming, setIsRenaming] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
+
+  const name = simulation?.name
+  useEffect(() => {
+    if (!name) return
+    setOpenSimulation({ id, name })
+    return () => setOpenSimulation(null)
+  }, [id, name])
 
   useEffect(() => {
     if (authLoading) return
@@ -135,7 +143,7 @@ export default function SimulationDetailPage({
         className="inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
       >
         <ArrowLeft className="h-4 w-4" />
-        Mes simulations
+        Toutes mes simulations
       </Link>
       {/* On smaller screens the bar at the top of the page has it */}
       <div className="hidden lg:block">

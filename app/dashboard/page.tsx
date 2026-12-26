@@ -18,6 +18,7 @@ import { getSavings } from "@/lib/optimisations"
 import { buildFolderUrl, buildResumeUrl } from "@/lib/resume-url"
 import { useCurrentSimulation } from "@/lib/use-current-simulation"
 import { useWizard } from "@/lib/wizard-store"
+import { formatDeclarationYear } from "@/lib/format-declaration-year"
 import { formatMoney } from "@/lib/formatMoney"
 import { UnsavedSimulationBanner } from "@/components/unsaved-simulation-banner"
 import { DashboardHeader } from "@/components/dashboard/header"
@@ -102,7 +103,7 @@ export default function DashboardPage() {
             </div>
             <p className="mt-2 text-sm text-muted-foreground">
               {latestSimulation
-                ? `Simulation du ${new Date(latestSimulation.created_at).toLocaleDateString("fr-BE")}`
+                ? `${formatDeclarationYear(latestSimulation.tax_year - 1)}, modifiée le ${new Date(latestSimulation.updated_at).toLocaleDateString("fr-BE")}`
                 : hasWizardData
                 ? "Estimation basée sur votre profil actuel"
                 : "Complétez le questionnaire pour voir votre estimation"}

@@ -25,6 +25,7 @@ import {
 import { useAuth } from "@/lib/auth-context"
 import { getDefaultTaxYear } from "@/lib/supabase/types"
 import { buildResumeUrl } from "@/lib/resume-url"
+import { loadCurrentSimulation } from "@/lib/use-current-simulation"
 import { cn } from "@/lib/utils"
 import { UnsavedSimulationBanner } from "@/components/unsaved-simulation-banner"
 import { DashboardHeader } from "@/components/dashboard/header"
@@ -66,9 +67,12 @@ export default function SimulationsPage() {
   const fetchYears = useCallback(async () => {
     setYearsFailed(false)
     try {
-      const { years } = await requestJson<{ years: number[] }>("/api/simulations/years")
+      const [{ years }, current] = await Promise.all([
+        requestJson<{ years: number[] }>("/api/simulations/years"),
+        loadCurrentSimulation().catch(() => null),
+      ])
       setAvailableYears(years)
-      setSelectedYear((year) => year ?? years[0] ?? getDefaultTaxYear())
+      setSelectedYear((year) => year ?? current?.simulation?.tax_year ?? years[0] ?? getDefaultTaxYear())
     } catch {
       setYearsFailed(true)
       setSelectedYear((year) => year ?? getDefaultTaxYear())
@@ -288,7 +292,7 @@ export default function SimulationsPage() {
                         {sim.name}
                       </h3>
                       <p className="text-xs text-muted-foreground">
-                        Créée le {formatDate(sim.created_at)}
+                        Modifiée le {formatDate(sim.updated_at)}
                       </p>
                     </div>
                   </div>

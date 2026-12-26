@@ -2,9 +2,11 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { useEffect, useState } from "react"
+import { Fragment, useEffect, useState } from "react"
 import { cn } from "@/lib/utils"
 import { useAuth } from "@/lib/auth-context"
+import { useOpenSimulation } from "@/lib/open-simulation"
+import { buildFolderUrl } from "@/lib/resume-url"
 import {
   Home,
   LayoutDashboard,
@@ -16,46 +18,51 @@ import {
   FolderOpen,
 } from "lucide-react"
 
-const navItems = [
+const HOME = { label: "Accueil", href: "/", icon: Home }
+
+const NAV_GROUPS = [
   {
-    label: "Accueil",
-    href: "/",
-    icon: Home,
+    title: "Mes impôts",
+    items: [
+      { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+      { label: "Mes simulations", href: "/dashboard/simulations", icon: FolderOpen },
+      { label: "Optimisation fiscale", href: "/dashboard/optimisation", icon: Calculator },
+      { label: "Documents", href: "/dashboard/documents", icon: FileText },
+    ],
   },
   {
-    label: "Dashboard",
-    href: "/dashboard",
-    icon: LayoutDashboard,
-  },
-  {
-    label: "Mes simulations",
-    href: "/dashboard/simulations",
-    icon: FolderOpen,
-  },
-  {
-    label: "Optimisation fiscale",
-    href: "/dashboard/optimisation",
-    icon: Calculator,
-  },
-  {
-    label: "Documents",
-    href: "/dashboard/documents",
-    icon: FileText,
-  },
-  {
-    label: "Assistant IA",
-    href: "/dashboard/assistant",
-    icon: MessageCircle,
-  },
-  {
-    label: "Profil",
-    href: "/dashboard/profil",
-    icon: User,
+    title: "Aide et compte",
+    items: [
+      { label: "Assistant IA", href: "/dashboard/assistant", icon: MessageCircle },
+      { label: "Profil", href: "/dashboard/profil", icon: User },
+    ],
   },
 ]
 
+const activeClass = "bg-sidebar-accent font-semibold text-sidebar-accent-foreground shadow-sm"
+const idleClass = "font-medium text-sidebar-foreground/80 hover:bg-sidebar-foreground/10 hover:text-sidebar-foreground"
+
+function NavLink({ label, href, icon: Icon, isActive }: (typeof NAV_GROUPS)[number]["items"][number] & { isActive: boolean }) {
+  return (
+    <Link
+      href={href}
+      aria-current={isActive ? "page" : undefined}
+      className={cn(
+        "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors",
+        isActive ? activeClass : idleClass,
+      )}
+    >
+      <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden />
+      {label}
+    </Link>
+  )
+}
+
 export function DashboardSidebar() {
   const pathname = usePathname()
+  const openSimulation = useOpenSimulation()
+  // One declaration is a page of its own, below the list
+  const isInDeclaration = pathname.startsWith("/dashboard/simulations/")
   const { user: authUser, profile, signOut, isSigningOut, signOutError, isLoading: authLoading } = useAuth()
   const [authInitialized, setAuthInitialized] = useState(false)
 
@@ -86,7 +93,7 @@ export function DashboardSidebar() {
 
 
   return (
-    <aside className="sticky top-0 hidden h-screen w-64 shrink-0 border-r border-sidebar-border bg-sidebar lg:flex lg:flex-col">
+    <aside className="sticky top-3 my-3 ml-3 hidden h-[calc(100vh-1.5rem)] w-64 shrink-0 overflow-hidden rounded-3xl bg-linear-to-b from-sidebar to-sidebar-end shadow-lg lg:flex lg:flex-col">
       {/* Logo */}
       <Link href="/" className="flex items-center gap-2.5 px-6 pt-7 pb-5 transition-opacity hover:opacity-80">
         <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sidebar-primary">
@@ -100,28 +107,30 @@ export function DashboardSidebar() {
       </Link>
 
       {/* Navigation */}
-      <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-3">
-        {navItems.map((item) => {
-          const isActive =
-            pathname === item.href ||
-            (item.href !== "/dashboard" && item.href !== "/" && pathname.startsWith(item.href))
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={isActive ? "page" : undefined}
-              className={cn(
-                "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors",
-                isActive
-                  ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground shadow-sm"
-                  : "font-medium text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
-              )}
-            >
-              <item.icon className={cn("h-[18px] w-[18px] shrink-0", isActive && "text-accent")} aria-hidden />
-              {item.label}
-            </Link>
-          )
-        })}
+      <nav className="flex flex-1 flex-col gap-6 overflow-y-auto px-3 py-3">
+        <NavLink {...HOME} isActive={false} />
+        {NAV_GROUPS.map(({ title, items }) => (
+          <div key={title} className="flex flex-col gap-1">
+            <p className="px-3 pb-1 text-xs font-medium text-sidebar-foreground/70">{title}</p>
+            {items.map((item) => (
+              <Fragment key={item.href}>
+                <NavLink {...item} isActive={pathname === item.href} />
+                {item.href === "/dashboard/simulations" && isInDeclaration && openSimulation && (
+                  <div className="ml-5 border-l border-sidebar-foreground/25 pl-2">
+                    <Link
+                      href={buildFolderUrl(openSimulation.id)}
+                      aria-current="page"
+                      title={openSimulation.name}
+                      className={cn("block truncate rounded-xl px-2.5 py-2 text-[13px]", activeClass)}
+                    >
+                      {openSimulation.name}
+                    </Link>
+                  </div>
+                )}
+              </Fragment>
+            ))}
+          </div>
+        ))}
       </nav>
 
       {/* User section */}

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { readPage } from "@/lib/read-page"
 import { createClient } from "@/lib/supabase/server"
 
-/** One page of simulations, newest first, and how many there are in total */
+/** One page of simulations, last changed first, and how many there are in total */
 export async function GET(request: NextRequest) {
   const supabase = await createClient()
 
@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
       count: "exact",
     })
     .eq("user_id", user.id)
-    .order("created_at", { ascending: false })
+    .order("updated_at", { ascending: false })
     .order("id")
     .range(from, to)
 
