@@ -4,7 +4,7 @@ import { computeHouseholdTax } from "../household/compute"
 import { loanPremium } from "../household/from-wizard"
 import type { RuleBook } from "../household/rule-book"
 import type { HouseholdInput, PersonInput } from "../household/types"
-import type { FilingGuide, GuideSection } from "../report-types"
+import type { FilingGuide, GuideSection, ManualPart } from "../report-types"
 import { checkDigits } from "./read-codes"
 
 /*
@@ -476,26 +476,51 @@ function householdValues(input: HouseholdInput, answers: WizardAnswers, rule: Ru
 }
 
 /** What the answers do not say, or what the engine does not calculate */
-function manualParts(input: HouseholdInput, isApproximate: boolean): string[] {
+function manualParts(input: HouseholdInput, isApproximate: boolean): ManualPart[] {
   const any = (test: (p: PersonInput) => unknown) => input.people.some(test)
-  const parts: (string | false)[] = [
-    isApproximate &&
-      "Votre salaire vient d'une tranche, pas de votre fiche 281.10. Corrigez-le dans le questionnaire avant de recopier.",
-    any((p) => p.foreignSalary?.neighbour || p.foreignSalary?.other || p.unsupportedIncome?.foreignIncome) &&
-      "Vos revenus de l'étranger : cadre IV, rubrique O, ou le cadre du type de revenu.",
-    any((p) => p.unsupportedIncome?.investmentIncome) && "Vos autres revenus de placements : partie 1, page 8, cadre VII.",
-    any((p) => p.unsupportedIncome?.oldHousingLoan) && "Votre prêt : partie 1, pages 9 et 10, cadre IX.",
-    any((p) => p.oldHomeLoan || p.otherHomeLoan) &&
-      "Pour ce prêt, l'attestation 281.61 dit quelle partie du capital compte. Comparez-la avec les montants ci-dessus.",
-    any((p) => p.housingCheque || p.housingBonus || p.oldHomeLoan || p.longTermSavings) &&
-      "Si vous avez une assurance liée au prêt ou une assurance-vie, ajoutez le numéro du contrat et le nom de l'assureur dans le cadre IX.",
-    any((p) => p.businessLoanRecent || p.businessLoanOlder) &&
-      "Vos prêts Coup de pouce : le solde au 1er janvier et au 31 décembre, partie 1, page 12, cadre XI.",
-    any((p) => p.starter) &&
-      `La date de début de votre activité : partie 2, page 21, cadre XXII, code ${printed(1552)}.`,
-    any((p) => p.businessProfit || p.professionIncome || p.directorPay) &&
-      "Votre profession et votre numéro d'entreprise : partie 2, page 15, cadre XIV.",
-    "Vos comptes ou assurances-vie à l'étranger, si vous en avez : partie 1, page 12, cadre XIII.",
+  const parts: (ManualPart | false)[] = [
+    isApproximate && {
+      text: "Votre salaire vient d'une tranche, pas de votre fiche 281.10. Corrigez-le dans le questionnaire avant de recopier.",
+    },
+    any((p) => p.foreignSalary?.neighbour || p.foreignSalary?.other || p.unsupportedIncome?.foreignIncome) && {
+      text: "Vos revenus de l'étranger : cadre IV, rubrique O, ou le cadre du type de revenu.",
+    },
+    any((p) => p.unsupportedIncome?.investmentIncome) && {
+      text: "Vos autres revenus de placements : partie 1, page 8, cadre VII.",
+      part: 1,
+      page: 8,
+    },
+    any((p) => p.unsupportedIncome?.oldHousingLoan) && {
+      text: "Votre prêt : partie 1, pages 9 et 10, cadre IX.",
+      part: 1,
+      page: 9,
+    },
+    any((p) => p.oldHomeLoan || p.otherHomeLoan) && {
+      text: "Pour ce prêt, l'attestation 281.61 dit quelle partie du capital compte. Comparez-la avec les montants ci-dessus.",
+    },
+    any((p) => p.housingCheque || p.housingBonus || p.oldHomeLoan || p.longTermSavings) && {
+      text: "Si vous avez une assurance liée au prêt ou une assurance-vie, ajoutez le numéro du contrat et le nom de l'assureur dans le cadre IX.",
+    },
+    any((p) => p.businessLoanRecent || p.businessLoanOlder) && {
+      text: "Vos prêts Coup de pouce : le solde au 1er janvier et au 31 décembre, partie 1, page 12, cadre XI.",
+      part: 1,
+      page: 12,
+    },
+    any((p) => p.starter) && {
+      text: `La date de début de votre activité : partie 2, page 21, cadre XXII, code ${printed(1552)}.`,
+      part: 2,
+      page: 21,
+    },
+    any((p) => p.businessProfit || p.professionIncome || p.directorPay) && {
+      text: "Votre profession et votre numéro d'entreprise : partie 2, page 15, cadre XIV.",
+      part: 2,
+      page: 15,
+    },
+    {
+      text: "Vos comptes ou assurances-vie à l'étranger, si vous en avez : partie 1, page 12, cadre XIII.",
+      part: 1,
+      page: 12,
+    },
   ]
   return parts.filter((part) => part !== false)
 }

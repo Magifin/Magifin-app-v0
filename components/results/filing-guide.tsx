@@ -1,9 +1,10 @@
 "use client"
 
 import { useState } from "react"
-import { Printer } from "lucide-react"
+import { ExternalLink, Printer } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import type { FilingGuide as Guide, GuideLine } from "@/lib/fiscal/belgium/report-types"
+import { officialFormUrl } from "@/lib/official-form"
 import { cn } from "@/lib/utils"
 
 type Oldest = "you" | "partner"
@@ -22,6 +23,24 @@ function Cell({ code, value }: { code: string; value: string | null }) {
 function columnsOf(line: GuideLine, oldest: Oldest) {
   if (!line.rightCode) return { left: line.you, right: null }
   return oldest === "you" ? { left: line.you, right: line.partner } : { left: line.partner, right: line.you }
+}
+
+/** Opens the official document at this page, in a new tab */
+function FormPageLink({ filingYear, part, page }: { filingYear: number; part: number; page: number }) {
+  const url = officialFormUrl(filingYear, part, page)
+  if (!url) return null
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={`Voir la page ${page} de la partie ${part} du document officiel (nouvel onglet)`}
+      className="inline-flex items-center gap-1 whitespace-nowrap font-medium text-primary underline underline-offset-2 print:hidden"
+    >
+      Voir la page {page}
+      <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+    </a>
+  )
 }
 
 /** Every line to copy into the declaration, in the order of the form */
@@ -74,9 +93,12 @@ export function FilingGuide({ guide }: { guide: Guide }) {
       <div className="mt-6 space-y-6">
         {sections.map((section) => (
           <div key={`${section.part}-${section.page}-${section.frame}`} className="break-inside-avoid">
-            <h3 className="rounded-lg bg-muted px-4 py-2 text-sm font-semibold text-foreground">
-              Partie {section.part}, page {section.page}, cadre {section.frame} : {section.title}
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg bg-muted px-4 py-2 text-sm">
+              <h3 className="font-semibold text-foreground">
+                Partie {section.part}, page {section.page}, cadre {section.frame} : {section.title}
+              </h3>
+              <FormPageLink filingYear={filingYear} part={section.part} page={section.page} />
+            </div>
             <ul>
               {section.lines.map((line) => {
                 const { left, right } = columnsOf(line, oldest)
@@ -117,8 +139,10 @@ export function FilingGuide({ guide }: { guide: Guide }) {
       <div className="mt-6 break-inside-avoid rounded-xl border border-amber-500/40 bg-amber-500/5 p-4">
         <h3 className="text-sm font-semibold text-foreground">À compléter vous-même</h3>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-          {manual.map((text) => (
-            <li key={text}>{text}</li>
+          {manual.map(({ text, part, page }) => (
+            <li key={text}>
+              {text} {part && page && <FormPageLink filingYear={filingYear} part={part} page={page} />}
+            </li>
           ))}
         </ul>
       </div>

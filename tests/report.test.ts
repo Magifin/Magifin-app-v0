@@ -7,6 +7,7 @@ import { buildTaxResult } from "@/lib/fiscal/belgium/household/result"
 import { loadRuleBook } from "@/lib/fiscal/belgium/household/rule-book"
 import { buildTaxAnswer } from "@/lib/fiscal/belgium/report"
 import type { AccessLevel, FilingGuide } from "@/lib/fiscal/belgium/report-types"
+import { officialFormUrl } from "@/lib/official-form"
 import { buildFilingGuide } from "@/lib/fiscal/belgium/tax-form/guide"
 import { readTaxFormCodes } from "@/lib/fiscal/belgium/tax-form/read-codes"
 import { toImportedAnswers } from "@/lib/fiscal/belgium/tax-form/to-answers"
@@ -181,6 +182,20 @@ describe("the filing guide", () => {
       childcareDays: answers.childcareDays,
     })
     expect(taxOf(again).balance).toBeCloseTo(taxOf(answers).balance, 1)
+  })
+
+  it("opens the official document at the right page", () => {
+    const { manual, sections } = guideOf(wizard({ status: "Independant", you: { businessProfit: 40_000 } }))!
+    const folder = "https://fin.belgium.be/sites/default/files/media/documents"
+    const urlOf = ({ part, page }: { part?: number; page?: number }) => officialFormUrl(2026, part!, page!)
+    expect(urlOf(manual.at(-1)!)).toBe(`${folder}/doc-preparatoire-partie-1-rw-2026.pdf#page=12`)
+    // The first page of part 2 is printed as page 15
+    expect(urlOf(manual.find(({ part }) => part === 2)!)).toBe(`${folder}/doc-preparatoire-partie-2-2026.pdf#page=1`)
+    for (const { text, part, page } of manual) {
+      if (part) expect(text).toMatch(new RegExp(`partie ${part}, pages? ${page}\\b`))
+    }
+    expect(sections.every((section) => urlOf(section))).toBe(true)
+    expect(officialFormUrl(2027, 1, 12)).toBeNull()
   })
 
   it("does not exist for a form that was not checked", () => {
