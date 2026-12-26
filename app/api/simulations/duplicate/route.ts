@@ -55,13 +55,14 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Create a new simulation with the same data
+    // Create a new simulation with the same answers. The copy is a new try: nothing of it is declared yet.
+    const { filing: _, ...wizardAnswers } = originalSimulation.wizard_answers
     const newSimulation: SimulationInsert = {
       user_id: user.id,
       tax_year: originalSimulation.tax_year,
       name: `${originalSimulation.name} (copie)`,
       description: originalSimulation.description,
-      wizard_answers: originalSimulation.wizard_answers,
+      wizard_answers: wizardAnswers,
       tax_result: originalSimulation.tax_result,
     }
 

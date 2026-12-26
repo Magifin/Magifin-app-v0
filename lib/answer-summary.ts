@@ -26,7 +26,11 @@ import {
 
 export interface AnswerLine {
   stepId: string
+  /** With the person, for a couple: "Salaire imposable (partenaire)" */
   label: string
+  name: string
+  /** Whose amount it is. Missing for an answer about the household. */
+  person?: "you" | "partner"
   value: string
   isFromDocument: boolean
 }
@@ -48,6 +52,9 @@ const HOUSING = {
   ProprietaireAvecPret: "Propriétaire avec prêt",
   ProprietaireSansPret: "Propriétaire sans prêt",
 }
+
+const PROPERTY_USE = { HabitationPropreUnique: "Habitation propre et unique", Autre: "Autre situation" }
+const BORROWERS = { both: "Vous deux", you: "Vous", partner: "Votre partenaire" }
 
 const CHOICES = new Set(["publicServant", "secondaryActivity", "starter"])
 
@@ -75,11 +82,14 @@ function valueOf(field: PersonField, amount: number): string {
 /**
  * Everything the calculation starts from, in the order of the questions. Someone who added a tax
  * return sees here which other amounts came with it. Answers that no longer count are left out.
+ * The answers only hold the code of the municipality, so its name is given apart.
  */
-export function listAnswers(answers: WizardAnswers): AnswerLine[] {
+export function listAnswers(answers: WizardAnswers, municipality?: string): AnswerLine[] {
   const couple = isCouple(answers)
-  const people: [string, PersonDetails][] = [[couple ? " (vous)" : "", firstPerson(answers)]]
-  if (couple) people.push([" (partenaire)", answers.partner])
+  const people: ["you" | "partner", PersonDetails][] = [["you", firstPerson(answers)]]
+  if (couple) people.push(["partner", answers.partner])
+  const labelOf = (name: string, person: "you" | "partner") =>
+    couple ? `${name} (${person === "you" ? "vous" : "partenaire"})` : name
 
   const isSkipped = (stepId: string) =>
     (stepId === "services" && answers.serviceVouchers !== "Oui") ||
@@ -94,6 +104,8 @@ export function listAnswers(answers: WizardAnswers): AnswerLine[] {
         return [["Déclaration", answers.taxYear && `${answers.taxYear}, revenus de ${answers.taxYear - 1}`]]
       case "region":
         return [["Région", answers.region]]
+      case "municipality":
+        return [["Commune", municipality ?? null]]
       case "status":
         return [["Statut", answers.status && STATUS[answers.status]]]
       case "situation":
@@ -123,6 +135,8 @@ export function listAnswers(answers: WizardAnswers): AnswerLine[] {
           : []
       case "housing":
         return [["Logement", answers.housingStatus && HOUSING[answers.housingStatus]]]
+      case "propertyUse":
+        return [["Usage du bien", answers.propertyUse && PROPERTY_USE[answers.propertyUse]]]
       case "mortgage":
         return answers.hasMortgagePayments === "Oui"
           ? [
@@ -131,6 +145,8 @@ export function listAnswers(answers: WizardAnswers): AnswerLine[] {
               amount("Capital remboursé", answers.mortgageCapital),
               amount("Montant emprunté", needsLoanAmount(answers) ? answers.mortgageAmount : null),
               amount("Revenu cadastral du logement", needsOldLoanDetails(answers) ? answers.ownCadastralIncome : null),
+              count(`Enfants à charge le 1er janvier ${(answers.mortgageYear ?? 0) + 1}`, needsOldLoanDetails(answers) ? answers.mortgageChildren : 0),
+              ["Qui rembourse le prêt", couple && answers.mortgageBorrowers && BORROWERS[answers.mortgageBorrowers]],
             ]
           : []
       case "mortgageInsurance":
@@ -146,18 +162,33 @@ export function listAnswers(answers: WizardAnswers): AnswerLine[] {
 
   return getAvailableSteps(answers).flatMap(({ id }) => {
     const isFromDocument = answers.documentSteps.includes(id)
+    const personal = (name: string, person: "you" | "partner", value: string): AnswerLine => ({
+      stepId: id,
+      label: labelOf(name, person),
+      name,
+      person,
+      value,
+      isFromDocument,
+    })
+    const disabilities =
+      id === "situation"
+        ? people.flatMap(([person, details]) =>
+            details.severeDisability ? [personal("Handicap lourd reconnu", person, "Oui")] : [],
+          )
+        : []
     const amounts = isSkipped(id)
       ? []
       : (FIELDS[id] ?? []).flatMap((field) =>
-          people.flatMap(([who, details], i) => {
+          people.flatMap(([person, details]) => {
             // The page about the salary only asks the partner when both have one
-            if (id === "revenu" && i === 1 && !bothHaveSalary(answers)) return []
+            if (id === "revenu" && person === "partner" && !bothHaveSalary(answers)) return []
             const value = details[field.id]
-            return value ? [[field.label + who, valueOf(field, value)] as [string, string]] : []
+            return value ? [personal(field.label, person, valueOf(field, value))] : []
           }),
         )
-    return [...own(id), ...amounts].flatMap(([label, value]) =>
-      value ? [{ stepId: id, label, value: String(value), isFromDocument }] : [],
+    const household = own(id).flatMap(([name, value]) =>
+      value ? [{ stepId: id, label: name, name, value: String(value), isFromDocument }] : [],
     )
+    return [...household, ...disabilities, ...amounts]
   })
 }

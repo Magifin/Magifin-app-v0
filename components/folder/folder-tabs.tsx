@@ -8,9 +8,11 @@ import { FilingTab } from "@/components/folder/filing-tab"
 import { SummaryTab } from "@/components/folder/summary-tab"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { getNeededDocuments } from "@/lib/dashboard-items"
+import type { FilingProgress } from "@/lib/filing-progress"
 import type { WizardMapping } from "@/lib/fiscal/belgium/household/from-wizard"
 import type { TaxReport } from "@/lib/fiscal/belgium/report-types"
 import type { TaxResult } from "@/lib/fiscal/belgium/types"
+import { useFilingProgress } from "@/lib/use-filing-progress"
 import { buildFolderUrl, readFolderTab, type FolderTab } from "@/lib/resume-url"
 import type { WizardAnswers } from "@/lib/wizard-store"
 
@@ -24,6 +26,7 @@ const TABS: { id: FolderTab; label: string }[] = [
 
 interface FolderTabsProps {
   simulationId: string
+  savedProgress: FilingProgress | undefined
   answers: WizardAnswers
   result: TaxResult
   report: TaxReport
@@ -31,30 +34,26 @@ interface FolderTabsProps {
 }
 
 /** Everything about one declaration. The open tab is in the address, so it survives a reload. */
-export function FolderTabs({ simulationId, answers, result, report, mapping }: FolderTabsProps) {
+export function FolderTabs({ simulationId, savedProgress, answers, result, report, mapping }: FolderTabsProps) {
   const tab = readFolderTab(useSearchParams().get("tab")) ?? "resume"
   const openTab = (id: FolderTab) => {
     window.history.replaceState(null, "", buildFolderUrl(simulationId, id))
     window.scrollTo({ top: 0 })
   }
   const documents = getNeededDocuments(answers)
+  // Kept here, so it stays when another tab is opened
+  const filing = useFilingProgress(simulationId, savedProgress)
   const content = {
     resume: (
       <SummaryTab
         {...{ answers, result, report, mapping, documents, simulationId }}
+        progress={filing.progress}
         onOpenTab={openTab}
       />
     ),
     avantages: <AdvantagesTab {...{ answers, result, report, simulationId }} />,
     documents: <DocumentsTab documents={documents} simulationId={simulationId} onOpenTab={openTab} />,
-    remplir: (
-      <FilingTab
-        guide={report.guide}
-        taxYear={answers.taxYear ?? 0}
-        unlockedYears={report.unlockedYears}
-        simulationId={simulationId}
-      />
-    ),
+    remplir: <FilingTab {...{ answers, result, report, simulationId, filing }} />,
     calcul: <CalculationTab answers={answers} result={result} report={report} />,
   }
 

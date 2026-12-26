@@ -213,7 +213,14 @@ export default function SimulationDetailPage({
       )}
 
       {liveResult && report ? (
-        <FolderTabs simulationId={id} answers={answers} result={liveResult} report={report} mapping={mapping} />
+        <FolderTabs
+          simulationId={id}
+          savedProgress={simulation.wizard_answers.filing}
+          answers={answers}
+          result={liveResult}
+          report={report}
+          mapping={mapping}
+        />
       ) : (
         <section className="rounded-2xl bg-card p-6 shadow-sm sm:p-10">
           <h2 className="font-[family-name:var(--font-heading)] text-lg font-bold text-foreground">

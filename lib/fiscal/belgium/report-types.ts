@@ -59,6 +59,7 @@ export interface GuideSection {
 
 /** Something Magifin cannot fill in, with its place on the form when there is one */
 export interface ManualPart {
+  id: string
   text: string
   part?: number
   page?: number
@@ -74,7 +75,7 @@ export interface FilingGuide {
 
 export type GuideState =
   | FilingGuide
-  /** Only how many lines are ready */
+  /** Only how many lines are ready, without the one about accounts abroad */
   | { status: "locked"; lineCount: number }
   /** The form of this year is not published, or not checked */
   | { status: "unavailable" }

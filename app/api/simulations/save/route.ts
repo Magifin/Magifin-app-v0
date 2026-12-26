@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { UnknownMunicipalityError, calculateHousehold } from "@/lib/fiscal/belgium/household/calculate"
 import { mapWizardAnswers } from "@/lib/fiscal/belgium/household/from-wizard"
 import { UnsupportedFiscalYearError } from "@/lib/fiscal/belgium/household/rule-book"
+import type { FilingProgress } from "@/lib/filing-progress"
 import type { TaxResult } from "@/lib/fiscal/belgium/types"
 import { createClient } from "@/lib/supabase/server"
 import { readAnswers } from "@/lib/wizard/read-answers"
@@ -54,9 +55,22 @@ export async function POST(request: Request) {
     if (savedAt !== null && (typeof savedAt !== "string" || Number.isNaN(Date.parse(savedAt)))) {
       return error("La version de la simulation n'est pas valable.", 400)
     }
+    // How far they are with the declaration stays, but the new answers have to be read again
+    const { data: current } = await supabase
+      .from("simulations")
+      .select("wizard_answers")
+      .eq("id", id)
+      .eq("user_id", user.id)
+      .maybeSingle()
+    const filing: FilingProgress | undefined = current?.wizard_answers?.filing
     let update = supabase
       .from("simulations")
-      .update({ ...saved, ...(name && { name }), updated_at: new Date().toISOString() })
+      .update({
+        ...saved,
+        ...(filing && { wizard_answers: { ...answers, filing: { ...filing, isChecked: false } } }),
+        ...(name && { name }),
+        updated_at: new Date().toISOString(),
+      })
       .eq("id", id)
       .eq("user_id", user.id)
     if (savedAt) update = update.eq("updated_at", savedAt)

@@ -1,26 +1,58 @@
 "use client"
 
-import { useState } from "react"
-import { ExternalLink, Printer } from "lucide-react"
+import { useState, type ReactNode } from "react"
+import { Check, Copy, ExternalLink, Printer } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import type { FilingGuide as Guide, GuideLine } from "@/lib/fiscal/belgium/report-types"
+import { countLines, lineKey, manualKey, manualPartsFor, type FilingProgress } from "@/lib/filing-progress"
+import { MYMINFIN_URL } from "@/lib/myminfin"
 import { officialFormUrl } from "@/lib/official-form"
 import { cn } from "@/lib/utils"
 
-type Oldest = "you" | "partner"
+/** An amount to paste into the official form, without the dots between the thousands */
+function CopyAmount({ code, value }: { code: string; value: string }) {
+  const [isCopied, setIsCopied] = useState(false)
+  const Icon = isCopied ? Check : Copy
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(value.replaceAll(".", ""))
+      setIsCopied(true)
+      setTimeout(() => setIsCopied(false), 1500)
+    } catch {
+      // The browser refused: the amount can still be typed
+    }
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => void copy()}
+      aria-label={isCopied ? "Copié" : `Copier ${value} pour le code ${code}`}
+      title={isCopied ? "Copié" : "Copier"}
+      className="-mr-1.5 inline-flex min-h-9 items-center gap-1.5 rounded-lg px-1.5 font-semibold text-card-foreground transition-colors hover:bg-accent/15"
+    >
+      {value}
+      <Icon className="h-3.5 w-3.5 shrink-0 text-primary print:hidden" aria-hidden />
+    </button>
+  )
+}
 
 function Cell({ code, value }: { code: string; value: string | null }) {
-  if (value === null) return <span className="text-muted-foreground">Laisser vide</span>
   return (
-    <>
-      <span className="block text-sm tabular-nums text-muted-foreground">{code}</span>
-      <span className="block font-semibold tabular-nums text-card-foreground">{value}</span>
-    </>
+    <span className="text-right tabular-nums">
+      <span className="block text-sm text-muted-foreground">{code}</span>
+      {value === null ? (
+        <span className="block text-sm text-muted-foreground">Laisser vide</span>
+      ) : value.includes(",") ? (
+        <CopyAmount code={code} value={value} />
+      ) : (
+        <span className="block font-semibold text-card-foreground">{value}</span>
+      )}
+    </span>
   )
 }
 
 /** For a couple, the oldest of the two fills in the left column */
-function columnsOf(line: GuideLine, oldest: Oldest) {
+function columnsOf(line: GuideLine, oldest: FilingProgress["oldest"]) {
   if (!line.rightCode) return { left: line.you, right: null }
   return oldest === "you" ? { left: line.you, right: line.partner } : { left: line.partner, right: line.you }
 }
@@ -35,7 +67,7 @@ function FormPageLink({ filingYear, part, page }: { filingYear: number; part: nu
       target="_blank"
       rel="noopener noreferrer"
       aria-label={`Voir la page ${page} de la partie ${part} du document officiel (nouvel onglet)`}
-      className="inline-flex items-center gap-1 whitespace-nowrap font-medium text-primary underline underline-offset-2 print:hidden"
+      className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold whitespace-nowrap text-primary underline underline-offset-2 print:hidden"
     >
       Voir la page {page}
       <ExternalLink className="h-3.5 w-3.5" aria-hidden />
@@ -43,109 +75,172 @@ function FormPageLink({ filingYear, part, page }: { filingYear: number; part: nu
   )
 }
 
-/** Every line to copy into the declaration, in the order of the form */
-export function FilingGuide({ guide }: { guide: Guide }) {
-  const [oldest, setOldest] = useState<Oldest>("you")
-  const { sections, isCouple, manual, filingYear } = guide
+function Section({ title, link, children }: { title: string; link?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="mt-8 break-inside-avoid">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 border-b-2 border-primary">
+        <h3 className="py-2 font-[family-name:var(--font-heading)] font-bold text-foreground">{title}</h3>
+        {link}
+      </div>
+      <ul>{children}</ul>
+    </section>
+  )
+}
+
+interface LineProps {
+  isDone: boolean
+  onToggle: () => void
+  label: string
+  notes?: (string | undefined)[]
+  /** The amounts, or a link to the page */
+  children?: ReactNode
+}
+
+function Line({ isDone, onToggle, label, notes = [], children }: LineProps) {
+  return (
+    <li
+      className={cn(
+        "flex flex-wrap items-center justify-end gap-x-4 border-b border-border py-2 transition-opacity",
+        isDone && "opacity-60 print:opacity-100",
+      )}
+    >
+      <label className="flex min-h-11 min-w-0 flex-[1_1_16rem] cursor-pointer items-center gap-4">
+        <input type="checkbox" checked={isDone} onChange={onToggle} className="h-6 w-6 shrink-0 accent-primary" />
+        <span>
+          <span className="block font-medium text-card-foreground">{label}</span>
+          {notes.filter(Boolean).map((note) => (
+            <span key={note} className="block text-xs text-muted-foreground">
+              {note}
+            </span>
+          ))}
+        </span>
+      </label>
+      {children}
+    </li>
+  )
+}
+
+interface FilingGuideProps {
+  guide: Guide
+  progress: FilingProgress
+  onChange: (changes: Partial<FilingProgress>) => void
+}
+
+/** Every line to copy into the declaration, in the order of the form, to tick one by one */
+export function FilingGuide({ guide, progress, onChange }: FilingGuideProps) {
+  const { sections, isCouple, filingYear } = guide
+  const { oldest, copied } = progress
+  const manual = manualPartsFor(guide.manual, progress)
+  const { done, total } = countLines(guide, progress)
+
+  const lineProps = (key: string) => ({
+    isDone: copied.includes(key),
+    onToggle: () =>
+      onChange({ copied: copied.includes(key) ? copied.filter((other) => other !== key) : [...copied, key] }),
+  })
 
   return (
-    <section className="print-area">
+    <div className="print-area">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="max-w-xl">
-          <h2 className="font-[family-name:var(--font-heading)] text-xl font-bold text-card-foreground">
-            Remplir votre déclaration {filingYear}
+        <div className="max-w-lg">
+          <h2 className="font-[family-name:var(--font-heading)] text-2xl font-bold text-card-foreground">
+            Recopiez dans MyMinfin
           </h2>
-          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-            Dans MyMinfin, ouvrez Tax-on-web. Cherchez le cadre, puis le code, et recopiez le montant. Les pages sont
-            celles du document préparatoire officiel. Si un montant est déjà prérempli, comparez-le avec votre fiche.
+          <p className="mt-2 leading-relaxed text-muted-foreground">
+            Ouvrez votre déclaration {filingYear} dans Tax-on-web. Cherchez le cadre et le code, copiez le montant, puis
+            cochez la ligne ici. Les pages sont celles du document préparatoire officiel. Si un montant est déjà
+            prérempli, comparez-le avec votre fiche.
           </p>
         </div>
-        <Button variant="outline" size="sm" className="print:hidden" onClick={() => window.print()}>
-          <Printer className="mr-2 h-4 w-4" />
-          Imprimer ou garder en PDF
-        </Button>
+        <div className="flex flex-col gap-2 print:hidden">
+          <Button size="lg" asChild>
+            <a href={MYMINFIN_URL} target="_blank" rel="noopener noreferrer">
+              Ouvrir MyMinfin
+              <ExternalLink className="ml-2 h-4 w-4" />
+            </a>
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => window.print()}>
+            <Printer className="mr-2 h-4 w-4" />
+            Imprimer ou garder en PDF
+          </Button>
+        </div>
+      </div>
+
+      <div className="mt-6 print:hidden">
+        <p aria-live="polite" className="font-semibold text-foreground">
+          {done} sur {total} lignes recopiées
+        </p>
+        <div aria-hidden className="mt-2 h-2 overflow-hidden rounded-full bg-accent/15">
+          <div
+            className="h-full rounded-full bg-accent transition-[width]"
+            style={{ width: `${total ? (done / total) * 100 : 0}%` }}
+          />
+        </div>
       </div>
 
       {isCouple && (
-        <fieldset className="mt-5 print:hidden rounded-xl bg-muted/50 p-4">
+        <fieldset className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-3 print:hidden">
           <legend className="sr-only">La personne la plus âgée</legend>
-          <p className="text-sm font-medium text-card-foreground">Qui est la personne la plus âgée ?</p>
-          <p className="mt-1 text-sm text-muted-foreground">Elle remplit la colonne de gauche.</p>
-          <div className="mt-3 flex gap-2">
+          <p className="font-medium text-foreground">
+            Qui est la personne la plus âgée ? Elle remplit la colonne de gauche.
+          </p>
+          <div className="flex gap-2">
             {(["you", "partner"] as const).map((person) => (
-              <button
+              <Button
                 key={person}
                 type="button"
+                variant={oldest === person ? "default" : "outline"}
                 aria-pressed={oldest === person}
-                onClick={() => setOldest(person)}
-                className={cn(
-                  "rounded-lg border px-4 py-2 text-sm font-medium",
-                  oldest === person ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card",
-                )}
+                className="h-11"
+                onClick={() => onChange({ oldest: person })}
               >
                 {person === "you" ? "Vous" : "Votre partenaire"}
-              </button>
+              </Button>
             ))}
           </div>
         </fieldset>
       )}
 
-      <div className="mt-6 space-y-6">
-        {sections.map((section) => (
-          <div key={`${section.part}-${section.page}-${section.frame}`} className="break-inside-avoid">
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg bg-muted px-4 py-2 text-sm">
-              <h3 className="font-semibold text-foreground">
-                Partie {section.part}, page {section.page}, cadre {section.frame} : {section.title}
-              </h3>
-              <FormPageLink filingYear={filingYear} part={section.part} page={section.page} />
-            </div>
-            <ul>
-              {section.lines.map((line) => {
-                const { left, right } = columnsOf(line, oldest)
-                return (
-                  <li
-                    key={line.leftCode}
-                    className="grid gap-x-4 gap-y-2 border-b border-border/60 px-4 py-3 last:border-b-0 sm:grid-cols-[1fr_auto]"
-                  >
-                    <div>
-                      <p className="text-sm font-medium text-card-foreground">{line.label}</p>
-                      <p className="mt-0.5 text-xs text-muted-foreground">Rubrique {line.rubric}</p>
-                      {line.note && <p className="mt-1 text-xs text-muted-foreground">{line.note}</p>}
-                    </div>
-                    <div className={cn("grid gap-4", isCouple && "grid-cols-2")}>
-                      <div className="min-w-32 sm:text-right">
-                        {isCouple && line.rightCode && <p className="text-xs text-muted-foreground">Gauche</p>}
-                        <Cell code={line.leftCode} value={left} />
-                      </div>
-                      {isCouple && (
-                        <div className="min-w-32 sm:text-right">
-                          {line.rightCode && (
-                            <>
-                              <p className="text-xs text-muted-foreground">Droite</p>
-                              <Cell code={line.rightCode} value={right} />
-                            </>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
-          </div>
-        ))}
-      </div>
+      {sections.map((section) => (
+        <Section
+          key={`${section.part}-${section.page}-${section.frame}`}
+          title={`Partie ${section.part}, page ${section.page}, cadre ${section.frame} : ${section.title}`}
+          link={<FormPageLink filingYear={filingYear} part={section.part} page={section.page} />}
+        >
+          {section.lines.map((line) => {
+            const { left, right } = columnsOf(line, oldest)
+            return (
+              <Line
+                key={line.leftCode}
+                {...lineProps(lineKey(line))}
+                label={line.label}
+                notes={[`Rubrique ${line.rubric}`, line.note]}
+              >
+                <span className={cn("grid shrink-0 gap-4", line.rightCode ? "grid-cols-[7rem_7rem]" : "grid-cols-[7rem]")}>
+                  <Cell code={line.leftCode} value={left} />
+                  {line.rightCode && <Cell code={line.rightCode} value={right} />}
+                </span>
+              </Line>
+            )
+          })}
+        </Section>
+      ))}
 
-      <div className="mt-6 break-inside-avoid rounded-xl border border-amber-500/40 bg-amber-500/5 p-4">
-        <h3 className="text-sm font-semibold text-foreground">À compléter vous-même</h3>
-        <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-          {manual.map(({ text, part, page }) => (
-            <li key={text}>
-              {text} {part && page && <FormPageLink filingYear={filingYear} part={part} page={page} />}
-            </li>
+      {manual.length > 0 && (
+        <Section title="À compléter vous-même">
+          {manual.map((item) => (
+            <Line key={item.id} {...lineProps(manualKey(item))} label={item.text}>
+              {item.part && item.page && <FormPageLink filingYear={filingYear} part={item.part} page={item.page} />}
+            </Line>
           ))}
-        </ul>
-      </div>
-    </section>
+        </Section>
+      )}
+
+      {total > 0 && done === total && (
+        <p className="mt-8 font-[family-name:var(--font-heading)] text-lg font-bold text-primary print:hidden">
+          Toutes les lignes sont recopiées. Relisez une dernière fois dans MyMinfin, puis envoyez votre déclaration.
+        </p>
+      )}
+    </div>
   )
 }

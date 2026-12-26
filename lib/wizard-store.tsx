@@ -7,6 +7,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react"
+import type { FolderTab } from "@/lib/resume-url"
 import { defaultAnswers, getAvailableSteps, withDefaultAnswers, type WizardAnswers } from "@/lib/wizard/answers"
 
 export * from "@/lib/wizard/answers"
@@ -23,6 +24,8 @@ export interface WizardState {
   ownerId: string | null
   /** The result of exactly these answers was shown */
   resultSeen: boolean
+  /** The tab of the folder to go back to after a change. Null: the results. */
+  returnTab: FolderTab | null
 }
 
 const defaultState: WizardState = {
@@ -34,6 +37,7 @@ const defaultState: WizardState = {
   savedAt: null,
   ownerId: null,
   resultSeen: false,
+  returnTab: null,
 }
 
 const STORAGE_KEY = "magifin_wizard_v1"
@@ -98,6 +102,7 @@ function createWizardStore() {
       savedAt: draft.savedAt ?? null,
       ownerId: ownerOf(draft),
       resultSeen: draft.resultSeen ?? false,
+      returnTab: draft.returnTab ?? null,
     }
     emit()
   }
@@ -198,6 +203,7 @@ function createWizardStore() {
   const editSimulation = (
     saved: { id: string; savedAt: string; answers: Partial<WizardAnswers> },
     stepId = "taxYear",
+    returnTab: FolderTab | null = null,
   ) => {
     const answers = withDefaultAnswers(saved.answers)
     isHydrated = true
@@ -210,6 +216,7 @@ function createWizardStore() {
       savedAt: saved.savedAt,
       ownerId: currentUser ?? state.ownerId,
       resultSeen: false,
+      returnTab,
     }
     persist()
     emit()
