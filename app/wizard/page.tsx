@@ -49,12 +49,14 @@ import { needsDirectorStatus } from "@/lib/wizard/person-fields"
 import { useFiscalRules } from "@/lib/wizard/use-fiscal-rules"
 import { checkSaved } from "@/lib/save-draft"
 import { track } from "@/lib/track"
+import { useKeyboardHeight } from "@/lib/use-keyboard-height"
 
 function WizardContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const { state, setAnswer, goToStep, markStepComplete, resetWizard, setCompletedStepIds } = useWizard()
   const { user: authUser, profile, isLoading: authLoading } = useAuth()
+  const keyboardHeight = useKeyboardHeight()
   const { answers, completedStepIds, editingSimulationId } = state
 
   const availableSteps = getAvailableSteps(answers)
@@ -565,35 +567,29 @@ function WizardContent() {
         )}
         <div className="flex-1">{renderStep()}</div>
 
-        <div className="mt-10 flex flex-col gap-3 border-t border-border/50 pt-6">
-          <div className="flex items-center justify-between">
-            <Button
-              variant="ghost"
-              onClick={handleBack}
-              disabled={isFirstStep}
-            >
-              <ArrowLeft className="mr-2 h-4 w-4" />
-              {"Précédent"}
-            </Button>
-            <Button onClick={handleNext} disabled={!canProceed()}>
-              {isLastStep ? "Voir les résultats" : "Suivant"}
-            </Button>
-          </div>
-
-          {/* Persistent "Voir mes résultats" CTA */}
+        {/* Always in view, also above the keyboard of a phone */}
+        <div
+          style={{ bottom: keyboardHeight }}
+          className="sticky z-10 -mx-6 mt-10 flex items-center justify-between gap-2 border-t border-border/50 bg-background px-6 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+        >
+          <Button variant="ghost" onClick={handleBack} disabled={isFirstStep} aria-label="Précédent">
+            <ArrowLeft className="h-4 w-4 sm:mr-2" />
+            <span className="hidden sm:inline">Précédent</span>
+          </Button>
           {!isLastStep && (
-            <div className="flex justify-center">
-              <Button
-                variant={canViewResults ? "outline" : "ghost"}
-                size="sm"
-                onClick={handleViewResults}
-                disabled={!canViewResults}
-              >
-                <Eye className="mr-2 h-4 w-4" />
-                {"Voir mes résultats"}
-              </Button>
-            </div>
+            <Button
+              variant={canViewResults ? "outline" : "ghost"}
+              size="sm"
+              onClick={handleViewResults}
+              disabled={!canViewResults}
+            >
+              <Eye className="mr-2 h-4 w-4" />
+              Voir mes résultats
+            </Button>
           )}
+          <Button onClick={handleNext} disabled={!canProceed()}>
+            {isLastStep ? "Voir les résultats" : "Suivant"}
+          </Button>
         </div>
       </div>
     </div>

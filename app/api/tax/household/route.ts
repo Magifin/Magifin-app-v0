@@ -1,42 +1,31 @@
 import { NextResponse } from "next/server"
-import { UnknownMunicipalityError, calculateHousehold } from "@/lib/fiscal/belgium/household/calculate"
+import { UnknownMunicipalityError, calculateAnswer } from "@/lib/fiscal/belgium/household/calculate"
+import { mapWizardAnswers } from "@/lib/fiscal/belgium/household/from-wizard"
 import { UnsupportedFiscalYearError } from "@/lib/fiscal/belgium/household/rule-book"
-import type { HouseholdInput } from "@/lib/fiscal/belgium/household/types"
+import { getAccessLevel } from "@/lib/supabase/access"
+import { readAnswers } from "@/lib/wizard/read-answers"
 
 const error = (message: string, status: number) =>
   NextResponse.json({ ok: false, error: message }, { status })
 
-/** Every number must be a real, positive amount. Text or NaN would give a wrong tax without an error. */
-function hasOnlyValidNumbers(value: unknown): boolean {
-  if (value === null || value === undefined || typeof value === "boolean") return true
-  if (typeof value === "number") return Number.isFinite(value) && value >= 0 && value < 1e9
-  if (typeof value === "object") return Object.values(value).every(hasOnlyValidNumbers)
-  return false
-}
-
-/** Body: { municipality: "92094", input: household without the municipal rate } */
+/**
+ * Body: { answers }. The answer depends on the account: what someone has no access to is left out here,
+ * not hidden in the browser.
+ */
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null)
-  const input = body?.input as Omit<HouseholdInput, "municipalRate"> | undefined
-  const people = input?.people
-  if (
-    !input ||
-    !Number.isInteger(input.filingYear) ||
-    !Array.isArray(people) ||
-    people.length < 1 ||
-    people.length > 2 ||
-    !people.every((p) => Number.isFinite(p?.salary)) ||
-    typeof body.municipality !== "string"
-  ) {
-    return error("Demande incomplète : année, commune ou revenus manquants.", 400)
-  }
-  if (!hasOnlyValidNumbers(input)) {
-    return error("Un des montants n'est pas valable.", 400)
-  }
+  const answers = readAnswers(body?.answers)
+  if (!answers) return error("Une des réponses n'est pas valable.", 400)
+  const mapping = mapWizardAnswers(answers)
+  if (mapping.status !== "ready") return error(mapping.message, 422)
 
   try {
-    const { origin, result } = await calculateHousehold({ municipality: body.municipality, input })
-    return NextResponse.json({ ok: true, origin, result })
+    const level = await getAccessLevel(mapping.request.input.filingYear)
+    const answer = await calculateAnswer(
+      { answers, request: mapping.request, isApproximate: mapping.approximate },
+      level,
+    )
+    return NextResponse.json({ ok: true, ...answer }, { headers: { "Cache-Control": "private, no-store" } })
   } catch (e) {
     if (e instanceof UnknownMunicipalityError) return error("Cette commune n'est pas reconnue.", 400)
     if (e instanceof UnsupportedFiscalYearError) {

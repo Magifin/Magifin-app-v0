@@ -90,3 +90,23 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* Printing the filing guide leaves out the rest of the page */
+@media print {
+  body:has(.print-area) *:not(.print-area, .print-area *, :has(.print-area)) {
+    display: none;
+  }
+  .print-area {
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+}
+
+/* A field that is typed in stays above the buttons at the bottom of the questionnaire */
+@layer base {
+  input,
+  textarea,
+  select {
+    scroll-margin-bottom: 7rem;
+  }
+}

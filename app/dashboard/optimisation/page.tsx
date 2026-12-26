@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button"
 import { getMissingParts } from "@/lib/optimisations"
 import { useTaxResult } from "@/lib/use-tax-result"
 import { LAST_VIEWED_KEY, useWizard } from "@/lib/wizard-store"
+import { AdvantageOverview } from "@/components/results/advantage-overview"
+import { OpportunityList } from "@/components/results/opportunity-list"
 import { OptimisationSections } from "@/components/results/optimisation-sections"
 import type { Simulation } from "@/lib/supabase/types"
 import { UnsavedSimulationBanner } from "@/components/unsaved-simulation-banner"
@@ -72,6 +74,7 @@ function OptimisationContent() {
   const {
     mapping,
     result,
+    report,
     loading: isComputingTax,
     error,
   } = useTaxResult(isLoadingSimulation ? null : activeAnswers)
@@ -134,6 +137,14 @@ function OptimisationContent() {
             <p className="mb-6 rounded-lg border border-border/60 bg-muted/30 p-4 text-sm text-foreground">
               Pas encore compris dans ce calcul : {missingParts.join(" ; ")}.
             </p>
+          )}
+          {report && <AdvantageOverview summary={report.summary} />}
+          {report && activeAnswers && (
+            <OpportunityList
+              report={report}
+              taxYear={activeAnswers.taxYear ?? 0}
+              simulationId={currentSimulation?.id}
+            />
           )}
           {activeAnswers && (
             <OptimisationSections

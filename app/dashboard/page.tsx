@@ -36,7 +36,7 @@ export default function DashboardPage() {
   // Determine what to show: latest saved simulation or wizard data
   const hasData = latestSimulation || hasWizardData
   // Always calculated with the current rules, also for a simulation saved earlier
-  const { result: taxResult } = useTaxResult(
+  const { result: taxResult, report } = useTaxResult(
     isLoadingSimulation
       ? null
       : (latestSimulation?.wizard_answers ?? (hasWizardData ? state.answers : null)),
@@ -50,7 +50,7 @@ export default function DashboardPage() {
   const checklist = activeAnswers
     ? getChecklist(activeAnswers)
     : { items: [{ label: "Répondre au questionnaire fiscal", done: false }], open: [] }
-  const optimisationCount = getSavings(taxResult).length + (taxResult?.suggestions?.length ?? 0)
+  const optimisationCount = getSavings(taxResult).length + (report?.opportunities.length ?? 0)
   const nextActions = [
     ...checklist.open.slice(0, 2).map((item) => ({
       title: item.label,

@@ -1,24 +1,21 @@
 import Link from "next/link"
 import { Lightbulb } from "lucide-react"
 import type { Simulation } from "@/lib/supabase/types"
-import { getTips } from "@/lib/tips"
-import { useFiscalRules } from "@/lib/wizard/use-fiscal-rules"
+import { OFFERS_URL } from "@/lib/offers"
+import { useTaxResult } from "@/lib/use-tax-result"
 
 const MAX_HINTS = 3
 
-/** A few advantages to look at, and the paid offer that will show all of them */
+/** A few advantages to look at, and the paid offer that shows all of them */
 export function AdvantageHints({ simulation }: { simulation: Simulation }) {
-  const rules = useFiscalRules(simulation.tax_year)
-  const hints = [
-    ...(simulation.tax_result.suggestions ?? []).map(({ id, label }) => ({ id, title: label })),
-    ...getTips(simulation.wizard_answers, rules),
-  ].slice(0, MAX_HINTS)
+  const { report } = useTaxResult(simulation.wizard_answers)
+  const hints = (report?.opportunities ?? []).slice(0, MAX_HINTS)
 
   return (
     <div className="rounded-xl border border-primary/20 bg-primary/5 p-5">
       {hints.length > 0 && (
         <>
-          <p className="font-medium text-foreground">Des pistes pour vous</p>
+          <p className="font-medium text-foreground">Pas encore utilisés dans vos réponses</p>
           <ul className="mt-2 mb-5 space-y-2">
             {hints.map(({ id, title }) => (
               <li key={id} className="flex items-start gap-2 text-sm text-foreground">
@@ -29,18 +26,25 @@ export function AdvantageHints({ simulation }: { simulation: Simulation }) {
           </ul>
         </>
       )}
-      <p className="flex flex-wrap items-center gap-2 font-medium text-foreground">
-        Voyez tous vos avantages et toutes vos optimisations
-        <span className="rounded-full bg-primary px-2.5 py-0.5 text-xs font-medium text-primary-foreground">Bientôt</span>
-      </p>
-      <p className="mt-1 text-sm text-muted-foreground">
-        L&apos;offre complète montrera ce que nous avons trouvé pour vous, combien vous pouvez gagner et quoi faire.
-      </p>
+      {report?.level !== "paid" && (
+        <>
+          <p className="font-medium text-foreground">Débloquez toute votre déclaration</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Chaque avantage avec son montant, sa preuve et quoi faire.
+          </p>
+          <Link
+            href={OFFERS_URL}
+            className="mt-3 mr-5 inline-block text-sm font-medium text-primary underline-offset-4 hover:underline"
+          >
+            Voir les offres
+          </Link>
+        </>
+      )}
       <Link
         href={`/results?simulationId=${simulation.id}`}
         className="mt-3 inline-block text-sm font-medium text-primary underline-offset-4 hover:underline"
       >
-        Voir mon résultat actuel
+        Voir mon résultat
       </Link>
     </div>
   )

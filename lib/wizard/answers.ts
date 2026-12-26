@@ -93,6 +93,8 @@ export interface WizardAnswers {
   importedYear: number | null
   /** Questions that this tax return answered, or that already had an answer when it was added */
   importedSteps: string[]
+  /** Questions whose answer really comes from that document */
+  documentSteps: string[]
 }
 
 /** Married or legal cohabitants */
@@ -252,6 +254,7 @@ export const defaultAnswers: WizardAnswers = {
   donations: 0,
   importedYear: null,
   importedSteps: [],
+  documentSteps: [],
 }
 
 /** Simulations saved before a question existed do not have its answer */

@@ -118,15 +118,19 @@ function person(details: PersonDetails): PersonInput {
   }
 }
 
+/** Yearly premium of the insurance that repays the loan, for all borrowers together */
+export function loanPremium(answers: WizardAnswers): number {
+  return answers.mortgageInsuranceYesNo === "Oui" &&
+    answers.mortgageInsuranceCategory === "solde_restant_du" &&
+    answers.mortgageInsuranceLinkedToLoan
+    ? (answers.mortgageInsuranceAnnualPremium ?? 0)
+    : 0
+}
+
 /** Adds the home loan to the people who borrowed. The payments are shared equally. */
 function addHomeLoan(answers: WizardAnswers, people: PersonInput[]): void {
   if (answers.housingStatus !== "ProprietaireAvecPret" || answers.hasMortgagePayments !== "Oui") return
-  const premium =
-    answers.mortgageInsuranceYesNo === "Oui" &&
-    answers.mortgageInsuranceCategory === "solde_restant_du" &&
-    answers.mortgageInsuranceLinkedToLoan
-      ? (answers.mortgageInsuranceAnnualPremium ?? 0)
-      : 0
+  const premium = loanPremium(answers)
   const total = (answers.mortgageInterest ?? 0) + (answers.mortgageCapital ?? 0) + premium
   const year = answers.mortgageYear
   if (total <= 0 || !year) return

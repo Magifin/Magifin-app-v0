@@ -83,7 +83,7 @@ export function readAnswers(value: unknown): WizardAnswers | null {
       answers[key] = person
       continue
     }
-    if (key === "importedSteps") {
+    if (key === "importedSteps" || key === "documentSteps") {
       if (!Array.isArray(answer)) return null
       answers[key] = WIZARD_STEPS.map((step) => step.id).filter((id) => answer.includes(id))
       continue

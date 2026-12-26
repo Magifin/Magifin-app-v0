@@ -178,10 +178,6 @@ describe("result", () => {
     expect(taxesAlreadyPaid).toBeCloseTo(12_000, 6)
     expect(refundOrBalance).toBeCloseTo(12_000 - estimatedTax - socialContribution, 6)
   })
-  it("suggests pension savings only below the ceiling", () => {
-    expect(result(family).suggestions).toHaveLength(1)
-    expect(result({ ...family, pensionSavingAmount: 5_000 }).suggestions).toHaveLength(0)
-  })
   it("lists the amounts still missing", () => {
     const missing = (changes: Partial<WizardAnswers>) => getIncompleteItems(wizard(changes)).map((i) => i.id)
     expect(missing({})).toEqual(["tax_withheld"])

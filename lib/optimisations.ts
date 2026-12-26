@@ -58,6 +58,22 @@ const SAVINGS: Record<string, { title: string; reason: string }> = {
   donations: { title: "Dons", reason: "Réduction d'impôt sur vos dons à des associations agréées." },
 }
 
+/** Questions behind each advantage. The others are all on the page about expenses. */
+const SAVING_STEPS: Record<string, string> = {
+  children: "children",
+  dependants: "children",
+  childcare: "childcare",
+  housing: "mortgage",
+  pensionSavings: "pension",
+  serviceVouchers: "services",
+  dividends: "otherIncome",
+}
+
+/** Whether the tax return that was added gave the amounts of this advantage */
+export function isFromDocument(savingId: string, answers: Partial<WizardAnswers>): boolean {
+  return (answers.documentSteps ?? []).includes(SAVING_STEPS[savingId] ?? "expenses")
+}
+
 /** Advantages already included in a result */
 export function getSavings(result: TaxResult | null): SavingItem[] {
   return (result?.savings ?? []).map(({ id, amount }) => ({
