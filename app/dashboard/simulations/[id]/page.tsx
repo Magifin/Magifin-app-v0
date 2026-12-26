@@ -174,7 +174,7 @@ export default function SimulationDetailPage({
                   isPaid ? "bg-accent/20" : "bg-foreground/10",
                 )}
               >
-                {isPaid ? "Débloquée" : "Compte gratuit"}
+                {isPaid ? "Débloquée" : report.unlockedYears?.length ? "Pas encore débloquée" : "Compte gratuit"}
               </span>
             )}
           </div>

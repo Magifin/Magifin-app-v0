@@ -76,7 +76,7 @@ interface OpportunityListProps {
 
 /** The advantages that the answers do not use yet, for someone with an account */
 export function OpportunityList({ report, taxYear, simulationId }: OpportunityListProps) {
-  const { opportunities, summary, level, hiddenCount } = report
+  const { opportunities, summary, level, hiddenCount, unlockedYears, guide } = report
   const { payBefore, filingYear } = summary.later
   const isFree = level === "free"
   const now = opportunities.filter((item) => item.when === "now")
@@ -109,7 +109,13 @@ export function OpportunityList({ report, taxYear, simulationId }: OpportunityLi
       {isFree && (
         <UnlockCard
           title="Découvrez tous vos avantages"
-          text="Le montant, les conditions et la preuve de chacun, puis votre guide pour compléter MyMinfin."
+          text={
+            guide.status === "unavailable"
+              ? "Le montant, les conditions et la preuve de chacun."
+              : "Le montant, les conditions et la preuve de chacun, puis votre guide pour compléter MyMinfin."
+          }
+          taxYear={taxYear}
+          unlockedYears={unlockedYears}
           simulationId={simulationId}
           tab="avantages"
         />

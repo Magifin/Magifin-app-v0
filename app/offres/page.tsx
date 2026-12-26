@@ -2,8 +2,10 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { ArrowLeft, Check } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { PRICES } from "@/lib/offers"
+import { FILING_GUIDE_YEARS, SUPPORTED_TAX_YEARS } from "@/lib/fiscal/tax-year"
+import { PRICES, describeUnlocked } from "@/lib/offers"
 import { buildFolderUrl, readFolderTab } from "@/lib/resume-url"
+import { getUnlockedYears } from "@/lib/supabase/access"
 import { cn } from "@/lib/utils"
 
 export const metadata: Metadata = { title: "Offres | Magifin" }
@@ -12,6 +14,7 @@ const euros = (price: number) => `${price}\u00A0€`
 
 const OFFERS = [
   {
+    id: "free",
     name: "Compte gratuit",
     price: euros(0),
     period: "sans carte bancaire",
@@ -23,6 +26,7 @@ const OFFERS = [
     ],
   },
   {
+    id: "declaration",
     name: "Une déclaration",
     price: euros(PRICES.declaration),
     period: "par déclaration, payé une seule fois",
@@ -32,9 +36,9 @@ const OFFERS = [
       "Chaque ligne à recopier : partie, page, code et montant",
       "Vos documents gardés dans votre espace",
     ],
-    isMain: true,
   },
   {
+    id: "year",
     name: "Magifin complet",
     price: `${euros(PRICES.year)} par an`,
     period: `ou ${euros(PRICES.month)} par mois, sans la déclaration`,
@@ -47,8 +51,18 @@ const OFFERS = [
 ]
 
 export default async function OffersPage({ searchParams }: { searchParams: Promise<Record<string, unknown>> }) {
-  const { simulationId, tab } = await searchParams
+  const { simulationId, tab, taxYear, offer } = await searchParams
   const backUrl = typeof simulationId === "string" ? buildFolderUrl(simulationId, readFolderTab(tab)) : "/results"
+  const year = SUPPORTED_TAX_YEARS.find((supported) => String(supported) === taxYear)
+  const unlockedYears = (await getUnlockedYears()) ?? []
+  // Someone who already paid chooses between this declaration and the subscription
+  const isUpgrade = year !== undefined && unlockedYears.length > 0 && !unlockedYears.includes(year)
+  const offers = isUpgrade
+    ? OFFERS.filter(({ id }) => id !== "free").map((item) =>
+        item.id === "declaration" ? { ...item, name: `Déclaration ${year}` } : item,
+      )
+    : OFFERS
+  const mainId = offer === "year" ? "year" : "declaration"
   return (
     <div className="min-h-screen bg-background">
       <main className="mx-auto max-w-5xl px-6 py-10 sm:py-16">
@@ -60,19 +74,28 @@ export default async function OffersPage({ searchParams }: { searchParams: Promi
           Revenir à mon résultat
         </Link>
         <h1 className="mt-8 font-[family-name:var(--font-heading)] text-3xl font-bold text-foreground text-balance sm:text-4xl">
-          Débloquez votre guide pour compléter MyMinfin
+          {isUpgrade ? `Débloquez votre déclaration ${year}` : "Débloquez votre guide pour compléter MyMinfin"}
         </h1>
         <p className="mt-3 max-w-2xl text-muted-foreground">
-          Simulez gratuitement, autant que vous voulez. Chaque déclaration complète se débloque à part. Le paiement n&apos;est pas encore ouvert. Ces prix peuvent encore changer avant le lancement.
+          {isUpgrade
+            ? `${describeUnlocked(unlockedYears)} Payez seulement celle-ci, ou prenez l'abonnement annuel avec une déclaration incluse chaque année.`
+            : "Simulez gratuitement, autant que vous voulez. Chaque déclaration complète se débloque à part."}{" "}
+          Le paiement n&apos;est pas encore ouvert. Ces prix peuvent encore changer avant le lancement.
         </p>
+        {year !== undefined && !FILING_GUIDE_YEARS.includes(year) && (
+          <p className="mt-3 max-w-2xl text-sm text-foreground">
+            Pour la déclaration {year}, les lignes à recopier seront ajoutées dès que Magifin aura vérifié le formulaire
+            officiel de cette année.
+          </p>
+        )}
 
-        <div className="mt-10 grid gap-6 md:grid-cols-3">
-          {OFFERS.map(({ name, price, period, features, isMain }) => (
+        <div className={cn("mt-10 grid gap-6", isUpgrade ? "max-w-3xl md:grid-cols-2" : "md:grid-cols-3")}>
+          {offers.map(({ id, name, price, period, features }) => (
             <section
-              key={name}
+              key={id}
               className={cn(
                 "flex flex-col rounded-2xl border bg-card p-6 shadow-sm",
-                isMain ? "border-2 border-primary" : "border-border",
+                id === mainId ? "border-2 border-primary" : "border-border",
               )}
             >
               <h2 className="font-semibold text-card-foreground">{name}</h2>
@@ -86,12 +109,12 @@ export default async function OffersPage({ searchParams }: { searchParams: Promi
                   </li>
                 ))}
               </ul>
-              {price === euros(0) ? (
+              {id === "free" ? (
                 <Button variant="outline" className="mt-auto" asChild>
                   <Link href={backUrl}>Continuer gratuitement</Link>
                 </Button>
               ) : (
-                <Button variant={isMain ? "default" : "outline"} className="mt-auto" disabled>
+                <Button variant={id === mainId ? "default" : "outline"} className="mt-auto" disabled>
                   Bientôt disponible
                 </Button>
               )}

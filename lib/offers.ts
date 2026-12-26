@@ -4,11 +4,32 @@ import type { FolderTab } from "@/lib/resume-url"
 export const PRICES = { declaration: 29, month: 5, year: 49 }
 
 export const OFFERS_URL = "/offres"
-/** With the simulation and its open tab, so the way back leads to the same place */
-export function buildOffersUrl(simulationId?: string, tab?: FolderTab): string {
-  if (!simulationId) return OFFERS_URL
-  return `${OFFERS_URL}?${new URLSearchParams({ simulationId, ...(tab && { tab }) })}`
+/** The two ways to unlock a declaration */
+export type PaidOffer = "declaration" | "year"
+
+interface OffersContext {
+  simulationId?: string
+  /** The open tab, so the way back leads to the same place */
+  tab?: FolderTab
+  /** The declaration to unlock */
+  taxYear?: number
+  /** The offer that was already chosen */
+  offer?: PaidOffer
 }
+
+export function buildOffersUrl(context: OffersContext = {}): string {
+  const params = Object.entries(context).filter(([, value]) => value !== undefined)
+  if (!params.length) return OFFERS_URL
+  return `${OFFERS_URL}?${new URLSearchParams(params.map(([key, value]) => [key, String(value)]))}`
+}
+
+/** What someone who already paid keeps, such as "Votre déclaration 2026 reste débloquée." */
+export function describeUnlocked(years: number[]): string {
+  return years.length === 1
+    ? `Votre déclaration ${years[0]} reste débloquée.`
+    : `Vos déclarations ${years.join(" et ")} restent débloquées.`
+}
+
 export const SIGN_UP_URL = "/auth/sign-up?from=results"
 export const LOGIN_URL = "/auth/login?redirect=/results"
 export const PARTNER_URL =

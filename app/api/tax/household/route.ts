@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import { UnknownMunicipalityError, calculateAnswer } from "@/lib/fiscal/belgium/household/calculate"
 import { mapWizardAnswers } from "@/lib/fiscal/belgium/household/from-wizard"
 import { UnsupportedFiscalYearError } from "@/lib/fiscal/belgium/household/rule-book"
-import { getAccessLevel } from "@/lib/supabase/access"
+import { getUnlockedYears, levelFor } from "@/lib/supabase/access"
 import { readAnswers } from "@/lib/wizard/read-answers"
 
 const error = (message: string, status: number) =>
@@ -20,12 +20,12 @@ export async function POST(request: Request) {
   if (mapping.status !== "ready") return error(mapping.message, 422)
 
   try {
-    const level = await getAccessLevel(mapping.request.input.filingYear)
-    const answer = await calculateAnswer(
+    const unlockedYears = await getUnlockedYears()
+    const { report, ...answer } = await calculateAnswer(
       { answers, request: mapping.request, isApproximate: mapping.approximate },
-      level,
+      levelFor(mapping.request.input.filingYear, unlockedYears),
     )
-    return NextResponse.json({ ok: true, ...answer }, { headers: { "Cache-Control": "private, no-store" } })
+    return NextResponse.json({ ok: true, ...answer, report: { ...report, unlockedYears: unlockedYears ?? [] } }, { headers: { "Cache-Control": "private, no-store" } })
   } catch (e) {
     if (e instanceof UnknownMunicipalityError) return error("Cette commune n'est pas reconnue.", 400)
     if (e instanceof UnsupportedFiscalYearError) {
