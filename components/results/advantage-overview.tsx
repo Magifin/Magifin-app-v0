@@ -13,7 +13,7 @@ export function AdvantageOverview({ summary }: { summary: AdvantageSummary }) {
   if (parts.every((part) => part.value < 1)) return null
 
   return (
-    <section className="mb-6 rounded-2xl border border-border bg-card p-6 shadow-sm">
+    <section className="rounded-2xl border border-border bg-card p-6 shadow-sm">
       <h2 className="font-[family-name:var(--font-heading)] font-bold text-card-foreground">Vos avantages fiscaux</h2>
       <div aria-hidden="true" className="mt-4 flex h-3 gap-1">
         {parts

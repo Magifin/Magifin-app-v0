@@ -49,7 +49,7 @@ export function FilingGuide({ guide }: { guide: Guide }) {
   const { sections, isCouple, manual, filingYear } = guide
 
   return (
-    <section id="declaration" className="print-area mb-6 scroll-mt-6 rounded-2xl border border-border bg-card p-6 shadow-sm">
+    <section className="print-area">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="max-w-xl">
           <h2 className="font-[family-name:var(--font-heading)] text-xl font-bold text-card-foreground">

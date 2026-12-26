@@ -65,17 +65,21 @@ describe("what each access level receives", () => {
     expect(JSON.stringify({ result, report })).not.toMatch(/Dons|attestation|1250/)
   })
 
-  it("a free account gets every title, one full example and the insurance advice", () => {
-    const { opportunities, guide } = answerFor("free", family).report
+  it("a free account gets the titles, one full example and where the partner can help", () => {
+    const { opportunities, hiddenCount, guide } = answerFor("free", family).report
     expect(opportunities.map((o) => o.id)).toEqual([
-      "donations", "childcare", "dividends", "roof", "pension", "long_term", "flexi_job",
+      "donations", "childcare", "dividends", "roof", "pension", "long_term",
     ])
-    expect(opportunities.filter((o) => o.details).map((o) => o.id)).toEqual(["donations", "pension", "long_term"])
+    expect(hiddenCount).toBe(1)
+    expect(opportunities.filter((o) => o.details).map((o) => o.id)).toEqual(["donations"])
+    expect(opportunities.filter((o) => o.isPartner).map((o) => o.id)).toEqual(["pension", "long_term"])
+    expect(JSON.stringify(opportunities)).not.toMatch(/30 %|flexi/i)
     expect(guide.status).toBe("locked")
   })
 
   it("a paying customer gets everything", () => {
-    const { opportunities, guide } = answerFor("paid", family).report
+    const { opportunities, hiddenCount, guide } = answerFor("paid", family).report
+    expect(hiddenCount).toBe(0)
     expect(opportunities.every((o) => o.details)).toBe(true)
     expect(guide.status).toBe("ready")
   })

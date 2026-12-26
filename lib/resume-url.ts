@@ -9,6 +9,17 @@ export function buildResumeUrl(stepId?: string, simulationId?: string): string {
   return `/wizard?${params}`
 }
 
+const FOLDER_TABS = ["resume", "avantages", "documents", "remplir", "calcul"] as const
+export type FolderTab = (typeof FOLDER_TABS)[number]
+
+/** The tab named in an address, if it exists */
+export const readFolderTab = (value: unknown) => FOLDER_TABS.find((tab) => tab === value)
+
+/** The folder of a saved simulation, at one of its tabs */
+export function buildFolderUrl(simulationId: string, tab?: FolderTab): string {
+  return `/dashboard/simulations/${encodeURIComponent(simulationId)}${tab ? `?tab=${tab}` : ""}`
+}
+
 /** Adds a tax return to a saved simulation, or to the draft in this browser */
 export function buildImportUrl(simulationId?: string): string {
   return simulationId ? `/import?simulationId=${encodeURIComponent(simulationId)}` : "/import?current=true"

@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation"
 import { Calculator, AlertCircle, ArrowLeft } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { getMissingParts } from "@/lib/optimisations"
+import { buildFolderUrl } from "@/lib/resume-url"
 import { useTaxResult } from "@/lib/use-tax-result"
 import { LAST_VIEWED_KEY, useWizard } from "@/lib/wizard-store"
 import { AdvantageOverview } from "@/components/results/advantage-overview"
@@ -87,7 +88,7 @@ function OptimisationContent() {
     <div>
       {/* Back navigation - preserve simulationId if present */}
       <Link
-        href={effectiveSimulationId ? `/results?simulationId=${effectiveSimulationId}` : "/results"}
+        href={effectiveSimulationId ? buildFolderUrl(effectiveSimulationId) : "/results"}
         className="mb-6 inline-flex items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
       >
         <ArrowLeft className="h-4 w-4" />
@@ -127,7 +128,7 @@ function OptimisationContent() {
           </Button>
         </div>
       ) : (
-        <>
+        <div className="space-y-6">
           {(error || (mapping && mapping.status !== "ready")) && (
             <p className="mb-6 rounded-lg border border-border/60 bg-muted/30 p-4 text-sm text-foreground">
               {error ?? (mapping && mapping.status !== "ready" ? mapping.message : "")}
@@ -165,7 +166,7 @@ function OptimisationContent() {
               </Button>
             </div>
           )}
-        </>
+        </div>
       )}
       </div>
     </div>

@@ -28,8 +28,8 @@ async function openSimulation(simulationId: string | null): Promise<StartedSimul
   } else {
     wizardStore.hydrate()
   }
-  const { answers, completedStepIds } = wizardStore.getSnapshot()
-  return { answers, answeredSteps: completedStepIds }
+  const { answers, completedStepIds, editingSimulationId } = wizardStore.getSnapshot()
+  return { answers, answeredSteps: completedStepIds, isSaved: editingSimulationId !== null }
 }
 
 function ImportContent() {

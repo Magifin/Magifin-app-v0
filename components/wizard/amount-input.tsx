@@ -3,12 +3,15 @@
 import { useEffect, useState } from "react"
 import { Input } from "@/components/ui/input"
 import { formatAmount, parseAmount } from "@/lib/amount"
+import { cn } from "@/lib/utils"
 
 interface AmountInputProps {
   value: number | null | undefined
   /** undefined when the field is empty */
   onChange: (value: number | undefined) => void
   unit?: string
+  /** To line up fields with different units */
+  unitClassName?: string
   /** Whole numbers only, for days or vouchers */
   integer?: boolean
   max?: number
@@ -24,6 +27,7 @@ export function AmountInput({
   value,
   onChange,
   unit = "€",
+  unitClassName,
   integer = false,
   max,
   ...props
@@ -61,7 +65,7 @@ export function AmountInput({
           }}
           className="w-40"
         />
-        <span className="text-sm text-muted-foreground">{unit}</span>
+        <span className={cn("text-sm text-muted-foreground", unitClassName)}>{unit}</span>
       </div>
       {invalid && (
         <p className="mt-1 text-xs text-destructive">Entrez un montant, par exemple 1 250,50.</p>

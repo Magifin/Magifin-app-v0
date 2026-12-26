@@ -31,3 +31,17 @@ export function ImportCard({ href = "/import", isStarted = false }: ImportCardPr
     </Link>
   )
 }
+
+/** The same way in, small enough to stand above every question */
+export function ImportLink({ href }: { href: string }) {
+  return (
+    <Link
+      href={href}
+      className="mb-8 flex min-h-12 items-center gap-3 rounded-xl border border-accent/40 bg-accent/5 px-4 py-2 text-sm font-medium text-foreground transition-colors hover:border-accent"
+    >
+      <FileUp className="h-4 w-4 shrink-0 text-accent" />
+      <span className="flex-1">Ajouter ou remplacer votre déclaration MyMinfin (PDF)</span>
+      <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+    </Link>
+  )
+}

@@ -15,7 +15,7 @@ import { useAuth } from "@/lib/auth-context"
 import { useTaxResult } from "@/lib/use-tax-result"
 import { getChecklist, getNeededDocuments } from "@/lib/dashboard-items"
 import { getSavings } from "@/lib/optimisations"
-import { buildResumeUrl } from "@/lib/resume-url"
+import { buildFolderUrl, buildResumeUrl } from "@/lib/resume-url"
 import { useCurrentSimulation } from "@/lib/use-current-simulation"
 import { useWizard } from "@/lib/wizard-store"
 import { formatMoney } from "@/lib/formatMoney"
@@ -117,16 +117,7 @@ export default function DashboardPage() {
             </Button>
             {latestSimulation && (
               <Button variant="outline" asChild>
-                <Link href={`/dashboard/simulations/${latestSimulation.id}`}>
-                  Voir détails
-                </Link>
-              </Button>
-            )}
-            {latestSimulation && (
-              <Button variant="outline" asChild>
-                <Link href={`/results?simulationId=${latestSimulation.id}`}>
-                  Voir résultats
-                </Link>
+                <Link href={buildFolderUrl(latestSimulation.id)}>Ouvrir ma déclaration</Link>
               </Button>
             )}
           </div>

@@ -19,9 +19,11 @@ export type AmountSlot = { person: "you" | "partner"; field: PersonFieldId } | {
 export interface ImportedAmount {
   label: string
   value: number
-  unit: "€" | "titres" | "nombre"
+  unit: "€" | "titres" | "nombre" | "jours"
   slot: AmountSlot
   stepId: string
+  /** Not on the tax form, so `value` is 0. The reason why Magifin asks for it. */
+  missing?: string
 }
 
 export interface ImportedAnswers {
@@ -46,8 +48,10 @@ export interface ReviewLine extends ImportedAmount {
   previous?: number
   /** What the simulation already says, when the document is added to one */
   existing?: number
-  /** What will be used. Undefined while it is still to be filled in. */
+  /** What will be used. Undefined when the user leaves it for later. */
   current: number | undefined
+  /** An amount of an earlier year, filled in but not yet accepted. It is never used like this. */
+  isToConfirm?: boolean
 }
 
 /** Usually the same from one year to the next. All other amounts change every year. */
@@ -60,6 +64,8 @@ const isStable = ({ stepId, slot }: ImportedAmount) =>
 export interface StartedSimulation {
   answers: WizardAnswers
   answeredSteps: string[]
+  /** Kept in the account, so another year needs a simulation of its own */
+  isSaved: boolean
 }
 
 function existingAmount({ slot }: ImportedAmount, { answers }: StartedSimulation): number | undefined {
@@ -69,8 +75,8 @@ function existingAmount({ slot }: ImportedAmount, { answers }: StartedSimulation
 }
 
 /**
- * An earlier return says what is probably still true. Its amounts are only shown as a reminder, and
- * never replace an amount that `started` already has.
+ * An earlier return says what is probably still true. Its amounts are filled in for the user to confirm
+ * or change, and never replace an amount that `started` already has.
  */
 export function reviewLines(
   imported: ImportedAnswers,
@@ -80,9 +86,16 @@ export function reviewLines(
   const isSameYear = imported.filingYear === taxYear
   return imported.amounts.map((amount) => {
     const existing = started ? existingAmount(amount, started) : undefined
+    if (amount.missing) return { ...amount, current: existing }
     return isSameYear || isStable(amount)
       ? { ...amount, existing, current: amount.value }
-      : { ...amount, existing, current: existing, previous: amount.value }
+      : {
+          ...amount,
+          existing,
+          current: existing ?? amount.value,
+          previous: amount.value,
+          isToConfirm: existing === undefined,
+        }
   })
 }
 
@@ -104,10 +117,13 @@ function withoutAnswered(choices: Partial<WizardAnswers>, { answers }: StartedSi
 export function confirmImport(
   imported: ImportedAnswers,
   taxYear: number,
-  lines: ReviewLine[],
+  reviewed: ReviewLine[],
   changed: string[] = [],
   started: StartedSimulation | null = null,
 ) {
+  const lines = reviewed.map((line) =>
+    line.isToConfirm || (line.missing && !line.current) ? { ...line, current: undefined } : line,
+  )
   const choices = started && imported.filingYear !== taxYear ? withoutAnswered(imported.choices, started) : imported.choices
   const answers = withDefaultAnswers({
     ...started?.answers,

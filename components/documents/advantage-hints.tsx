@@ -1,7 +1,8 @@
 import Link from "next/link"
 import { Lightbulb } from "lucide-react"
 import type { Simulation } from "@/lib/supabase/types"
-import { OFFERS_URL } from "@/lib/offers"
+import { buildOffersUrl } from "@/lib/offers"
+import { buildFolderUrl } from "@/lib/resume-url"
 import { useTaxResult } from "@/lib/use-tax-result"
 
 const MAX_HINTS = 3
@@ -33,7 +34,7 @@ export function AdvantageHints({ simulation }: { simulation: Simulation }) {
             Chaque avantage avec son montant, sa preuve et quoi faire.
           </p>
           <Link
-            href={OFFERS_URL}
+            href={buildOffersUrl(simulation.id)}
             className="mt-3 mr-5 inline-block text-sm font-medium text-primary underline-offset-4 hover:underline"
           >
             Voir les offres
@@ -41,7 +42,7 @@ export function AdvantageHints({ simulation }: { simulation: Simulation }) {
         </>
       )}
       <Link
-        href={`/results?simulationId=${simulation.id}`}
+        href={buildFolderUrl(simulation.id)}
         className="mt-3 inline-block text-sm font-medium text-primary underline-offset-4 hover:underline"
       >
         Voir mon résultat

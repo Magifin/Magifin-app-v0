@@ -35,16 +35,20 @@ function summarize(
   }
 }
 
+/** For next year, a free account only sees where the insurance partner can help */
+const isVisible = (item: FullOpportunity, level: AccessLevel) =>
+  level === "paid" || (level === "free" && (item.when === "now" || !!item.isPartner))
+
 /** What this person may see of each opportunity. The rest never leaves the server. */
 function forLevel(found: FullOpportunity[], level: AccessLevel): Opportunity[] {
-  if (level === "visitor") return []
   const example =
     FREE_EXAMPLES.find((id) => found.some((item) => item.id === id)) ?? found.find((item) => item.when === "now")?.id
-  return found.map(({ id, title, when, details }) => ({
+  return found.filter((item) => isVisible(item, level)).map(({ id, title, when, isPartner, details }) => ({
     id,
     title,
     when,
-    ...((level === "paid" || id === example || details.isInsurance) && { details }),
+    ...(isPartner && { isPartner }),
+    ...((level === "paid" || id === example) && { details }),
   }))
 }
 
@@ -98,6 +102,7 @@ export function buildTaxAnswer({
       level,
       summary: summarize(result.savings ?? [], found, answers, paymentYear),
       opportunities: forLevel(found, level),
+      hiddenCount: found.filter((item) => item.when === "later" && !isVisible(item, level)).length,
       guide,
     },
   }

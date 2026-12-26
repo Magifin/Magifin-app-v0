@@ -170,7 +170,17 @@ export function toImportedAnswers(
     const stepId = key === "childcareCost" ? "childcare" : key === "donations" ? "expenses" : "children"
     const unit = stepId === "children" ? "nombre" : "€"
     amounts.push({ label, value, unit, slot: { household: key as HouseholdAmount }, stepId })
-    if (stepId === "childcare") toCheck.push({ stepId, message: "Garde d'enfants : indiquez le nombre de jours." })
+    if (stepId === "childcare" && value > 0) {
+      amounts.push({
+        label: "Nombre total de jours de garde",
+        value: 0,
+        unit: "jours",
+        slot: { household: "childcareDays" },
+        stepId,
+        missing:
+          "Votre document ne l'indique pas. Additionnez les jours de chaque enfant : ils figurent sur vos attestations fiscales. Sans ce nombre, vos frais de garde ne sont pas comptés.",
+      })
+    }
   }
 
   // Family situation

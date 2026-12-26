@@ -8,7 +8,7 @@ import { ArrowLeft, Eye, FileCheck2, LayoutDashboard, Save } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { WizardProgress } from "@/components/wizard/wizard-progress"
 import { AccountDropdown } from "@/components/account-dropdown"
-import { ImportCard } from "@/components/import/import-card"
+import { ImportCard, ImportLink } from "@/components/import/import-card"
 import { SaveConflict } from "@/components/results/save-conflict"
 import { SaveSimulationDialog } from "@/components/results/save-simulation-dialog"
 import { StepTaxYear } from "@/components/wizard/step-tax-year"
@@ -565,7 +565,10 @@ function WizardContent() {
             Déjà rempli, avec votre déclaration{answers.importedYear && ` ${answers.importedYear}`} ou vos réponses. Vous pouvez encore changer la réponse.
           </p>
         )}
-        <div className="flex-1">{renderStep()}</div>
+        <div className="flex-1">
+          {currentStepId !== "taxYear" && <ImportLink href={buildImportUrl()} />}
+          {renderStep()}
+        </div>
 
         {/* Always in view, also above the keyboard of a phone */}
         <div

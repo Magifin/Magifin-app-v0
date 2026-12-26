@@ -12,7 +12,7 @@ import type { DocumentCategory } from "@/lib/documents"
 import { MYMINFIN_URL } from "@/lib/myminfin"
 import { getIncompleteItems } from "@/lib/optimisations"
 import { requestJson } from "@/lib/request-json"
-import { buildImportUrl, buildResumeUrl } from "@/lib/resume-url"
+import { buildFolderUrl, buildImportUrl, buildResumeUrl } from "@/lib/resume-url"
 import type { Simulation } from "@/lib/supabase/types"
 import { readCertificateFile, TaxReturnError } from "@/lib/tax-form/read-pdf"
 import { wizardStore } from "@/lib/wizard-store"
@@ -277,7 +277,7 @@ export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: Cert
                 Lire une autre fiche
               </Button>
               <Button asChild>
-                <Link href={`/results?simulationId=${simulation.id}`}>Voir le résultat</Link>
+                <Link href={buildFolderUrl(simulation.id)}>Voir le résultat</Link>
               </Button>
             </DialogFooter>
           </>

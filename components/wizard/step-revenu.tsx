@@ -7,8 +7,10 @@ import { NoIncome, type NoIncomeProps } from "@/components/wizard/no-income"
 import { PersonAmount, type PeopleProps } from "@/components/wizard/person-amounts"
 import { PersonChoice } from "@/components/wizard/person-choice"
 import { StepHeading } from "@/components/wizard/step-heading"
+import { formatMoney } from "@/lib/formatMoney"
 import { cn } from "@/lib/utils"
 import type { IncomeBracket } from "@/lib/wizard-store"
+import { isWithheldAboveSalary } from "@/lib/wizard/people"
 import { PUBLIC_SERVANT_FIELD, SALARY_FIELDS } from "@/lib/wizard/person-fields"
 
 interface StepRevenuProps {
@@ -43,6 +45,10 @@ export function StepRevenu({
   onAlsoSelfEmployedChange,
 }: StepRevenuProps) {
   const hasSalary = (people.you.salary ?? 0) > 0
+  const toCheck = [
+    { name: "Vous", details: people.you },
+    { name: "Partenaire", details: people.partner },
+  ].filter(({ details }) => details && isWithheldAboveSalary(details))
   const [showBrackets, setShowBrackets] = useState(incomeBracket !== null && !hasSalary)
 
   return (
@@ -59,7 +65,23 @@ export function StepRevenu({
 
       <div className="mt-8 space-y-7">
         {SALARY_FIELDS.map((field) => (
-          <PersonAmount key={field.id} field={field} {...people} />
+          <div key={field.id}>
+            <PersonAmount field={field} {...people} />
+            {field.id === "taxWithheld" && (
+              <div role="status">
+                {toCheck.map(({ name, details }) => (
+                  <p
+                    key={name}
+                    className="mt-3 rounded-xl border border-amber-500/40 bg-amber-500/5 p-4 text-sm text-foreground"
+                  >
+                    <strong>{people.partner ? `${name} : vérifiez` : "Vérifiez"} vos montants.</strong> L&apos;impôt
+                    retenu ({formatMoney(details?.taxWithheld ?? 0)}) est plus élevé que le salaire (
+                    {formatMoney(details?.salary ?? 0)}).
+                  </p>
+                ))}
+              </div>
+            )}
+          </div>
         ))}
 
         {(hasSalary || (people.partner?.salary ?? 0) > 0) && (
