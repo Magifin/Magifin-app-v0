@@ -121,7 +121,7 @@ export function DashboardSidebar() {
                       href={buildFolderUrl(openSimulation.id)}
                       aria-current="page"
                       title={openSimulation.name}
-                      className={cn("block truncate rounded-xl px-2.5 py-2 text-[13px]", activeClass)}
+                      className={cn("block truncate rounded-xl px-2.5 py-2 text-xs", activeClass)}
                     >
                       {openSimulation.name}
                     </Link>
