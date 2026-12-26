@@ -4,17 +4,6 @@ export interface Saving {
   amount: number
 }
 
-/** An advantage the household does not use fully */
-export interface Suggestion {
-  id: string
-  label: string
-  reason: string
-  /** Extra amount to pay to reach the ceiling */
-  additionalBase: number
-  maxAmount: number
-  additionalGain: number
-}
-
 /**
  * Breakdown stored with simulations saved before the household engine.
  * New results use `savings`.
@@ -38,7 +27,6 @@ export interface TaxResult {
   appliedOptimizations: AppliedOptimizations
   /** Adds up exactly to baseTax - estimatedTax */
   savings?: Saving[]
-  suggestions?: Suggestion[]
   /** Part of estimatedTax that goes to the municipality */
   municipalTax?: number
   /** Part of estimatedTax: surcharge of a self-employed person who paid too little in advance */

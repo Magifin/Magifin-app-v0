@@ -1,4 +1,4 @@
-import type { AppliedOptimizations, Saving, Suggestion, TaxResult } from "../types"
+import type { AppliedOptimizations, Saving, TaxResult } from "../types"
 import { computeHouseholdTax } from "./compute"
 import type { RuleBook } from "./rule-book"
 import type { HouseholdInput, PersonInput } from "./types"
@@ -72,36 +72,6 @@ function appliedOptimizations(savings: Saving[]): AppliedOptimizations {
   }
 }
 
-/** Pension savings below the first ceiling, for each person with income */
-function pensionSuggestion(input: HouseholdInput, rule: RuleBook, tax: number): Suggestion | null {
-  const max = rule("pension_low_max")
-  const missing = input.people.map((p) => Math.max(0, max - (p.pensionSavings ?? 0)))
-  let additionalBase = 0
-  let best = input
-  let bestTax = tax
-  missing.forEach((amount, index) => {
-    if (amount === 0) return
-    const people = best.people.map((p, i) => (i === index ? { ...p, pensionSavings: max } : p))
-    const option = { ...best, people: people as HouseholdInput["people"] }
-    const optionTax = computeHouseholdTax(option, rule).totalTax
-    if (optionTax < bestTax - 1) {
-      best = option
-      bestTax = optionTax
-      additionalBase += amount
-    }
-  })
-  if (additionalBase === 0) return null
-  const used = input.people.some((p) => (p.pensionSavings ?? 0) > 0)
-  return {
-    id: used ? "pension_upgrade" : "pension_unused",
-    label: used ? "Épargne pension à compléter" : "Épargne pension non utilisée",
-    reason: "Une épargne pension réduit votre impôt.",
-    additionalBase,
-    maxAmount: max,
-    additionalGain: tax - bestTax,
-  }
-}
-
 /** The household result, with the value of each advantage */
 export function buildTaxResult(input: HouseholdInput, rule: RuleBook): TaxResult {
   const full = computeHouseholdTax(input, rule)
@@ -115,14 +85,12 @@ export function buildTaxResult(input: HouseholdInput, rule: RuleBook): TaxResult
   )
 
   const taxableIncome = full.people.reduce((total, p) => total + p.taxableIncome, 0)
-  const suggestion = pensionSuggestion(input, rule, full.totalTax)
   return {
     taxableIncome,
     baseTax: taxes[0],
     estimatedTax: full.totalTax,
     appliedOptimizations: appliedOptimizations(savings),
     savings,
-    suggestions: suggestion ? [suggestion] : [],
     municipalTax: full.municipalTax,
     advanceSurcharge: full.advanceSurcharge,
     socialContribution: full.socialContribution,

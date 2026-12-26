@@ -1,0 +1,202 @@
+import { readFileSync, readdirSync } from "node:fs"
+import { describe, expect, it } from "vitest"
+import { paymentYearFor } from "@/lib/fiscal/belgium/household/calculate"
+import { computeHouseholdTax } from "@/lib/fiscal/belgium/household/compute"
+import { mapWizardAnswers } from "@/lib/fiscal/belgium/household/from-wizard"
+import { buildTaxResult } from "@/lib/fiscal/belgium/household/result"
+import { loadRuleBook } from "@/lib/fiscal/belgium/household/rule-book"
+import { buildTaxAnswer } from "@/lib/fiscal/belgium/report"
+import type { AccessLevel, FilingGuide } from "@/lib/fiscal/belgium/report-types"
+import { buildFilingGuide } from "@/lib/fiscal/belgium/tax-form/guide"
+import { readTaxFormCodes } from "@/lib/fiscal/belgium/tax-form/read-codes"
+import { toImportedAnswers } from "@/lib/fiscal/belgium/tax-form/to-answers"
+import { withDefaultAnswers, type WizardAnswers } from "@/lib/wizard/answers"
+import { confirmImport, reviewLines } from "@/lib/wizard/import"
+
+const RATE = 0.08
+const today = new Date("2026-12-26")
+
+const wizard = (changes: Partial<WizardAnswers> = {}) =>
+  withDefaultAnswers({
+    taxYear: 2026,
+    region: "Wallonie",
+    municipality: "92094",
+    status: "Salarie",
+    householdSituation: "Isole",
+    annualGrossIncome: 45_000,
+    taxesAlreadyPaid: 12_000,
+    ...changes,
+  })
+
+function inputOf(answers: WizardAnswers) {
+  const mapping = mapWizardAnswers(answers)
+  if (mapping.status !== "ready") throw new Error(mapping.message)
+  return { ...mapping.request.input, municipalRate: RATE }
+}
+
+function answerFor(level: AccessLevel, changes: Partial<WizardAnswers> = {}) {
+  const answers = wizard(changes)
+  const input = inputOf(answers)
+  const rule = loadRuleBook(input.filingYear)
+  const { rulesYear, ...payment } = paymentYearFor(input.filingYear, today)
+  return buildTaxAnswer({
+    answers,
+    input,
+    rule,
+    result: buildTaxResult(input, rule),
+    paymentYear: { ...payment, rule: loadRuleBook(rulesYear) },
+    level,
+    isApproximate: false,
+  })
+}
+
+const family: Partial<WizardAnswers> = { children: 2, housingStatus: "ProprietaireSansPret" }
+
+describe("what each access level receives", () => {
+  it("a visitor gets the outcome and totals, never the advantages or the lines", () => {
+    const { result, report } = answerFor("visitor", family)
+    expect(result.refundOrBalance).not.toBe(0)
+    expect(result.savings).toEqual([])
+    expect(report.opportunities).toEqual([])
+    expect(report.guide).toEqual({ status: "locked", lineCount: expect.any(Number) })
+    expect(report.summary.now.count).toBe(4)
+    expect(report.summary.later.count).toBe(2)
+    expect(JSON.stringify({ result, report })).not.toMatch(/Dons|attestation|1250/)
+  })
+
+  it("a free account gets every title, one full example and the insurance advice", () => {
+    const { opportunities, guide } = answerFor("free", family).report
+    expect(opportunities.map((o) => o.id)).toEqual([
+      "donations", "childcare", "dividends", "roof", "pension", "long_term", "flexi_job",
+    ])
+    expect(opportunities.filter((o) => o.details).map((o) => o.id)).toEqual(["donations", "pension", "long_term"])
+    expect(guide.status).toBe("locked")
+  })
+
+  it("a paying customer gets everything", () => {
+    const { opportunities, guide } = answerFor("paid", family).report
+    expect(opportunities.every((o) => o.details)).toBe(true)
+    expect(guide.status).toBe("ready")
+  })
+
+  it("everyone sees the same refund and the same totals", () => {
+    const [visitor, free, paid] = (["visitor", "free", "paid"] as const).map((level) => answerFor(level, family))
+    expect(visitor.result.refundOrBalance).toBe(paid.result.refundOrBalance)
+    expect(visitor.report.summary).toEqual(paid.report.summary)
+    expect(free.report.summary).toEqual(paid.report.summary)
+  })
+})
+
+describe("the amounts of the advantages", () => {
+  it("the promised maximum is what the result really changes by", () => {
+    const { report, result } = answerFor("visitor")
+    const rule = loadRuleBook(2026)
+    const withheld = rule("dividend_exempt_max") * rule("dividend_withholding_rate")
+    const after = answerFor("visitor", { you: { dividendTaxWithheld: withheld } })
+    expect(after.result.refundOrBalance - result.refundOrBalance).toBeCloseTo(report.summary.now.max, 6)
+    expect(after.report.summary.now.max).toBe(0)
+  })
+
+  it("only promises pension savings below the ceiling", () => {
+    const ids = (changes: Partial<WizardAnswers>) => answerFor("paid", changes).report.opportunities.map((o) => o.id)
+    expect(ids({ pensionSaving: "Oui", pensionSavingAmount: 500 })).toContain("pension")
+    expect(ids({ pensionSaving: "Oui", pensionSavingAmount: 5_000 })).not.toContain("pension")
+  })
+
+  it("promises nothing to someone who pays no tax", () => {
+    const { summary } = answerFor("visitor", { annualGrossIncome: 5_000, taxesAlreadyPaid: 0 }).report
+    expect(summary.later.max).toBe(0)
+  })
+
+  it("separates what a document gave from what was typed in", () => {
+    const typed = answerFor("free", { children: 2 }).report.summary
+    const read = answerFor("free", { children: 2, documentSteps: ["children"] }).report.summary
+    expect(typed.fromDocuments).toBe(0)
+    expect(typed.fromAnswers).toBeGreaterThan(0)
+    expect(read.fromDocuments).toBeCloseTo(typed.fromAnswers, 6)
+    expect(read.fromAnswers).toBeCloseTo(0, 6)
+  })
+})
+
+describe("until when a payment counts", () => {
+  it.each([
+    [2026, "2026-12-26", { payBefore: 2026, filingYear: 2027, rulesYear: 2027 }],
+    [2027, "2026-12-26", { payBefore: 2026, filingYear: 2027, rulesYear: 2027 }],
+    // The rules of the next year are not known yet: the latest ones are used
+    [2027, "2027-04-10", { payBefore: 2027, filingYear: 2028, rulesYear: 2027 }],
+  ])("declaration %i, seen on %s", (filingYear, date, expected) => {
+    expect(paymentYearFor(filingYear, new Date(date))).toEqual(expected)
+  })
+})
+
+/** The lines as they would be printed on a tax return */
+const printGuide = (guide: FilingGuide) =>
+  [
+    "Exercice d'imposition 2026 - Revenus de l'année 2025",
+    ...guide.sections.flatMap(({ lines }) =>
+      lines.flatMap(({ leftCode, rightCode, you, partner }) => [
+        ...(you === null ? [] : [`${leftCode} ${you}`]),
+        ...(partner === null ? [] : [`${rightCode} ${partner}`]),
+      ]),
+    ),
+  ].join("\n")
+
+describe("the filing guide", () => {
+  const guideOf = (answers: WizardAnswers) => {
+    const input = inputOf(answers)
+    return buildFilingGuide(answers, input, loadRuleBook(input.filingYear), false)
+  }
+  const taxOf = (answers: WizardAnswers) => computeHouseholdTax(inputOf(answers))
+
+  const cases: [string, Partial<WizardAnswers>][] = [
+    ["employee", { you: { socialContributionWithheld: 400 } }],
+    ["parent", { children: 2, childcare: "Oui", childcareCost: 1_200, childcareDays: 100 }],
+    [
+      "employee with savings and gifts",
+      { pensionSaving: "Oui", pensionSavingAmount: 900, donations: 250, you: { dividendTaxWithheld: 120 } },
+    ],
+    ["employee with real expenses", { you: { actualWorkExpenses: 9_000 } }],
+    [
+      "married couple",
+      {
+        householdSituation: "CoupleDeuxRevenus",
+        you: { socialContributionWithheld: 400 },
+        partner: { salary: 30_000, taxWithheld: 5_000, socialContributionWithheld: 200 },
+      },
+    ],
+    ["shop owner", { status: "Independant", annualGrossIncome: 0, taxesAlreadyPaid: 0, you: { businessProfit: 40_000, businessContributions: 8_000, businessExpenses: 9_000 } }],
+    ["own company", { status: "Independant", annualGrossIncome: 0, taxesAlreadyPaid: 0, you: { directorPay: 60_000, directorContributions: 12_000, directorTaxWithheld: 14_000 } }],
+  ]
+
+  it.each(cases)("%s: a declaration filled in with it gives the same tax", (_, changes) => {
+    const answers = wizard(changes)
+    const { values, unsure, ...rest } = readTaxFormCodes(printGuide(guideOf(answers)!))
+    expect(unsure).toEqual([])
+    const imported = toImportedAnswers({ values, unsure, ...rest })
+    const again = withDefaultAnswers({
+      ...confirmImport(imported, 2026, reviewLines(imported, 2026)).answers,
+      region: "Wallonie",
+      municipality: "92094",
+      // Not on the form, so the import asks for it
+      childcareDays: answers.childcareDays,
+    })
+    expect(taxOf(again).balance).toBeCloseTo(taxOf(answers).balance, 1)
+  })
+
+  it("does not exist for a form that was not checked", () => {
+    expect(guideOf(wizard({ taxYear: 2027 }))).toBeNull()
+    expect(guideOf(wizard({ taxYear: 2025 }))).toBeNull()
+  })
+
+  it("stays out of the browser code", () => {
+    const files = ["app", "components", "lib"].flatMap((folder) =>
+      readdirSync(folder, { recursive: true, encoding: "utf8" }).map((file) => `${folder}/${file}`),
+    )
+    const serverOnly = /from "(@\/lib\/fiscal\/belgium|\.\.?)\/(report|opportunities|tax-form\/guide|guide)"/
+    const importers = files.filter((file) => /\.tsx?$/.test(file) && serverOnly.test(readFileSync(file, "utf8")))
+    expect(importers.sort()).toEqual([
+      "lib/fiscal/belgium/household/calculate.ts",
+      "lib/fiscal/belgium/report.ts",
+    ])
+  })
+})

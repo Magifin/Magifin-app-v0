@@ -33,22 +33,22 @@ import { track } from "@/lib/track"
 import { formatDeclarationYear } from "@/lib/format-declaration-year"
 import { SaveConflictError, saveDraft } from "@/lib/save-draft"
 import { Button } from "@/components/ui/button"
-import { NextStep } from "@/components/results/next-step"
+import { OFFERS_URL, PARTNER_URL, SIGN_UP_URL } from "@/lib/offers"
+import { AdvantageOverview } from "@/components/results/advantage-overview"
 import { EditAnswers } from "@/components/results/edit-answers"
+import { FilingGuide } from "@/components/results/filing-guide"
+import { NextStep } from "@/components/results/next-step"
+import { OpportunityList } from "@/components/results/opportunity-list"
 import { OptimisationSections } from "@/components/results/optimisation-sections"
 import { SaveConflict } from "@/components/results/save-conflict"
 import { SaveSimulationDialog } from "@/components/results/save-simulation-dialog"
+import { VisitorTeaser } from "@/components/results/visitor-teaser"
 import { cn } from "@/lib/utils"
 
-const PARTNER_URL =
-  "https://www.assurances-maron.be/devis-epargne-pension?utm_source=magifin&utm_medium=results&utm_campaign=insurance"
-
-const SIGN_UP_URL = "/auth/sign-up?from=results"
-
 const ACCOUNT_BENEFITS = [
-  "Vérification complète de vos droits fiscaux",
-  "Détection automatique des économies potentielles",
-  "Assistance jusqu'à la déclaration finale",
+  "La liste des avantages que vous n'utilisez pas encore",
+  "Un exemple complet, avec son montant",
+  "Vos simulations et vos documents au même endroit",
 ]
 
 export function ResultsContent() {
@@ -73,6 +73,7 @@ export function ResultsContent() {
   const {
     mapping,
     result: taxResult,
+    report,
     loading: taxLoading,
     error: taxError,
   } = useTaxResult(simulationId ? simulationAnswers : answers)
@@ -171,17 +172,13 @@ export function ResultsContent() {
     setTimeout(() => setSavedSuccess(false), 3000)
   }
 
-  const suggestionCount = taxResult?.suggestions?.length ?? 0
   const documents = getNeededDocuments(activeAnswers)
   const isSaved = !!simulationId || (!!editingSimulationId && !hasUnsavedChanges())
-  const optimisationUrl = simulationId
-    ? `/dashboard/optimisation?simulationId=${simulationId}`
-    : "/dashboard/optimisation"
+  const taxYear = activeAnswers.taxYear ?? 0
   const sections = {
     answers: activeAnswers,
     result: taxResult,
     simulationId: simulationId ?? undefined,
-    detailed: isAuthenticated,
   }
 
   return (
@@ -412,56 +409,47 @@ export function ResultsContent() {
 
           {isAuthenticated && (
             <div className="mt-8 flex flex-col gap-3">
-              <Button
-                size="lg"
-                className="h-12 px-8 text-base"
-                asChild
-              >
-                <Link href="/dashboard">
-                  {"Accéder au tableau de bord"}
-                  <ArrowRight className="ml-2 h-4 w-4" />
-                </Link>
-              </Button>
-              <Button
-                size="lg"
-                variant="outline"
-                className="h-12 px-8 text-base"
-                asChild
-              >
-                <Link href={optimisationUrl}>
-                  {"Voir mes optimisations"}
-                </Link>
+              {report?.level === "paid" && report.guide.status === "ready" && (
+                <Button size="lg" className="h-12 px-8 text-base" asChild>
+                  <a href="#declaration">
+                    Remplir ma déclaration
+                    <ArrowRight className="ml-2 h-4 w-4" />
+                  </a>
+                </Button>
+              )}
+              {report?.level === "free" && (
+                <Button size="lg" className="h-12 px-8 text-base" asChild>
+                  <Link href={OFFERS_URL}>
+                    Débloquer ma déclaration
+                    <ArrowRight className="ml-2 h-4 w-4" />
+                  </Link>
+                </Button>
+              )}
+              <Button size="lg" variant="outline" className="h-12 px-8 text-base" asChild>
+                <Link href="/dashboard">Accéder au tableau de bord</Link>
               </Button>
             </div>
           )}
         </div>
 
-        {(!simulationId || simulationAnswers) && (
-          <EditAnswers answers={activeAnswers} simulationId={simulationId ?? undefined} />
+        {report && <AdvantageOverview summary={report.summary} />}
+        <OptimisationSections {...sections} parts={["incomplete"]} className="mb-6" />
+
+        {report?.level === "visitor" && (
+          <VisitorTeaser summary={report.summary} taxYear={taxYear} onSignUp={handleCreateSpace} />
+        )}
+        {report && <OpportunityList report={report} taxYear={taxYear} simulationId={simulationId ?? undefined} />}
+
+        {report?.guide.status === "ready" && <FilingGuide guide={report.guide} />}
+        {report?.level === "paid" && report.guide.status === "unavailable" && (
+          <p className="mb-6 rounded-2xl border border-border bg-muted/50 p-6 text-sm text-foreground">
+            La liste des lignes à recopier n&apos;est pas encore disponible pour la déclaration {taxYear}. Elle le sera
+            dès que Magifin aura vérifié le formulaire officiel de cette année.
+          </p>
         )}
 
-        <OptimisationSections {...sections} parts={["incomplete"]} className="mb-6" />
-        <OptimisationSections {...sections} parts={["tips"]} className="mb-6" />
-
-        {taxResult && authInitialized && (
-          <NextStep
-            {...(isAuthenticated
-              ? {
-                  title: isSaved ? "Votre simulation est dans votre espace" : "Votre espace Magifin",
-                  text: "Retrouvez-y ce qu'il vous reste à faire et comparez vos simulations.",
-                  action: { label: "Accéder au tableau de bord", href: "/dashboard" },
-                  secondary: { label: "Voir mes simulations", href: "/dashboard/simulations" },
-                }
-              : {
-                  title:
-                    suggestionCount > 0
-                      ? `${suggestionCount} ${suggestionCount > 1 ? "économies possibles repérées" : "économie possible repérée"} dans vos réponses`
-                      : "Voyez comment améliorer ce résultat",
-                  text: "Créez votre espace pour voir les montants et les étapes à suivre. Votre simulation y sera enregistrée.",
-                  action: { label: "Créer mon espace gratuit", href: SIGN_UP_URL, onClick: handleCreateSpace },
-                  secondary: { label: "J'ai déjà un compte", href: "/auth/login?redirect=/results" },
-                })}
-          />
+        {(!simulationId || simulationAnswers) && (
+          <EditAnswers answers={activeAnswers} simulationId={simulationId ?? undefined} />
         )}
 
         <div className="grid gap-6 sm:grid-cols-2">
@@ -472,7 +460,7 @@ export function ResultsContent() {
                 {isAuthenticated ? <FileText className="h-5 w-5" /> : <TrendingUp className="h-5 w-5" />}
               </div>
               <h2 className="font-[family-name:var(--font-heading)] font-bold text-card-foreground">
-                {isAuthenticated ? "Préparez vos documents" : "Débloquez votre optimisation fiscale"}
+                {isAuthenticated ? "Préparez vos documents" : "Votre compte gratuit"}
               </h2>
             </div>
             <ul className="mb-5 flex flex-col gap-3">
@@ -679,22 +667,26 @@ export function ResultsContent() {
           )}
         </div>
 
-        <OptimisationSections {...sections} parts={["savings", "suggestions"]} className="my-6" />
+        <OptimisationSections {...sections} parts={["savings"]} className="my-6" />
 
-        {taxResult && authInitialized && savings.length + suggestionCount > 0 && (
-          <NextStep
-            {...(isAuthenticated
-              ? {
-                  title: "Passez à l'action",
-                  text: "Voyez chaque avantage en détail et ceux que vous pouvez encore utiliser.",
-                  action: { label: "Voir mes optimisations", href: optimisationUrl },
-                }
-              : {
-                  title: "Gardez ce résultat",
-                  text: "Votre espace garde votre simulation et vous montre combien chaque avantage vous rapporte.",
-                  action: { label: "Créer mon espace gratuit", href: SIGN_UP_URL, onClick: handleCreateSpace },
-                })}
-          />
+        {taxResult && authInitialized && (
+          <div className="mt-6">
+            <NextStep
+              {...(isAuthenticated
+                ? {
+                    title: isSaved ? "Votre simulation est dans votre espace" : "Votre espace Magifin",
+                    text: "Retrouvez-y ce qu'il vous reste à faire et comparez vos simulations.",
+                    action: { label: "Accéder au tableau de bord", href: "/dashboard" },
+                    secondary: { label: "Voir mes simulations", href: "/dashboard/simulations" },
+                  }
+                : {
+                    title: "Gardez ce résultat",
+                    text: "Votre espace garde votre simulation et vos réponses pour l'année prochaine.",
+                    action: { label: "Créer mon espace gratuit", href: SIGN_UP_URL, onClick: handleCreateSpace },
+                    secondary: { label: "J'ai déjà un compte", href: "/auth/login?redirect=/results" },
+                  })}
+            />
+          </div>
         )}
 
         {/* Disclaimer */}

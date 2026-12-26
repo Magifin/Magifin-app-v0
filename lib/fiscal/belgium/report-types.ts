@@ -1,0 +1,86 @@
+import type { TaxResult } from "./types"
+
+/** What someone may see: without an account, with a free account, or with this declaration paid */
+export type AccessLevel = "visitor" | "free" | "paid"
+
+export interface OpportunityDetails {
+  /** In words: "+249,90 €" or an example */
+  gain: string
+  why: string
+  todo: string
+  proof: string
+  /** Question where the amount is filled in */
+  stepId?: string
+  /** The insurance partner can help with this one */
+  isInsurance?: boolean
+}
+
+/** An advantage that the answers do not use yet */
+export interface Opportunity {
+  id: string
+  title: string
+  /** "now": the money may already be spent. "later": a payment before the end of the year. */
+  when: "now" | "later"
+  /** Missing when the person has no access to it. The server never sends it in that case. */
+  details?: OpportunityDetails
+}
+
+export interface AdvantageSummary {
+  /** Value of the advantages read from a tax return */
+  fromDocuments: number
+  /** Value of the advantages the person filled in */
+  fromAnswers: number
+  /** Not used yet. The maximum only counts advantages with a legal ceiling. */
+  now: { count: number; max: number }
+  later: { count: number; max: number; payBefore: number; filingYear: number }
+}
+
+export interface GuideLine {
+  /** With the check digits, as printed: "1250-11" */
+  leftCode: string
+  /** Second column of a couple. Null when the form has one column. */
+  rightCode: string | null
+  rubric: string
+  label: string
+  /** Amounts are written the way the form asks: "45.000,00" */
+  you: string | null
+  partner: string | null
+  note?: string
+}
+
+export interface GuideSection {
+  part: number
+  page: number
+  /** Roman number of the "cadre" */
+  frame: string
+  title: string
+  lines: GuideLine[]
+}
+
+export interface FilingGuide {
+  status: "ready"
+  filingYear: number
+  isCouple: boolean
+  sections: GuideSection[]
+  /** What Magifin cannot fill in */
+  manual: string[]
+}
+
+export type GuideState =
+  | FilingGuide
+  /** Only how many lines are ready */
+  | { status: "locked"; lineCount: number }
+  /** The form of this year is not published, or not checked */
+  | { status: "unavailable" }
+
+export interface TaxReport {
+  level: AccessLevel
+  summary: AdvantageSummary
+  opportunities: Opportunity[]
+  guide: GuideState
+}
+
+export interface TaxAnswer {
+  result: TaxResult
+  report: TaxReport
+}

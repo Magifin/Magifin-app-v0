@@ -31,7 +31,7 @@ export async function POST(request: Request) {
 
   let taxResult: TaxResult
   try {
-    taxResult = (await calculateHousehold(mapping.request)).result
+    taxResult = await calculateHousehold(mapping.request)
   } catch (e) {
     if (e instanceof UnknownMunicipalityError) return error("Cette commune n'est pas reconnue.", 400)
     if (e instanceof UnsupportedFiscalYearError) {

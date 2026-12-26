@@ -145,6 +145,9 @@ export function confirmImport(
   })
   answers.importedYear = imported.filingYear
   answers.importedSteps = importedSteps
+  answers.documentSteps = available.filter((stepId) =>
+    lines.some((line) => line.stepId === stepId && line.value > 0 && line.current === line.value),
+  )
   return { answers, openSteps: available.filter((stepId) => !importedSteps.includes(stepId)) }
 }
 
