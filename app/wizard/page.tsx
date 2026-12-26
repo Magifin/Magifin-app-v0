@@ -480,10 +480,7 @@ function WizardContent() {
             className="flex items-center gap-2 text-sm text-foreground transition-colors hover:text-primary"
             title={authUser ? "Aller au tableau de bord" : "Retour à l'accueil"}
           >
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary">
-              <span className="text-xs font-bold text-primary-foreground">M</span>
-            </div>
-            <span className="sr-only font-[family-name:var(--font-heading)] text-lg font-bold tracking-tight sm:not-sr-only">
+            <span className="font-[family-name:var(--font-heading)] text-lg font-bold tracking-tight">
               Magifin
             </span>
           </Link>
@@ -603,7 +600,7 @@ function WizardContent() {
             </Button>
           )}
           <Button onClick={handleNext} disabled={!canProceed()}>
-            {isLastStep ? "Voir les résultats" : "Suivant"}
+            {isLastStep ? "Voir mes résultats" : "Suivant"}
           </Button>
         </div>
       </div>

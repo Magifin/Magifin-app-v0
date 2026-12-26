@@ -118,7 +118,7 @@ export default function DashboardPage() {
             </Button>
             {latestSimulation && (
               <Button variant="outline" asChild>
-                <Link href={buildFolderUrl(latestSimulation.id)}>Ouvrir ma déclaration</Link>
+                <Link href={buildFolderUrl(latestSimulation.id)}>Voir mes résultats</Link>
               </Button>
             )}
           </div>

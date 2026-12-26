@@ -354,7 +354,7 @@ export default function SimulationsPage() {
                       router.push(`/dashboard/simulations/${sim.id}`)
                     }}
                   >
-                    Voir résultats
+                    Voir mes résultats
                     <ArrowRight className="ml-2 h-3.5 w-3.5" />
                   </Button>
                   <DropdownMenu>

@@ -45,7 +45,7 @@ export function AdvantageHints({ simulation }: { simulation: Simulation }) {
         href={buildFolderUrl(simulation.id)}
         className="mt-3 inline-block text-sm font-medium text-primary underline-offset-4 hover:underline"
       >
-        Voir mon résultat
+        Voir mes résultats
       </Link>
     </div>
   )

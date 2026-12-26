@@ -43,9 +43,6 @@ export default function WelcomePage() {
       <header className="border-b border-border/50 px-6 py-4">
         <div className="mx-auto flex max-w-3xl items-center justify-between">
           <Link href="/" className="flex items-center gap-2 transition-opacity hover:opacity-80">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary">
-              <span className="text-xs font-bold text-primary-foreground">M</span>
-            </div>
             <span className="font-[family-name:var(--font-heading)] text-lg font-bold tracking-tight text-foreground">
               Magifin
             </span>

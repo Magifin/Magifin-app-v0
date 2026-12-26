@@ -96,11 +96,6 @@ export function DashboardSidebar() {
     <aside className="sticky top-3 my-3 ml-3 hidden h-[calc(100vh-1.5rem)] w-64 shrink-0 overflow-hidden rounded-3xl bg-linear-to-b from-sidebar to-sidebar-end shadow-lg lg:flex lg:flex-col">
       {/* Logo */}
       <Link href="/" className="flex items-center gap-2.5 px-6 pt-7 pb-5 transition-opacity hover:opacity-80">
-        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sidebar-primary">
-          <span className="text-sm font-bold text-sidebar-primary-foreground">
-            M
-          </span>
-        </div>
         <span className="font-[family-name:var(--font-heading)] text-xl font-bold tracking-tight text-sidebar-foreground">
           Magifin
         </span>

@@ -15,7 +15,7 @@ import { buildFolderUrl, readFolderTab, type FolderTab } from "@/lib/resume-url"
 import type { WizardAnswers } from "@/lib/wizard-store"
 
 const TABS: { id: FolderTab; label: string }[] = [
-  { id: "resume", label: "Résumé" },
+  { id: "resume", label: "Résultats" },
   { id: "avantages", label: "Avantages" },
   { id: "documents", label: "Documents" },
   { id: "remplir", label: "Remplir" },

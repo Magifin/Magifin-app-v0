@@ -277,7 +277,7 @@ export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: Cert
                 Lire une autre fiche
               </Button>
               <Button asChild>
-                <Link href={buildFolderUrl(simulation.id)}>Voir le résultat</Link>
+                <Link href={buildFolderUrl(simulation.id)}>Voir mes résultats</Link>
               </Button>
             </DialogFooter>
           </>

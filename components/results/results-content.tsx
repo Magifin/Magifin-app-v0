@@ -36,9 +36,6 @@ function Header({ isVisitor, editUrl }: { isVisitor: boolean; editUrl: string })
     <header className="border-b border-border/50 px-4 py-4 sm:px-6">
       <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <Link href="/" className="flex items-center gap-2 transition-opacity hover:opacity-80">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">
-            M
-          </span>
           <span className="font-[family-name:var(--font-heading)] text-lg font-bold tracking-tight text-foreground">
             Magifin
           </span>
