@@ -1,5 +1,7 @@
 import Link from "next/link"
 import { Edit3, FileUp } from "lucide-react"
+import { AnswerList } from "@/components/results/answer-list"
+import { Fold } from "@/components/ui/fold"
 import { buildImportUrl, buildResumeUrl } from "@/lib/resume-url"
 import { getAvailableSteps, type WizardAnswers } from "@/lib/wizard-store"
 
@@ -37,6 +39,9 @@ export function EditAnswers({ answers, simulationId }: EditAnswersProps) {
         <FileUp className="h-4 w-4" />
         Ajouter ou remplacer ma déclaration MyMinfin (PDF)
       </Link>
+      <Fold title="Voir toutes les réponses utilisées" className="mt-4 border-t border-border">
+        <AnswerList answers={answers} />
+      </Fold>
     </section>
   )
 }

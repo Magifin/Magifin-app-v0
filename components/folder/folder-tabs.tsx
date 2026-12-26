@@ -49,7 +49,7 @@ export function FolderTabs({ simulationId, answers, result, report, mapping }: F
     avantages: <AdvantagesTab {...{ answers, result, report, simulationId }} />,
     documents: <DocumentsTab documents={documents} simulationId={simulationId} />,
     remplir: <FilingTab guide={report.guide} taxYear={answers.taxYear ?? 0} simulationId={simulationId} />,
-    calcul: <CalculationTab result={result} report={report} />,
+    calcul: <CalculationTab answers={answers} result={result} report={report} />,
   }
 
   return (

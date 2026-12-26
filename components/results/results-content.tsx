@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
-import { ArrowRight } from "lucide-react"
+import { ArrowRight, Edit3 } from "lucide-react"
 import { AccountDropdown } from "@/components/account-dropdown"
 import { AdvantageOverview } from "@/components/results/advantage-overview"
 import { EditAnswers } from "@/components/results/edit-answers"
@@ -17,11 +17,12 @@ import { Button } from "@/components/ui/button"
 import { Fold } from "@/components/ui/fold"
 import { useAuth } from "@/lib/auth-context"
 import type { WizardMapping } from "@/lib/fiscal/belgium/household/from-wizard"
-import { LOGIN_URL } from "@/lib/offers"
+import { LOGIN_URL, SIGN_UP_URL } from "@/lib/offers"
 import { buildFolderUrl, buildResumeUrl } from "@/lib/resume-url"
 import { SaveConflictError, saveDraft } from "@/lib/save-draft"
+import { track } from "@/lib/track"
 import { useTaxResult } from "@/lib/use-tax-result"
-import { LAST_VIEWED_KEY, useWizard, wizardStore } from "@/lib/wizard-store"
+import { LAST_VIEWED_KEY, getLastCompletedStepId, useWizard, wizardStore } from "@/lib/wizard-store"
 
 const Loading = ({ text }: { text: string }) => (
   <div role="status" className="flex flex-col items-center gap-4 py-24 text-sm text-muted-foreground">
@@ -30,10 +31,10 @@ const Loading = ({ text }: { text: string }) => (
   </div>
 )
 
-function Header({ isVisitor }: { isVisitor: boolean }) {
+function Header({ isVisitor, editUrl }: { isVisitor: boolean; editUrl: string }) {
   return (
-    <header className="border-b border-border/50 bg-card px-6 py-4">
-      <div className="mx-auto flex max-w-3xl items-center justify-between gap-4">
+    <header className="border-b border-border/50 px-4 py-4 sm:px-6">
+      <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <Link href="/" className="flex items-center gap-2 transition-opacity hover:opacity-80">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">
             M
@@ -42,9 +43,22 @@ function Header({ isVisitor }: { isVisitor: boolean }) {
             Magifin
           </span>
         </Link>
+        <nav className="order-last flex w-full items-center gap-4 text-sm text-muted-foreground sm:order-none sm:w-auto">
+          <Link href={editUrl} className="flex items-center gap-2 transition-colors hover:text-foreground">
+            <Edit3 className="h-4 w-4" />
+            Modifier
+          </Link>
+          <span className="text-border">|</span>
+          <Link href="/" className="transition-colors hover:text-foreground">
+            Accueil
+          </Link>
+        </nav>
         <AccountDropdown />
         {isVisitor && (
-          <Link href={LOGIN_URL} className="text-sm font-medium text-primary underline-offset-4 hover:underline">
+          <Link
+            href={LOGIN_URL}
+            className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+          >
             Se connecter
           </Link>
         )}
@@ -160,10 +174,19 @@ export function ResultsContent() {
   } else {
     content = (
       <>
-        <ResultAmount answers={answers} result={result} mapping={mapping} isPageTitle />
-        <EditAnswers answers={answers} />
+        <div className="mb-14 flex flex-col items-center">
+          <ResultAmount answers={answers} result={result} mapping={mapping} isHero />
+          <Button size="lg" className="mt-8 h-12 px-8 text-base" asChild onClick={() => track("click_create_space")}>
+            <Link href={SIGN_UP_URL}>
+              Créer mon espace Magifin
+              <ArrowRight className="ml-2 h-4 w-4" />
+            </Link>
+          </Button>
+          <p className="mt-2 text-xs text-muted-foreground">Gratuit · Sans engagement · 5 minutes</p>
+        </div>
         <AdvantageOverview summary={report.summary} />
         <VisitorTeaser summary={report.summary} taxYear={taxYear} />
+        <EditAnswers answers={answers} />
         <section className="rounded-2xl border border-border bg-card px-6 shadow-sm">
           <Fold title="Voir le calcul de mon impôt">
             <div className="space-y-5 pb-6">
@@ -196,8 +219,11 @@ export function ResultsContent() {
   const isUnfinished = !!mapping && mapping.status !== "ready"
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <Header isVisitor={!authLoading && !user} />
-      <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 px-6 py-10 sm:py-14">
+      <Header
+        isVisitor={!authLoading && !user}
+        editUrl={buildResumeUrl(getLastCompletedStepId(completedStepIds, answers) ?? undefined)}
+      />
+      <main className="mx-auto w-full max-w-4xl flex-1 space-y-6 px-6 py-12 sm:py-16">
         {content}
         {(error || isUnfinished) && !linkedId && !isEmpty && <EditAnswers answers={answers} />}
         <p className="mx-auto max-w-lg pt-6 text-center text-xs leading-relaxed text-muted-foreground">

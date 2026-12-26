@@ -1,7 +1,9 @@
 import Link from "next/link"
+import { Calendar } from "lucide-react"
 import type { WizardMapping } from "@/lib/fiscal/belgium/household/from-wizard"
 import { isProvisionalTaxYear } from "@/lib/fiscal/tax-year"
 import type { TaxResult } from "@/lib/fiscal/belgium/types"
+import { formatDeclarationYear } from "@/lib/format-declaration-year"
 import { formatCents } from "@/lib/formatMoney"
 import { getIncompleteItems, getMissingParts } from "@/lib/optimisations"
 import { buildResumeUrl } from "@/lib/resume-url"
@@ -13,43 +15,60 @@ interface ResultAmountProps {
   result: TaxResult
   mapping: WizardMapping | null
   simulationId?: string
-  /** The page has no other main title */
-  isPageTitle?: boolean
+  /** The top of the first result: centred, with its own title */
+  isHero?: boolean
 }
 
 function labelOf(balance: number, isWithheldMissing: boolean) {
   if (balance === 0) return "Rien à payer ni à récupérer"
-  if (balance > 0) return "Votre remboursement estimé"
-  return isWithheldMissing ? "Votre impôt estimé, avant déduction du précompte" : "Votre montant estimé à payer"
+  if (balance > 0) return "Remboursement estimé"
+  return isWithheldMissing ? "Impôt estimé, avant déduction du précompte" : "Montant estimé à payer"
 }
 
 /** The outcome, always with what is still missing in it */
-export function ResultAmount({ answers, result, mapping, simulationId, isPageTitle }: ResultAmountProps) {
+export function ResultAmount({ answers, result, mapping, simulationId, isHero }: ResultAmountProps) {
   const { taxYear } = answers
   const balance = result.refundOrBalance
   const incomplete = getIncompleteItems(answers)
   const missingParts = getMissingParts(result)
   const isWithheldMissing = incomplete.some((item) => item.id === "tax_withheld")
   const isApproximate = mapping?.status === "ready" && mapping.approximate
-  const Title = isPageTitle ? "h1" : "h2"
+  const label = labelOf(balance, isWithheldMissing)
+  const isToPay = balance < 0 && !isWithheldMissing
 
   return (
-    <section>
-      <Title className="font-[family-name:var(--font-heading)] text-lg font-semibold text-muted-foreground">
-        {labelOf(balance, isWithheldMissing)}
-        {isPageTitle && taxYear ? `, déclaration ${taxYear}` : ""}
-      </Title>
+    <section className={cn(isHero && "flex flex-col items-center text-center")}>
+      {isHero ? (
+        <>
+          <p className="text-xs font-medium tracking-widest text-muted-foreground uppercase">
+            Votre situation analysée
+          </p>
+          {taxYear && (
+            <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
+              <Calendar className="h-4 w-4" aria-hidden />
+              {formatDeclarationYear(taxYear - 1)}
+            </p>
+          )}
+          <p className="mt-8 text-sm font-semibold tracking-widest text-accent uppercase">Votre estimation fiscale</p>
+          <h1 className="mt-3 font-[family-name:var(--font-heading)] text-3xl font-bold text-balance text-foreground sm:text-4xl">
+            {label}
+          </h1>
+        </>
+      ) : (
+        <h2 className="font-[family-name:var(--font-heading)] text-lg font-semibold text-muted-foreground">{label}</h2>
+      )}
       <p
         className={cn(
-          "mt-1 font-[family-name:var(--font-heading)] text-5xl font-extrabold tracking-tight sm:text-6xl",
-          balance < 0 && !isWithheldMissing ? "text-destructive" : "text-primary",
+          "font-[family-name:var(--font-heading)] font-extrabold tracking-tight",
+          isHero ? "mt-6 text-5xl sm:text-7xl" : "mt-1 text-5xl sm:text-6xl",
+          isToPay ? "text-destructive" : "text-primary",
         )}
       >
         {formatCents(balance)}
       </p>
 
       {incomplete.length > 0 ? (
-        <div className="mt-4 text-sm leading-relaxed">
+        <div className="mt-4 max-w-xl text-sm leading-relaxed">
           <p className="font-semibold text-foreground">
             Estimation, {incomplete.length} information{incomplete.length > 1 && "s"} manquante
             {incomplete.length > 1 && "s"}
@@ -82,14 +101,14 @@ export function ResultAmount({ answers, result, mapping, simulationId, isPageTit
         </p>
       )}
       {isProvisionalTaxYear(taxYear) && (
-        <p className="mt-4 rounded-xl border border-border bg-muted/50 p-4 text-sm text-muted-foreground">
+        <p className="mt-4 max-w-xl rounded-xl border border-border bg-muted/50 p-4 text-left text-sm text-muted-foreground">
           <strong className="text-foreground">Résultat provisoire.</strong> Les règles définitives pour la déclaration{" "}
           {taxYear} (revenus de {taxYear! - 1}) ne sont pas encore publiées. Magifin les mettra à jour dès leur
           publication.
         </p>
       )}
       {missingParts.length > 0 && (
-        <div className="mt-4 rounded-xl border border-amber-500/40 bg-amber-500/5 p-4">
+        <div className="mt-4 w-full max-w-xl rounded-xl border border-amber-500/40 bg-amber-500/5 p-4 text-left">
           <p className="text-sm font-semibold text-foreground">Pas encore compris dans ce calcul</p>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
             {missingParts.map((part) => (
