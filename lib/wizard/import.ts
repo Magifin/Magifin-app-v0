@@ -19,9 +19,11 @@ export type AmountSlot = { person: "you" | "partner"; field: PersonFieldId } | {
 export interface ImportedAmount {
   label: string
   value: number
-  unit: "€" | "titres" | "nombre"
+  unit: "€" | "titres" | "nombre" | "jours"
   slot: AmountSlot
   stepId: string
+  /** Not on the tax form, so `value` is 0. The reason why Magifin asks for it. */
+  missing?: string
 }
 
 export interface ImportedAnswers {
@@ -84,6 +86,7 @@ export function reviewLines(
   const isSameYear = imported.filingYear === taxYear
   return imported.amounts.map((amount) => {
     const existing = started ? existingAmount(amount, started) : undefined
+    if (amount.missing) return { ...amount, current: existing }
     return isSameYear || isStable(amount)
       ? { ...amount, existing, current: amount.value }
       : {
@@ -118,7 +121,9 @@ export function confirmImport(
   changed: string[] = [],
   started: StartedSimulation | null = null,
 ) {
-  const lines = reviewed.map((line) => (line.isToConfirm ? { ...line, current: undefined } : line))
+  const lines = reviewed.map((line) =>
+    line.isToConfirm || (line.missing && !line.current) ? { ...line, current: undefined } : line,
+  )
   const choices = started && imported.filingYear !== taxYear ? withoutAnswered(imported.choices, started) : imported.choices
   const answers = withDefaultAnswers({
     ...started?.answers,

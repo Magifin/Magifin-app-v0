@@ -139,6 +139,24 @@ describe("turning the codes into answers", () => {
     expect(openSteps).not.toContain("children")
   })
 
+  it("asks the number of childcare days next to the cost", () => {
+    const imported = read([1001, "X"], [1003, "X"], [1030, "1"], [1250, "45.000,00"], [1384, "1.500,00"])
+    for (const year of [2026, 2027]) {
+      const withDays = (current: number | undefined) =>
+        reviewLines(imported, year).map((line) =>
+          line.missing ? { ...line, current } : { ...line, isToConfirm: false },
+        )
+      const filled = confirmImport(imported, year, withDays(120))
+      expect(filled.answers).toMatchObject({ childcareCost: 1500, childcareDays: 120 })
+      expect(filled.openSteps).not.toContain("childcare")
+      for (const nothing of [undefined, 0]) {
+        const { answers, openSteps } = confirmImport(imported, year, withDays(nothing))
+        expect(answers).toMatchObject({ childcareCost: 1500, childcareDays: 0 })
+        expect(openSteps).toContain("childcare")
+      }
+    }
+  })
+
   it("asks a parent whether another adult lives there", () => {
     const parent: [number, string][] = [[1001, "X"], [1030, "2"], [1250, "38.000,00"]]
     expect(accept(...parent).answers.householdSituation).toBeNull()

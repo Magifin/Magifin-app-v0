@@ -84,9 +84,11 @@ export function ReviewImport({ imported, started, onRestart }: ReviewImportProps
     router.push("/wizard")
   }
 
+  /** Changes every year, so an earlier document does not settle it */
+  const isOfYear = (line: ReviewLine) => !isSameYear && (line.previous !== undefined || line.missing !== undefined)
   const sections = [
-    { title: isSameYear ? "Vos montants" : "Est-ce toujours correct ?", lines: lines.filter((l) => l.previous === undefined) },
-    { title: `Vos montants de ${taxYear - 1}`, lines: lines.filter((l) => l.previous !== undefined) },
+    { title: isSameYear ? "Vos montants" : "Est-ce toujours correct ?", lines: lines.filter((l) => !isOfYear(l)) },
+    { title: `Vos montants de ${taxYear - 1}`, lines: lines.filter(isOfYear) },
   ].filter((section) => section.lines.length > 0)
 
   return (
@@ -203,7 +205,7 @@ export function ReviewImport({ imported, started, onRestart }: ReviewImportProps
                     data-to-confirm={line.isToConfirm || undefined}
                     className={cn(
                       "flex flex-wrap items-center justify-between gap-3 py-3",
-                      line.isToConfirm && "-mx-3 rounded-lg bg-amber-500/10 px-3",
+                      (line.isToConfirm || (line.missing && !line.current)) && "-mx-3 rounded-lg bg-amber-500/10 px-3",
                     )}
                   >
                     <div className="min-w-0 flex-1 basis-52">
@@ -221,6 +223,11 @@ export function ReviewImport({ imported, started, onRestart }: ReviewImportProps
                               Reprendre
                             </button>
                           )}
+                        </p>
+                      )}
+                      {line.missing && !line.current && (
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          <span className="font-medium text-foreground">À compléter.</span> {line.missing}
                         </p>
                       )}
                       {isIncomplete && line.isToConfirm && (
@@ -243,6 +250,7 @@ export function ReviewImport({ imported, started, onRestart }: ReviewImportProps
                       value={line.current}
                       onChange={(value) => change(line, value)}
                       unit={line.unit === "nombre" ? "" : line.unit}
+                      unitClassName="w-9"
                       integer={line.unit !== "€"}
                       aria-label={name}
                     />
@@ -251,10 +259,10 @@ export function ReviewImport({ imported, started, onRestart }: ReviewImportProps
                         Confirmer
                       </Button>
                     ) : (
-                      line.previous !== undefined && (
+                      isOfYear(line) && (
                         <span className="flex w-28 items-center justify-center gap-1 text-sm text-accent">
                           {line.current === undefined ? (
-                            <span className="text-muted-foreground">Plus tard</span>
+                            <span className="text-muted-foreground">{line.missing ? "" : "Plus tard"}</span>
                           ) : (
                             <>
                               <Check className="h-4 w-4" />
