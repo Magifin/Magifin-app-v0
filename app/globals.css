@@ -10,7 +10,7 @@
   --card-foreground: oklch(0.15 0.03 160);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.15 0.03 160);
-  --primary: oklch(0.43 0.088 164);
+  --primary: oklch(0.47 0.094 164);
   --primary-foreground: oklch(0.98 0.005 155);
   /* Large amounts: thin strokes look lighter than a filled button, so they are a bit darker */
   --amount: oklch(0.365 0.076 162);
@@ -31,9 +31,9 @@
   --chart-4: oklch(0.65 0.10 165);
   --chart-5: oklch(0.60 0.06 250);
   --radius: 0.875rem;
-  --sidebar: oklch(0.41 0.082 165);
-  --sidebar-glow: oklch(0.54 0.105 160);
-  --sidebar-glow-end: oklch(0.51 0.09 178);
+  --sidebar: oklch(0.47 0.094 164);
+  --sidebar-glow: oklch(0.55 0.106 160);
+  --sidebar-glow-end: oklch(0.535 0.093 175);
   --sidebar-foreground: oklch(0.99 0.005 155);
   --sidebar-primary: oklch(0.99 0.005 155);
   --sidebar-primary-foreground: oklch(0.38 0.08 164);
