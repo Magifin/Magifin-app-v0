@@ -144,12 +144,12 @@ export default function DocumentsPage() {
           <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-primary/20 bg-primary/5 p-6">
             <FileSearch className="h-8 w-8 shrink-0 text-primary" />
             <div className="min-w-0 flex-1 basis-56">
-              <p className="font-semibold text-foreground">Ajoutez une fiche, Magifin la lit pour vous</p>
+              <p className="font-semibold text-foreground">Ajoutez un document, Magifin le lit pour vous</p>
               <p className="mt-1 text-sm text-muted-foreground">
-                Un PDF ou une photo suffit. Vous vérifiez les montants, puis ils s&apos;ajoutent à votre simulation.
+                Votre déclaration MyMinfin ou une fiche annuelle. Vous vérifiez les montants, puis ils s&apos;ajoutent à votre simulation.
               </p>
             </div>
-            <Button onClick={() => setIsReaderOpen(true)}>Ajouter une fiche</Button>
+            <Button onClick={() => setIsReaderOpen(true)}>Ajouter un document</Button>
           </div>
 
         </div>
@@ -157,6 +157,34 @@ export default function DocumentsPage() {
 
       {(simulation || isEmpty) && (
         <div className="mb-10 flex flex-col gap-10">
+          <Section title="Votre déclaration" text="Celle que vous recevez, et celle que Magifin prépare avec vous.">
+            <Row
+              icon={FileUp}
+              name="Le PDF de MyMinfin"
+              text={
+                importedYear
+                  ? `Magifin a repris les montants de votre déclaration ${importedYear}.`
+                  : "Votre déclaration pré-remplie, à télécharger sur MyMinfin. Magifin en reprend les montants."
+              }
+            >
+              <Button variant="outline" size="sm" asChild>
+                <Link href={simulation ? buildImportUrl(simulation.id, "documents") : "/import"}>
+                  {importedYear ? "Remplacer le PDF" : "Ajouter le PDF"}
+                </Link>
+              </Button>
+            </Row>
+            {simulation && (
+              <Row
+                icon={ClipboardList}
+                name="Votre déclaration préparée par Magifin"
+                text="Chaque ligne à compléter dans MyMinfin, avec son code et son montant."
+              >
+                <Button variant="outline" size="sm" asChild>
+                  <Link href={buildFolderUrl(simulation.id, "remplir")}>Voir ma déclaration</Link>
+                </Button>
+              </Row>
+            )}
+          </Section>
           <Section title="Vos revenus" text="Les fiches reçues de votre employeur, de votre caisse ou de votre société.">
             {income.length > 0 ? (
               income.map(row)
@@ -186,34 +214,6 @@ export default function DocumentsPage() {
                 {simulation && "Rien à prévoir selon vos réponses. "}
                 Par exemple les factures de vos frais réels, un contrat de prêt ou un jugement de pension alimentaire.
               </Nothing>
-            )}
-          </Section>
-          <Section title="Votre déclaration" text="Celle que vous recevez, et celle que Magifin prépare avec vous.">
-            <Row
-              icon={FileUp}
-              name="Le PDF de MyMinfin"
-              text={
-                importedYear
-                  ? `Magifin a repris les montants de votre déclaration ${importedYear}.`
-                  : "Votre déclaration pré-remplie, à télécharger sur MyMinfin. Magifin en reprend les montants."
-              }
-            >
-              <Button variant="outline" size="sm" asChild>
-                <Link href={simulation ? buildImportUrl(simulation.id, "documents") : "/import"}>
-                  {importedYear ? "Remplacer le PDF" : "Ajouter le PDF"}
-                </Link>
-              </Button>
-            </Row>
-            {simulation && (
-              <Row
-                icon={ClipboardList}
-                name="Votre déclaration préparée par Magifin"
-                text="Chaque ligne à compléter dans MyMinfin, avec son code et son montant."
-              >
-                <Button variant="outline" size="sm" asChild>
-                  <Link href={buildFolderUrl(simulation.id, "remplir")}>Voir ma déclaration</Link>
-                </Button>
-              </Row>
             )}
           </Section>
           <Section

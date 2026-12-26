@@ -37,8 +37,14 @@ const after = (item: PlacedText, candidates: PlacedText[]) =>
 const PRINTED_CODE = /(?<![\d-])[12]\d{3}-\d{2}(?![\d-])/g
 const textOf = (pages: PlacedText[][]) => pages.flat().map((item) => item.text).join(" ")
 
-/** A tax return prints hundreds of codes, a certificate a few */
-export const isTaxReturn = (pages: PlacedText[][]) => new Set(textOf(pages).match(PRINTED_CODE)).size > 60
+/** A tax return prints hundreds of codes, a certificate a few. A short version of the return names its tax year. */
+export function isTaxReturn(pages: PlacedText[][]): boolean {
+  const text = textOf(pages)
+  const codes = new Set(text.match(PRINTED_CODE)).size
+  if (codes > 60) return true
+  const isOther = KIND.test(text) || /avertissement.extrait/i.test(text)
+  return codes >= 3 && !isOther && /exercice\s+d.imposition\s+20\d\d/i.test(text)
+}
 
 function readRows(pages: PlacedText[][], amounts: RegExp, toAmount: (text: string) => number): Omit<CertificateRow, "isSure">[] {
   return pages.flatMap((items) => {

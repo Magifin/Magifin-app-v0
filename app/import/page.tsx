@@ -10,6 +10,7 @@ import { ShowInMenu, ShowParentInMenu } from "@/components/dashboard/show-in-men
 import { ReviewImport } from "@/components/import/review-import"
 import { useAuth } from "@/lib/auth-context"
 import { requestJson } from "@/lib/request-json"
+import { takeTaxReturn } from "@/lib/tax-form/hand-over"
 import { buildFolderUrl, buildImportUrl, readImportOrigin, type ImportOrigin } from "@/lib/resume-url"
 import type { Simulation } from "@/lib/supabase/types"
 import { cn } from "@/lib/utils"
@@ -17,7 +18,7 @@ import { wizardStore } from "@/lib/wizard-store"
 import type { ImportedAnswers, StartedSimulation } from "@/lib/wizard/import"
 
 /** The simulation to complete, opened in the wizard so that it can be saved again */
-async function openSimulation(simulationId: string | null, from?: ImportOrigin): Promise<StartedSimulation> {
+async function openSimulation(simulationId: string | null): Promise<StartedSimulation> {
   if (simulationId) {
     const { simulation } = await requestJson<{ simulation: Simulation }>(`/api/simulations/${simulationId}`)
     const { wizard_answers: saved, tax_year, updated_at } = simulation
@@ -26,8 +27,6 @@ async function openSimulation(simulationId: string | null, from?: ImportOrigin):
       savedAt: updated_at,
       answers: { ...saved, taxYear: saved.taxYear ?? tax_year },
     })
-    // A refresh continues with the changes made since
-    window.history.replaceState(null, "", buildImportUrl(undefined, from))
   } else {
     wizardStore.hydrate()
   }
@@ -44,14 +43,24 @@ function ImportContent() {
   const [started, setStarted] = useState<StartedSimulation | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [imported, setImported] = useState<ImportedAnswers | null>(null)
+  const [chosenFile, setChosenFile] = useState<File | null>(null)
   const hasOpened = useRef(false)
+  const isLeaving = useRef(false)
 
   useEffect(() => {
     // The draft of another account is erased once the session is known
     if (!isUpdate || isLoading || hasOpened.current) return
     hasOpened.current = true
-    openSimulation(simulationId, from)
-      .then(setStarted)
+    const file = takeTaxReturn()
+    openSimulation(simulationId)
+      .then((opened) => {
+        // A refresh continues with the changes made since. A change of address would stop a click on "Retour".
+        if (simulationId && !isLeaving.current) {
+          window.history.replaceState(null, "", buildImportUrl(undefined, from))
+        }
+        setChosenFile(file)
+        setStarted(opened)
+      })
       .catch((e: Error) => setError(e.message))
   }, [isUpdate, isLoading, simulationId, from])
 
@@ -70,6 +79,7 @@ function ImportContent() {
 
   const show = (next: ImportedAnswers | null) => {
     setImported(next)
+    setChosenFile(null)
     window.scrollTo(0, 0)
   }
 
@@ -84,6 +94,9 @@ function ImportContent() {
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-2">
           <Link
             href={back.href}
+            onClick={() => {
+              isLeaving.current = true
+            }}
             className="flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -104,7 +117,7 @@ function ImportContent() {
         ) : imported ? (
           <ReviewImport imported={imported} started={started} onRestart={() => show(null)} />
         ) : (
-          <ChooseDocument onRead={show} isStarted={isUpdate} />
+          <ChooseDocument onRead={show} isStarted={isUpdate} file={chosenFile} />
         )}
       </main>
     </div>

@@ -82,12 +82,12 @@ export async function readTaxFormPdf(file: File): Promise<TaxFormContent> {
 }
 
 const NOT_A_CERTIFICATE =
-  "Ce document n'est pas une fiche fiscale. Son titre contient normalement « 281 », par exemple 281.10 pour un salaire. Une fiche de paie du mois ne suffit pas."
+  "Magifin n'a reconnu ni une fiche fiscale, ni une déclaration. Le titre d'une fiche contient « 281 », par exemple 281.10 pour un salaire. Une fiche de paie du mois ne suffit pas."
 
 /** A tax return was chosen where a certificate is expected */
 export class TaxReturnError extends TaxFormError {
   constructor() {
-    super("Ce document est une déclaration, pas une fiche fiscale. Magifin la lit sur une autre page.")
+    super("Ce document est une déclaration, pas une fiche fiscale.")
   }
 }
 

@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { AlertCircle, CheckCircle2, ExternalLink, Loader2, ShieldCheck } from "lucide-react"
 import { PdfDropzone } from "@/components/documents/pdf-dropzone"
 import { Button } from "@/components/ui/button"
@@ -14,6 +15,7 @@ import { getIncompleteItems } from "@/lib/optimisations"
 import { requestJson } from "@/lib/request-json"
 import { buildFolderUrl, buildImportUrl, buildResumeUrl } from "@/lib/resume-url"
 import type { Simulation } from "@/lib/supabase/types"
+import { handOverTaxReturn } from "@/lib/tax-form/hand-over"
 import { readCertificateFile, TaxReturnError } from "@/lib/tax-form/read-pdf"
 import { wizardStore } from "@/lib/wizard-store"
 import { isCouple, withDefaultAnswers } from "@/lib/wizard/answers"
@@ -85,13 +87,17 @@ interface CertificateDialogProps {
   onKeep: (file: File, category: DocumentCategory, year: number | null) => Promise<void>
 }
 
-/** Reads one tax certificate, shows its amounts, and adds them to the simulation after a check */
+/**
+ * Reads one tax certificate, shows its amounts, and adds them to the simulation after a check.
+ * A tax return continues on its own page, which has more to check.
+ */
 export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: CertificateDialogProps) {
+  const router = useRouter()
   const [file, setFile] = useState<File | null>(null)
   /** Amounts that were not found, or not read with certainty */
   const [toComplete, setToComplete] = useState<Set<string>>(new Set())
   const [isScan, setIsScan] = useState(false)
-  const [isTaxReturn, setIsTaxReturn] = useState(false)
+  const [isLeaving, setIsLeaving] = useState(false)
   const [isKept, setIsKept] = useState(false)
   const [certificate, setCertificate] = useState<Certificate | null>(null)
   const [owner, setOwner] = useState<CertificateOwner | null>(null)
@@ -118,11 +124,17 @@ export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: Cert
 
   const read = (chosen: File) =>
     run(async () => {
-      setIsTaxReturn(false)
-      const { content, isScan: isImage } = await readCertificateFile(chosen).catch((e) => {
-        setIsTaxReturn(e instanceof TaxReturnError)
+      const reading = await readCertificateFile(chosen).catch((e) => {
+        if (e instanceof TaxReturnError) return null
         throw e
       })
+      if (!reading) {
+        setIsLeaving(true)
+        handOverTaxReturn(chosen)
+        router.push(buildImportUrl(simulation.id, "documents"))
+        return
+      }
+      const { content, isScan: isImage } = reading
       const read = await requestJson<Certificate>("/api/certificate", "POST", content)
       setCertificate(read)
       setToComplete(new Set(read.amounts.filter((amount) => amount.value === null).map((amount) => amount.id)))
@@ -284,21 +296,16 @@ export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: Cert
         ) : !certificate ? (
           <>
             <DialogHeader>
-              <DialogTitle>Ajouter une fiche</DialogTitle>
+              <DialogTitle>Ajouter un document</DialogTitle>
               <DialogDescription>
-                Choisissez la fiche annuelle, en PDF ou en photo : salaire (281.10), pension (281.11), mutuelle (281.12), chômage
-                (281.13), indemnités, dirigeant (281.20) ou épargne pension (281.60).
+                Votre déclaration MyMinfin en PDF, ou une fiche annuelle en PDF ou en photo : salaire (281.10), pension
+                (281.11), mutuelle (281.12), chômage (281.13), indemnités, dirigeant (281.20) ou épargne pension (281.60).
               </DialogDescription>
             </DialogHeader>
-            <PdfDropzone label="Votre fiche annuelle" isReading={isBusy} onFile={read} withPhotos />
+            <PdfDropzone label="Votre déclaration ou votre fiche annuelle" isReading={isBusy || isLeaving} onFile={read} withPhotos />
             {failure}
             {error && (
               <p className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
-                {isTaxReturn && (
-                  <Link href={buildImportUrl(simulation.id, "documents")} className={LINK}>
-                    Ajouter ma déclaration
-                  </Link>
-                )}
                 <Link href={buildResumeUrl("revenu", simulation.id)} className={LINK}>
                   Indiquer les montants moi-même
                 </Link>
@@ -306,8 +313,8 @@ export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: Cert
             )}
             <p className="flex items-start gap-2 text-sm text-muted-foreground">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-              La lecture se fait sur votre appareil. Seuls les montants, le type de fiche et l&apos;année sont envoyés à
-              Magifin.
+              La lecture se fait sur votre appareil. Seuls les montants, les cases cochées, le type de document et
+              l&apos;année sont envoyés à Magifin.
             </p>
             <p className="text-sm text-muted-foreground">
               Vos fiches sont aussi sur{" "}

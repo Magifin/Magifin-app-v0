@@ -75,6 +75,15 @@ describe("reading a tax certificate", () => {
     expect(isTaxReturn([salary])).toBe(false)
   })
 
+  it("recognises a short tax return by its tax year", () => {
+    const title: [string, number][] = [["Exercice d'imposition 2026 - Revenus de l'année 2025", 100]]
+    const codes = ["1030-37", "1250-11", "1286-72"].map((code): [string, number][] => [[code, 40]])
+    expect(isTaxReturn([page(title, ...codes)])).toBe(true)
+    expect(isTaxReturn([page(title)])).toBe(false)
+    expect(isTaxReturn([page(heading("10"), title, ...codes)])).toBe(false)
+    expect(isTaxReturn([page([["Avertissement-extrait de rôle", 100]], title, ...codes)])).toBe(false)
+  })
+
   it("reports amounts without a question", () => {
     const certificate = read(
       page(heading("20"), [["400", 40], ["60.000,00", 200]], [["407", 40], ["10.000,00", 200]], [["402", 40], ["500,00", 200]]),

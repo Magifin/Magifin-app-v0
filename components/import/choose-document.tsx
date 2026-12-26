@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { ExternalLink, ShieldCheck } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -37,10 +37,12 @@ interface ChooseDocumentProps {
   onRead: (imported: ImportedAnswers) => void
   /** The document completes a simulation that already has answers */
   isStarted: boolean
+  /** Already chosen on another page */
+  file: File | null
 }
 
-export function ChooseDocument({ onRead, isStarted }: ChooseDocumentProps) {
-  const [isReading, setIsReading] = useState(false)
+export function ChooseDocument({ onRead, isStarted, file }: ChooseDocumentProps) {
+  const [isReading, setIsReading] = useState(file !== null)
   const [error, setError] = useState<string | null>(null)
 
   const read = async (file: File) => {
@@ -54,6 +56,13 @@ export function ChooseDocument({ onRead, isStarted }: ChooseDocumentProps) {
       setIsReading(false)
     }
   }
+
+  const hasRead = useRef(false)
+  useEffect(() => {
+    if (!file || hasRead.current) return
+    hasRead.current = true
+    read(file)
+  })
 
   return (
     <div>
