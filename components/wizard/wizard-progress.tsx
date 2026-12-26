@@ -28,7 +28,7 @@ export function WizardProgress({
   }
 
   return (
-    <div className="mx-auto mt-5 w-full max-w-5xl px-4 sm:px-6">
+    <div className="mx-auto mt-5 w-full max-w-6xl px-4 sm:px-6">
       <div className="rounded-3xl border border-border bg-card px-5 py-5 shadow-sm">
         {/* Progress bar */}
         <div className="mb-4 h-1.5 w-full overflow-hidden rounded-full bg-muted">
@@ -60,7 +60,7 @@ export function WizardProgress({
               >
                 <div
                   className={cn(
-                    "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-medium transition-colors",
+                    "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-medium transition-colors",
                     isCurrent && "ring-2 ring-primary ring-offset-2 ring-offset-card",
                     isCompleted
                       ? "bg-primary text-primary-foreground"
@@ -75,8 +75,10 @@ export function WizardProgress({
                 </div>
                 <span
                   className={cn(
-                    "text-center text-[11px] leading-tight text-foreground",
-                    isCurrent ? "font-bold" : "hidden font-medium lg:inline",
+                    "text-center leading-tight text-foreground",
+                    // Long questionnaires have less room for each name
+                    steps.length > 13 ? "text-[11px]" : "text-xs min-[1360px]:text-[13px]",
+                    isCurrent ? "font-bold text-primary" : "hidden font-medium lg:inline",
                   )}
                 >
                   {step.shortTitle}

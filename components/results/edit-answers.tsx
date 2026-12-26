@@ -33,7 +33,7 @@ export function EditAnswers({ answers, simulationId }: EditAnswersProps) {
         ))}
       </div>
       <Link
-        href={buildImportUrl(simulationId)}
+        href={buildImportUrl(simulationId, simulationId ? "folder" : undefined)}
         className="mt-4 inline-flex items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline"
       >
         <FileUp className="h-4 w-4" />

@@ -274,7 +274,7 @@ export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: Cert
                   setCertificate(null)
                 }}
               >
-                Lire une autre fiche
+                Ajouter une autre fiche
               </Button>
               <Button asChild>
                 <Link href={buildFolderUrl(simulation.id)}>Voir mes résultats</Link>
@@ -284,19 +284,19 @@ export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: Cert
         ) : !certificate ? (
           <>
             <DialogHeader>
-              <DialogTitle>Lire une fiche fiscale</DialogTitle>
+              <DialogTitle>Ajouter une fiche</DialogTitle>
               <DialogDescription>
                 Choisissez la fiche annuelle, en PDF ou en photo : salaire (281.10), pension (281.11), mutuelle (281.12), chômage
                 (281.13), indemnités, dirigeant (281.20) ou épargne pension (281.60).
               </DialogDescription>
             </DialogHeader>
-            <PdfDropzone label="Votre fiche fiscale" isReading={isBusy} onFile={read} withPhotos />
+            <PdfDropzone label="Votre fiche annuelle" isReading={isBusy} onFile={read} withPhotos />
             {failure}
             {error && (
               <p className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
                 {isTaxReturn && (
-                  <Link href={buildImportUrl(simulation.id)} className={LINK}>
-                    Lire ma déclaration
+                  <Link href={buildImportUrl(simulation.id, "documents")} className={LINK}>
+                    Ajouter ma déclaration
                   </Link>
                 )}
                 <Link href={buildResumeUrl("revenu", simulation.id)} className={LINK}>

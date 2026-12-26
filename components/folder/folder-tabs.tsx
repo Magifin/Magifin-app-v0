@@ -17,9 +17,9 @@ import type { WizardAnswers } from "@/lib/wizard-store"
 const TABS: { id: FolderTab; label: string }[] = [
   { id: "resume", label: "Résultats" },
   { id: "avantages", label: "Avantages" },
-  { id: "documents", label: "Documents" },
-  { id: "remplir", label: "Remplir" },
   { id: "calcul", label: "Calcul" },
+  { id: "documents", label: "Documents" },
+  { id: "remplir", label: "Déclarer" },
 ]
 
 interface FolderTabsProps {
@@ -46,7 +46,7 @@ export function FolderTabs({ simulationId, answers, result, report, mapping }: F
       />
     ),
     avantages: <AdvantagesTab {...{ answers, result, report, simulationId }} />,
-    documents: <DocumentsTab documents={documents} simulationId={simulationId} />,
+    documents: <DocumentsTab documents={documents} simulationId={simulationId} onOpenTab={openTab} />,
     remplir: (
       <FilingTab
         guide={report.guide}

@@ -11,11 +11,13 @@ interface MenuPlace {
   /** The year of the list that is shown */
   listYear: number | null
   simulation: OpenSimulation | null
+  /** Address of the menu item that the open page belongs to, when that is another page */
+  parentPage: string | null
   /** Every year with a saved simulation, the newest first */
   years: number[]
 }
 
-const START: MenuPlace = { listYear: null, simulation: null, years: [] }
+const START: MenuPlace = { listYear: null, simulation: null, parentPage: null, years: [] }
 let place = START
 const listeners = new Set<() => void>()
 /** Simulations seen on this visit, so the menu does not wait when someone changes their answers */
@@ -33,6 +35,7 @@ export function setOpenSimulation(simulation: OpenSimulation | null) {
 }
 
 export const setListYear = (listYear: number | null) => update({ listYear })
+export const setParentPage = (parentPage: string | null) => update({ parentPage })
 export const setMenuYears = (years: number[]) => update({ years })
 export const getKnownSimulation = (id: string) => known.get(id)
 

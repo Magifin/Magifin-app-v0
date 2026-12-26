@@ -58,11 +58,11 @@ export function ChooseDocument({ onRead, isStarted }: ChooseDocumentProps) {
   return (
     <div>
       <h1 className="font-[family-name:var(--font-heading)] text-2xl font-bold text-foreground sm:text-3xl">
-        {isStarted ? "Ajoutez votre déclaration à votre simulation" : "Commencez avec votre déclaration"}
+        {isStarted ? "Ajoutez votre déclaration MyMinfin" : "Commencez avec votre déclaration"}
       </h1>
       <p className="mt-2 text-muted-foreground">
         {isStarted
-          ? "Magifin lit les montants et vous les vérifiez. Ils remplacent vos réponses, et tout le reste est gardé."
+          ? "Téléchargez le PDF sur MyMinfin, puis déposez-le ici. Magifin reprend les montants, vous les vérifiez, et vos autres réponses sont gardées."
           : "Magifin lit les montants, vous les vérifiez, puis vous répondez seulement aux questions qui restent."}
       </p>
 

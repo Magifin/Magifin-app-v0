@@ -6,17 +6,18 @@ import { useSearchParams } from "next/navigation"
 import { ArrowLeft } from "lucide-react"
 import { AccountDropdown } from "@/components/account-dropdown"
 import { ChooseDocument } from "@/components/import/choose-document"
-import { ShowInMenu } from "@/components/dashboard/show-in-menu"
+import { ShowInMenu, ShowParentInMenu } from "@/components/dashboard/show-in-menu"
 import { ReviewImport } from "@/components/import/review-import"
 import { useAuth } from "@/lib/auth-context"
 import { requestJson } from "@/lib/request-json"
+import { buildFolderUrl, buildImportUrl, readImportOrigin, type ImportOrigin } from "@/lib/resume-url"
 import type { Simulation } from "@/lib/supabase/types"
 import { cn } from "@/lib/utils"
 import { wizardStore } from "@/lib/wizard-store"
 import type { ImportedAnswers, StartedSimulation } from "@/lib/wizard/import"
 
 /** The simulation to complete, opened in the wizard so that it can be saved again */
-async function openSimulation(simulationId: string | null): Promise<StartedSimulation> {
+async function openSimulation(simulationId: string | null, from?: ImportOrigin): Promise<StartedSimulation> {
   if (simulationId) {
     const { simulation } = await requestJson<{ simulation: Simulation }>(`/api/simulations/${simulationId}`)
     const { wizard_answers: saved, tax_year, updated_at } = simulation
@@ -26,7 +27,7 @@ async function openSimulation(simulationId: string | null): Promise<StartedSimul
       answers: { ...saved, taxYear: saved.taxYear ?? tax_year },
     })
     // A refresh continues with the changes made since
-    window.history.replaceState(null, "", "/import?current=true")
+    window.history.replaceState(null, "", buildImportUrl(undefined, from))
   } else {
     wizardStore.hydrate()
   }
@@ -39,6 +40,7 @@ function ImportContent() {
   const searchParams = useSearchParams()
   const [simulationId] = useState(searchParams.get("simulationId"))
   const [isUpdate] = useState(simulationId !== null || searchParams.get("current") === "true")
+  const [from] = useState(readImportOrigin(searchParams.get("from")))
   const [started, setStarted] = useState<StartedSimulation | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [imported, setImported] = useState<ImportedAnswers | null>(null)
@@ -48,12 +50,23 @@ function ImportContent() {
     // The draft of another account is erased once the session is known
     if (!isUpdate || isLoading || hasOpened.current) return
     hasOpened.current = true
-    openSimulation(simulationId)
+    openSimulation(simulationId, from)
       .then(setStarted)
       .catch((e: Error) => setError(e.message))
-  }, [isUpdate, isLoading, simulationId])
+  }, [isUpdate, isLoading, simulationId, from])
 
   const editingId = started ? wizardStore.getSnapshot().editingSimulationId : simulationId
+
+  const back =
+    from === "documents"
+      ? { href: "/dashboard/documents", label: "Retour à mes documents" }
+      : from === "folder" && editingId
+        ? { href: buildFolderUrl(editingId), label: "Retour à ma déclaration" }
+        : isUpdate
+          ? { href: "/wizard", label: "Retour à mes réponses" }
+          : user
+            ? { href: "/dashboard/simulations", label: "Toutes mes simulations" }
+            : { href: "/", label: "Retour" }
 
   const show = (next: ImportedAnswers | null) => {
     setImported(next)
@@ -62,15 +75,19 @@ function ImportContent() {
 
   return (
     <div className="min-h-screen bg-background">
-      <ShowInMenu simulationId={editingId} />
+      {from === "documents" ? (
+        <ShowParentInMenu href="/dashboard/documents" />
+      ) : (
+        <ShowInMenu simulationId={editingId} />
+      )}
       <header className={cn("px-4 sm:px-6", user ? "pt-6 lg:pt-8" : "border-b border-border/50 py-4")}>
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-2">
           <Link
-            href={isUpdate ? "/wizard" : user ? "/dashboard/simulations" : "/"}
+            href={back.href}
             className="flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="h-4 w-4" />
-            {isUpdate ? "Retour à mes réponses" : user ? "Toutes mes simulations" : "Retour"}
+            {back.label}
           </Link>
           <div className="hidden lg:block">
             <AccountDropdown />

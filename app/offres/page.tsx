@@ -101,7 +101,7 @@ export default async function OffersPage({ searchParams }: { searchParams: Promi
               )}
             >
               <h2 className="font-semibold text-card-foreground">{name}</h2>
-              <p className="mt-3 font-[family-name:var(--font-heading)] text-3xl font-bold text-primary">{price}</p>
+              <p className="mt-3 font-[family-name:var(--font-heading)] text-3xl font-bold text-amount">{price}</p>
               <p className="mt-1 text-sm text-muted-foreground">{period}</p>
               <ul className="mt-6 mb-8 space-y-3">
                 {features.map((feature) => (

@@ -12,6 +12,8 @@
   --popover-foreground: oklch(0.15 0.03 160);
   --primary: oklch(0.43 0.088 164);
   --primary-foreground: oklch(0.98 0.005 155);
+  /* Large amounts: thin strokes look lighter than a filled button, so they are a bit darker */
+  --amount: oklch(0.365 0.076 162);
   --secondary: oklch(0.95 0.01 155);
   --secondary-foreground: oklch(0.20 0.04 160);
   --muted: oklch(0.94 0.008 155);
@@ -29,8 +31,8 @@
   --chart-4: oklch(0.65 0.10 165);
   --chart-5: oklch(0.60 0.06 250);
   --radius: 0.875rem;
-  --sidebar: oklch(0.50 0.095 163);
-  --sidebar-end: oklch(0.38 0.08 166);
+  --sidebar: oklch(0.38 0.08 166);
+  --sidebar-end: oklch(0.50 0.095 163);
   --sidebar-foreground: oklch(0.99 0.005 155);
   --sidebar-primary: oklch(0.99 0.005 155);
   --sidebar-primary-foreground: oklch(0.38 0.08 164);
@@ -52,6 +54,7 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-amount: var(--amount);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);

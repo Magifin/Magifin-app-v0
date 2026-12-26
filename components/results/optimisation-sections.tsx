@@ -34,7 +34,7 @@ function Section({ title, subtitle, total, defaultOpen = true, children }: Secti
           {subtitle && <span className="mt-1 block text-xs text-muted-foreground">{subtitle}</span>}
         </span>
         <span className="flex shrink-0 items-center gap-3">
-          {total && <span className="text-sm font-semibold text-primary">{total}</span>}
+          {total && <span className="text-sm font-semibold text-amount">{total}</span>}
           <ChevronDown
             className={cn("h-4 w-4 text-foreground/60 transition-transform", !open && "-rotate-90")}
           />

@@ -23,7 +23,14 @@ export function buildFolderUrl(simulationId: string, tab?: FolderTab): string {
   return `/dashboard/simulations/${encodeURIComponent(simulationId)}${tab ? `?tab=${tab}` : ""}`
 }
 
+const IMPORT_ORIGINS = ["documents", "folder"] as const
+/** The page that opened the import, to go back to. Without it, that is the questionnaire. */
+export type ImportOrigin = (typeof IMPORT_ORIGINS)[number]
+export const readImportOrigin = (value: unknown) => IMPORT_ORIGINS.find((origin) => origin === value)
+
 /** Adds a tax return to a saved simulation, or to the draft in this browser */
-export function buildImportUrl(simulationId?: string): string {
-  return simulationId ? `/import?simulationId=${encodeURIComponent(simulationId)}` : "/import?current=true"
+export function buildImportUrl(simulationId?: string, from?: ImportOrigin): string {
+  const params = new URLSearchParams(simulationId ? { simulationId } : { current: "true" })
+  if (from) params.set("from", from)
+  return `/import?${params}`
 }

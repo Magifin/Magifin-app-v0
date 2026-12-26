@@ -2,7 +2,7 @@
 
 import { useEffect } from "react"
 import { useAuth } from "@/lib/auth-context"
-import { getKnownSimulation, setOpenSimulation } from "@/lib/open-simulation"
+import { getKnownSimulation, setOpenSimulation, setParentPage } from "@/lib/open-simulation"
 import { requestJson } from "@/lib/request-json"
 import type { Simulation } from "@/lib/supabase/types"
 
@@ -31,5 +31,14 @@ export function ShowInMenu({ simulationId }: { simulationId: string | null }) {
     }
   }, [isSignedIn, simulationId])
 
+  return null
+}
+
+/** Keeps a menu item selected on a page that was opened from it */
+export function ShowParentInMenu({ href }: { href: string }) {
+  useEffect(() => {
+    setParentPage(href)
+    return () => setParentPage(null)
+  }, [href])
   return null
 }

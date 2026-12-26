@@ -217,4 +217,25 @@ describe("documents page", () => {
     const answers = withDefaultAnswers({ status: "Independant", householdSituation: "Isole", you: { directorPay: 60_000 } })
     expect(getNeededDocuments(answers).map((d) => d.id)).toEqual(["director"])
   })
+
+  it("says where the amount of each paper comes from", () => {
+    const stateOf = (saved: Parameters<typeof withDefaultAnswers>[0]) =>
+      getNeededDocuments(withDefaultAnswers({ status: "Salarie", householdSituation: "Isole", ...saved })).map((d) => d.state)
+    const typed = { annualGrossIncome: 45_000, taxesAlreadyPaid: 12_000 }
+    expect(stateOf({})).toEqual(["missing"])
+    expect(stateOf(typed)).toEqual(["typed"])
+    expect(stateOf({ ...typed, documentSteps: ["revenu"] })).toEqual(["return"])
+    expect(stateOf({ ...typed, documentSteps: ["revenu"], readCertificates: ["salary"] })).toEqual(["certificate"])
+    // Two papers of one question: only one of them has to be in the tax return
+    const two = { ...typed, you: { pension: 9_000, dividendTaxWithheld: 120 }, documentSteps: ["otherIncome"] }
+    expect(stateOf(two)).toEqual(["typed", "filled", "filled"])
+  })
+
+  it("remembers which certificates were read", () => {
+    const amounts = [{ id: "salary" as const, label: "", value: 30_000, candidates: [] }]
+    const read = addCertificate(withDefaultAnswers({ status: "Salarie", householdSituation: "Isole" }), amounts, "you", "add")
+    expect(read.readCertificates).toEqual(["salary"])
+    expect(readAnswers(read)?.readCertificates).toEqual(["salary"])
+    expect(readAnswers({ ...read, readCertificates: ["salary", "evil"] })?.readCertificates).toEqual(["salary"])
+  })
 })

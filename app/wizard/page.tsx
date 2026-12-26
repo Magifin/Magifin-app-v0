@@ -468,7 +468,7 @@ function WizardContent() {
     <div className="flex min-h-screen flex-col bg-background">
       <ShowInMenu simulationId={editingSimulationId} />
       {authUser ? (
-        <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 px-4 pt-6 sm:px-6 lg:pt-8">
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 pt-6 sm:px-6 lg:pt-8">
           <Link
             href={editingSimulationId ? buildFolderUrl(editingSimulationId) : "/dashboard/simulations"}
             className="flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"

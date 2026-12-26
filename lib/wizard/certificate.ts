@@ -24,6 +24,17 @@ export interface Certificate {
   notRead: number[]
 }
 
+/** What a certificate that Magifin can read is about */
+export const CERTIFICATE_IDS: PersonFieldId[] = [
+  "salary",
+  "pension",
+  "unemployment",
+  "sickness",
+  "otherReplacement",
+  "directorPay",
+  "pensionSavings",
+]
+
 export type CertificateOwner = "you" | "partner"
 /** Two employers give two certificates, which are added up */
 export type CertificateMode = "replace" | "add"
@@ -91,5 +102,6 @@ export function addCertificate(
     next.householdSituation = "CoupleDeuxRevenus"
   }
   next.noIncome = false
+  next.readCertificates = CERTIFICATE_IDS.filter((id) => has(id) || answers.readCertificates.includes(id))
   return next
 }

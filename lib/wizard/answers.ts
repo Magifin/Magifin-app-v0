@@ -97,6 +97,8 @@ export interface WizardAnswers {
   importedSteps: string[]
   /** Questions whose answer really comes from that document */
   documentSteps: string[]
+  /** Income or saving of each tax certificate that Magifin read, such as "salary" */
+  readCertificates: string[]
 }
 
 /** Married or legal cohabitants */
@@ -264,6 +266,7 @@ export const defaultAnswers: WizardAnswers = {
   importedYear: null,
   importedSteps: [],
   documentSteps: [],
+  readCertificates: [],
 }
 
 /** Simulations saved before a question existed do not have its answer */

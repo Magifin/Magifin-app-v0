@@ -9,7 +9,6 @@ import { setMenuYears, useMenuPlace } from "@/lib/open-simulation"
 import { requestJson } from "@/lib/request-json"
 import { buildFolderUrl, buildSimulationsUrl } from "@/lib/resume-url"
 import {
-  Home,
   LayoutDashboard,
   Calculator,
   FileText,
@@ -21,7 +20,6 @@ import {
 } from "lucide-react"
 
 const SIMULATIONS = "/dashboard/simulations"
-const HOME = { label: "Accueil", href: "/", icon: Home }
 
 const NAV_GROUPS = [
   {
@@ -43,7 +41,7 @@ const NAV_GROUPS = [
 ]
 
 const activeClass = "bg-sidebar-accent font-semibold text-sidebar-accent-foreground shadow-sm"
-const idleClass = "font-medium text-sidebar-foreground/80 hover:bg-sidebar-foreground/10 hover:text-sidebar-foreground"
+const idleClass = "font-medium text-sidebar-foreground/90 hover:bg-sidebar-foreground/10 hover:text-sidebar-foreground"
 
 type NavLinkProps = (typeof NAV_GROUPS)[number]["items"][number] & {
   isActive: boolean
@@ -113,7 +111,7 @@ function SimulationYears({ place: { listYear, simulation, years } }: { place: Re
 export function DashboardSidebar() {
   const pathname = usePathname()
   const place = useMenuPlace()
-  const { listYear, simulation } = place
+  const { listYear, simulation, parentPage } = place
   const isInSimulations = pathname === SIMULATIONS || simulation !== null
   const { user: authUser, profile, signOut, isSigningOut, signOutError, isLoading: authLoading } = useAuth()
   const [authInitialized, setAuthInitialized] = useState(false)
@@ -157,7 +155,7 @@ export function DashboardSidebar() {
   return (
     <aside className="sticky top-3 my-3 ml-3 hidden h-[calc(100vh-1.5rem)] w-64 shrink-0 overflow-hidden rounded-3xl bg-linear-to-b from-sidebar to-sidebar-end shadow-lg lg:flex lg:flex-col">
       {/* Logo */}
-      <Link href="/" className="px-6 pt-7 pb-5 text-center transition-opacity hover:opacity-80">
+      <Link href="/dashboard" className="px-6 pt-7 pb-5 text-center transition-opacity hover:opacity-80">
         <span className="font-[family-name:var(--font-heading)] text-2xl font-bold tracking-tight text-sidebar-foreground">
           Magifin
         </span>
@@ -165,16 +163,17 @@ export function DashboardSidebar() {
 
       {/* Navigation */}
       <nav className="flex flex-1 flex-col gap-6 overflow-y-auto px-3 py-3">
-        <NavLink {...HOME} isActive={false} />
         {NAV_GROUPS.map(({ title, items }) => (
           <div key={title} className="flex flex-col gap-1">
-            <p className="px-3 pb-1 text-xs font-medium text-sidebar-foreground/70">{title}</p>
+            <p className="px-3 pb-1 text-xs font-medium text-sidebar-foreground/85">{title}</p>
             {items.map((item) => (
               <Fragment key={item.href}>
                 <NavLink
                   {...item}
                   // The year below it is then the place that is open
-                  isActive={pathname === item.href && (item.href !== SIMULATIONS || listYear === null)}
+                  isActive={
+                    parentPage === item.href || (pathname === item.href && (item.href !== SIMULATIONS || listYear === null))
+                  }
                   isOpen={item.href === SIMULATIONS ? isInSimulations : undefined}
                 />
                 {item.href === SIMULATIONS && isInSimulations && <SimulationYears place={place} />}

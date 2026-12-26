@@ -2,19 +2,19 @@
 
 import { useState, type ReactNode } from "react"
 import Link from "next/link"
-import { AlertCircle, CheckCircle2, FileSearch, FileText, Folder, Landmark, ShieldCheck } from "lucide-react"
+import { ClipboardList, FileSearch, FileText, FileUp, Folder, Landmark, ShieldCheck } from "lucide-react"
 import { AdvantageHints } from "@/components/documents/advantage-hints"
 import { CertificateDialog } from "@/components/documents/certificate-dialog"
+import { DocumentStatus } from "@/components/documents/document-status"
 import { MyFiles } from "@/components/documents/my-files"
 import { DashboardHeader } from "@/components/dashboard/header"
 import { Button } from "@/components/ui/button"
 import { getNeededDocuments, getProofs, type NeededDocument } from "@/lib/dashboard-items"
 import { getDefaultTaxYear } from "@/lib/fiscal/tax-year"
 import { formatDeclarationYear } from "@/lib/format-declaration-year"
-import { buildImportUrl, buildResumeUrl } from "@/lib/resume-url"
+import { buildFolderUrl, buildImportUrl, buildResumeUrl } from "@/lib/resume-url"
 import { useCurrentSimulation } from "@/lib/use-current-simulation"
 import { useDocuments } from "@/lib/use-documents"
-import { cn } from "@/lib/utils"
 
 /** Useful for everyone, whatever the answers */
 const OFFICIAL_DOCUMENTS = [
@@ -76,41 +76,34 @@ export default function DocumentsPage() {
   const documents = simulation ? getNeededDocuments(simulation.wizard_answers) : []
   const proofs = simulation ? getProofs(simulation.wizard_answers) : []
 
+  const importedYear = simulation?.wizard_answers.importedYear
+
   const isEmpty = !loading && !failed && !simulation
 
-  const row = (doc: NeededDocument) => {
-    const Icon = doc.filledIn ? CheckCircle2 : AlertCircle
-    return (
-      <Row key={doc.id} icon={FileText} name={doc.name} text={doc.category}>
-        <span
-          className={cn(
-            "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium",
-            doc.filledIn ? "bg-accent/10 text-accent" : "bg-destructive/10 text-destructive",
-          )}
-        >
-          <Icon className="h-3 w-3" />
-          {doc.filledIn ? "Montant déjà rempli" : "Montant manquant"}
-        </span>
-        <div className="flex gap-2">
-          {doc.isReadable && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setIsReaderOpen(true)}
-              aria-label={`Lire la fiche : ${doc.name}`}
-            >
-              Lire la fiche
-            </Button>
-          )}
-          {!doc.filledIn && (
-            <Button variant="outline" size="sm" asChild>
-              <Link href={buildResumeUrl(doc.stepId, simulation?.id)}>Compléter</Link>
-            </Button>
-          )}
-        </div>
-      </Row>
-    )
-  }
+  const row = (doc: NeededDocument) => (
+    <Row key={doc.id} icon={FileText} name={doc.name} text={doc.category}>
+      <DocumentStatus state={doc.state} />
+      <div className="flex flex-wrap gap-2">
+        {doc.isReadable && (
+          <Button
+            variant={doc.state === "missing" ? "default" : "outline"}
+            size="sm"
+            onClick={() => setIsReaderOpen(true)}
+            aria-label={`Ajouter la fiche : ${doc.name}`}
+          >
+            {doc.state === "certificate" ? "Ajouter une autre fiche" : "Ajouter la fiche"}
+          </Button>
+        )}
+        {doc.state === "missing" && (
+          <Button variant="outline" size="sm" asChild>
+            <Link href={buildResumeUrl(doc.stepId, simulation?.id)} aria-label={`Saisir le montant : ${doc.name}`}>
+              Saisir le montant
+            </Link>
+          </Button>
+        )}
+      </div>
+    </Row>
+  )
   const income = documents.filter((doc) => doc.group === "income")
   const advantages = documents.filter((doc) => doc.group === "advantage")
 
@@ -151,12 +144,12 @@ export default function DocumentsPage() {
           <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-primary/20 bg-primary/5 p-6">
             <FileSearch className="h-8 w-8 shrink-0 text-primary" />
             <div className="min-w-0 flex-1 basis-56">
-              <p className="font-semibold text-foreground">Ne recopiez pas vos fiches fiscales</p>
+              <p className="font-semibold text-foreground">Ajoutez une fiche, Magifin la lit pour vous</p>
               <p className="mt-1 text-sm text-muted-foreground">
-                Magifin lit les montants dans votre PDF ou votre photo. Vous les vérifiez, puis ils s&apos;ajoutent à votre simulation.
+                Un PDF ou une photo suffit. Vous vérifiez les montants, puis ils s&apos;ajoutent à votre simulation.
               </p>
             </div>
-            <Button onClick={() => setIsReaderOpen(true)}>Lire une fiche</Button>
+            <Button onClick={() => setIsReaderOpen(true)}>Ajouter une fiche</Button>
           </div>
 
         </div>
@@ -195,19 +188,38 @@ export default function DocumentsPage() {
               </Nothing>
             )}
           </Section>
+          <Section title="Votre déclaration" text="Celle que vous recevez, et celle que Magifin prépare avec vous.">
+            <Row
+              icon={FileUp}
+              name="Le PDF de MyMinfin"
+              text={
+                importedYear
+                  ? `Magifin a repris les montants de votre déclaration ${importedYear}.`
+                  : "Votre déclaration pré-remplie, à télécharger sur MyMinfin. Magifin en reprend les montants."
+              }
+            >
+              <Button variant="outline" size="sm" asChild>
+                <Link href={simulation ? buildImportUrl(simulation.id, "documents") : "/import"}>
+                  {importedYear ? "Remplacer le PDF" : "Ajouter le PDF"}
+                </Link>
+              </Button>
+            </Row>
+            {simulation && (
+              <Row
+                icon={ClipboardList}
+                name="Votre déclaration préparée par Magifin"
+                text="Chaque ligne à compléter dans MyMinfin, avec son code et son montant."
+              >
+                <Button variant="outline" size="sm" asChild>
+                  <Link href={buildFolderUrl(simulation.id, "remplir")}>Voir ma déclaration</Link>
+                </Button>
+              </Row>
+            )}
+          </Section>
           <Section
             title="Documents officiels"
             text="Ce que vous recevez de l'administration fiscale. Gardez-en une copie dans « Mes fichiers »."
           >
-            <Row
-              icon={Landmark}
-              name="Déclaration à l'impôt"
-              text="Celle de cette année ou d'une année précédente. Magifin peut lire le PDF de MyMinfin."
-            >
-              <Button variant="outline" size="sm" asChild>
-                <Link href={simulation ? buildImportUrl(simulation.id) : "/import"}>Lire ma déclaration</Link>
-              </Button>
-            </Row>
             {OFFICIAL_DOCUMENTS.map(({ name, text }) => (
               <Row key={name} icon={Landmark} name={name} text={text} />
             ))}

@@ -62,7 +62,7 @@ export function ResultAmount({ answers, result, mapping, simulationId, isHero }:
         className={cn(
           "font-[family-name:var(--font-heading)] font-extrabold tracking-tight",
           isHero ? "mt-6 text-5xl sm:text-7xl" : "mt-1 text-5xl sm:text-6xl",
-          isToPay ? "text-destructive" : "text-primary",
+          isToPay ? "text-destructive" : "text-amount",
         )}
       >
         {formatCents(balance)}

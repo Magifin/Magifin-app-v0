@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   FileText,
   ArrowRight,
-  AlertCircle,
   Plus,
   Zap,
 } from "lucide-react"
@@ -20,6 +19,7 @@ import { useCurrentSimulation } from "@/lib/use-current-simulation"
 import { useWizard } from "@/lib/wizard-store"
 import { formatDeclarationYear } from "@/lib/format-declaration-year"
 import { formatMoney } from "@/lib/formatMoney"
+import { DocumentStatus } from "@/components/documents/document-status"
 import { UnsavedSimulationBanner } from "@/components/unsaved-simulation-banner"
 import { DashboardHeader } from "@/components/dashboard/header"
 
@@ -97,7 +97,7 @@ export default function DashboardPage() {
               {balance !== undefined && balance < 0 ? "Montant estimé à payer" : "Remboursement estimé"}
             </div>
             <div className="flex items-baseline gap-2">
-              <span className="font-[family-name:var(--font-heading)] text-4xl font-bold text-primary sm:text-5xl">
+              <span className="font-[family-name:var(--font-heading)] text-4xl font-bold text-amount sm:text-5xl">
                 {balance !== undefined ? formatMoney(Math.abs(balance)) : "---"}
               </span>
             </div>
@@ -216,18 +216,9 @@ export default function DashboardPage() {
               </li>
             )}
             {documents.map((doc) => (
-              <li key={doc.id} className="flex items-start gap-2.5">
-                {doc.filledIn ? (
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-                ) : (
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
-                )}
-                <div>
-                  <p className="text-sm text-card-foreground">{doc.name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {doc.filledIn ? "Montant déjà rempli" : "Montant manquant"}
-                  </p>
-                </div>
+              <li key={doc.id}>
+                <p className="text-sm text-card-foreground">{doc.name}</p>
+                <DocumentStatus state={doc.state} className="mt-0.5 text-xs" />
               </li>
             ))}
           </ul>
