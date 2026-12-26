@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { AlertCircle, ArrowRight, Check } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -33,13 +33,15 @@ export function ReviewImport({ imported, started, onRestart }: ReviewImportProps
   // An older return can prepare a newer one, never the other way around
   const years = getAvailableTaxYears().filter((year) => imported.filingYear === null || year >= imported.filingYear)
   const startedYear = years.find((year) => year === started?.answers.taxYear)
-  const initialYear = startedYear ?? years.find((year) => year === imported.filingYear) ?? years[0]
-  /** A simulation is about one year, so a document for another year starts a new one */
-  const startedFor = (year: number) => (year === startedYear ? started : null)
+  const initialYear = years.find((year) => year === imported.filingYear) ?? startedYear ?? years[0]
+  /** A saved simulation keeps its year, so another year starts a new one. A draft can still change. */
+  const startedFor = (year: number) => (started?.isSaved && year !== startedYear ? null : started)
   const [taxYear, setTaxYear] = useState(initialYear)
   const [lines, setLines] = useState(() => reviewLines(imported, initialYear, startedFor(initialYear)))
   /** Questions of the family or home situation that need a new answer */
   const [changed, setChanged] = useState<string[]>([])
+  const [isIncomplete, setIsIncomplete] = useState(false)
+  const amountsRef = useRef<HTMLDivElement>(null)
 
   if (!years.length) {
     return (
@@ -60,10 +62,18 @@ export function ReviewImport({ imported, started, onRestart }: ReviewImportProps
   // The situation of an earlier year does not replace the answers of this simulation
   const facts = imported.facts.filter(({ stepId }) => isSameYear || !target?.answeredSteps.includes(stepId))
   const hasPartner = lines.some((line) => "person" in line.slot && line.slot.person === "partner")
+  const toConfirm = lines.filter((line) => line.isToConfirm).length
+  /** Typing an amount, or accepting the one that is filled in, confirms it */
   const change = (changed: ReviewLine, current: number | undefined) =>
-    setLines((all) => all.map((line) => (line === changed ? { ...line, current } : line)))
+    setLines((all) => all.map((line) => (line === changed ? { ...line, current, isToConfirm: false } : line)))
+  const confirmAll = () => setLines((all) => all.map((line) => ({ ...line, isToConfirm: false })))
 
   const confirm = () => {
+    if (toConfirm > 0) {
+      setIsIncomplete(true)
+      amountsRef.current?.querySelector("[data-to-confirm]")?.scrollIntoView({ behavior: "smooth", block: "center" })
+      return
+    }
     const { answers, openSteps: open } = confirmImport(imported, taxYear, lines, changed, target)
     if (target) {
       wizardStore.updateFrom(answers, open[0])
@@ -76,7 +86,7 @@ export function ReviewImport({ imported, started, onRestart }: ReviewImportProps
 
   const sections = [
     { title: isSameYear ? "Vos montants" : "Est-ce toujours correct ?", lines: lines.filter((l) => l.previous === undefined) },
-    { title: `Vos nouveaux montants de ${taxYear - 1}`, lines: lines.filter((l) => l.previous !== undefined) },
+    { title: `Vos montants de ${taxYear - 1}`, lines: lines.filter((l) => l.previous !== undefined) },
   ].filter((section) => section.lines.length > 0)
 
   return (
@@ -91,8 +101,8 @@ export function ReviewImport({ imported, started, onRestart }: ReviewImportProps
         {isSameYear
           ? "Corrigez ce qui n'est pas juste."
           : target
-            ? "Votre simulation garde ses réponses. Les montants de l'époque servent de rappel."
-            : "Nous gardons votre situation. Les montants de l'époque servent de rappel."}
+            ? "Votre simulation garde ses réponses. Confirmez ou modifiez les montants repris du document."
+            : "Vérifiez votre situation, puis confirmez ou modifiez les montants repris du document."}
       </p>
 
       <fieldset className="mt-6">
@@ -129,9 +139,10 @@ export function ReviewImport({ imported, started, onRestart }: ReviewImportProps
               : "L'actuelle ne change pas."}
           </p>
         )}
-        {isSameYear && years.length > 1 && !target && (
+        {isSameYear && years.length > 1 && taxYear !== startedYear && !(started && !target) && (
           <p className="mt-2 text-sm text-muted-foreground">
-            Vous préparez une déclaration plus récente ? Choisissez-la : nous reprendrons votre situation.
+            C&apos;est l&apos;année de votre document. Vous préparez une déclaration plus récente ? Choisissez-la : nous
+            reprendrons votre situation et vos montants.
           </p>
         )}
       </fieldset>
@@ -165,62 +176,101 @@ export function ReviewImport({ imported, started, onRestart }: ReviewImportProps
         </section>
       )}
 
-      {sections.map((section) => (
-        <section key={section.title} className="mt-6 rounded-xl border border-border bg-card p-5">
-          <h2 className="font-semibold text-foreground">{section.title}</h2>
-          {section.lines.some((line) => line.previous !== undefined) && (
-            <p className="mt-1 text-sm text-muted-foreground">
-              Laissez vide ce que vous ne savez pas encore : nous vous le demanderons ensuite.
-            </p>
-          )}
-          <div className="mt-2 divide-y divide-border">
-            {section.lines.map((line) => {
-              const person = "person" in line.slot ? line.slot.person : null
-              const name = hasPartner && person ? `${line.label} (${PERSON[person]})` : line.label
-              return (
-                <div key={name} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                  <div className="min-w-0 flex-1 basis-52">
-                    <p className="text-sm font-medium text-foreground">{name}</p>
-                    {line.previous !== undefined && (
-                      <p className="text-xs text-muted-foreground">
-                        Dans votre document : {formatAmount(line.previous)} {line.unit === "nombre" ? "" : line.unit}
-                        {line.current === undefined && (
+      <div ref={amountsRef}>
+        {sections.map((section) => (
+          <section key={section.title} className="mt-6 rounded-xl border border-border bg-card p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="font-semibold text-foreground">{section.title}</h2>
+              {section.lines.filter((line) => line.isToConfirm).length > 1 && (
+                <Button variant="outline" size="sm" onClick={confirmAll}>
+                  Tout confirmer
+                </Button>
+              )}
+            </div>
+            {section.lines.some((line) => line.previous !== undefined) && (
+              <p className="mt-1 text-sm text-muted-foreground">
+                Ces montants viennent de votre document. Confirmez ceux qui sont encore justes et modifiez les autres. Videz
+                ce que vous ne savez pas encore : nous vous le demanderons ensuite.
+              </p>
+            )}
+            <div className="mt-2 divide-y divide-border">
+              {section.lines.map((line) => {
+                const person = "person" in line.slot ? line.slot.person : null
+                const name = hasPartner && person ? `${line.label} (${PERSON[person]})` : line.label
+                return (
+                  <div
+                    key={name}
+                    data-to-confirm={line.isToConfirm || undefined}
+                    className={cn(
+                      "flex flex-wrap items-center justify-between gap-3 py-3",
+                      line.isToConfirm && "-mx-3 rounded-lg bg-amber-500/10 px-3",
+                    )}
+                  >
+                    <div className="min-w-0 flex-1 basis-52">
+                      <p className="text-sm font-medium text-foreground">{name}</p>
+                      {line.previous !== undefined && (
+                        <p className="text-xs text-muted-foreground">
+                          {imported.filingYear ? `En ${imported.filingYear - 1}` : "Dans votre document"} :{" "}
+                          {formatAmount(line.previous)} {line.unit === "nombre" ? "" : line.unit}
+                          {line.current !== line.previous && (
+                            <button
+                              type="button"
+                              onClick={() => change(line, line.previous)}
+                              className="ml-2 font-medium text-primary underline-offset-4 hover:underline"
+                            >
+                              Reprendre
+                            </button>
+                          )}
+                        </p>
+                      )}
+                      {isIncomplete && line.isToConfirm && (
+                        <p className="text-xs font-medium text-destructive">À confirmer ou à modifier</p>
+                      )}
+                      {line.existing !== undefined && line.existing !== line.current && (
+                        <p className="text-xs text-muted-foreground">
+                          Dans votre simulation : {formatAmount(line.existing)} {line.unit === "nombre" ? "" : line.unit}
                           <button
                             type="button"
-                            onClick={() => change(line, line.previous)}
+                            onClick={() => change(line, line.existing)}
                             className="ml-2 font-medium text-primary underline-offset-4 hover:underline"
                           >
-                            Reprendre
+                            Garder
                           </button>
-                        )}
-                      </p>
-                    )}
-                    {line.existing !== undefined && line.existing !== line.current && (
-                      <p className="text-xs text-muted-foreground">
-                        Dans votre simulation : {formatAmount(line.existing)} {line.unit === "nombre" ? "" : line.unit}
-                        <button
-                          type="button"
-                          onClick={() => change(line, line.existing)}
-                          className="ml-2 font-medium text-primary underline-offset-4 hover:underline"
-                        >
-                          Garder
-                        </button>
-                      </p>
+                        </p>
+                      )}
+                    </div>
+                    <AmountInput
+                      value={line.current}
+                      onChange={(value) => change(line, value)}
+                      unit={line.unit === "nombre" ? "" : line.unit}
+                      integer={line.unit !== "€"}
+                      aria-label={name}
+                    />
+                    {line.isToConfirm ? (
+                      <Button size="sm" className="w-28" aria-label={`Confirmer : ${name}`} onClick={() => change(line, line.current)}>
+                        Confirmer
+                      </Button>
+                    ) : (
+                      line.previous !== undefined && (
+                        <span className="flex w-28 items-center justify-center gap-1 text-sm text-accent">
+                          {line.current === undefined ? (
+                            <span className="text-muted-foreground">Plus tard</span>
+                          ) : (
+                            <>
+                              <Check className="h-4 w-4" />
+                              Confirmé
+                            </>
+                          )}
+                        </span>
+                      )
                     )}
                   </div>
-                  <AmountInput
-                    value={line.current}
-                    onChange={(value) => change(line, value)}
-                    unit={line.unit === "nombre" ? "" : line.unit}
-                    integer={line.unit !== "€"}
-                    aria-label={name}
-                  />
-                </div>
-              )
-            })}
-          </div>
-        </section>
-      ))}
+                )
+              })}
+            </div>
+          </section>
+        ))}
+      </div>
 
       {(imported.toCheck.length > 0 || imported.notUsed.length > 0 || imported.unsure > 0) && (
         <section className="mt-6 rounded-xl border border-accent/40 bg-accent/5 p-5">
@@ -251,10 +301,23 @@ export function ReviewImport({ imported, started, onRestart }: ReviewImportProps
       <section className="mt-6 rounded-xl border border-border bg-card p-5">
         <h2 className="flex items-center gap-2 font-semibold text-foreground">
           <Check className="h-4 w-4 text-accent" />
-          Il restera {openSteps.length} {openSteps.length === 1 ? "question" : "questions"}
+          {openSteps.length === 0
+            ? "Il ne reste aucune question"
+            : `Il restera ${openSteps.length} ${openSteps.length === 1 ? "question" : "questions"}`}
         </h2>
-        <p className="mt-1 text-sm text-muted-foreground">{openSteps.map(stepTitle).join(" · ")}</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {openSteps.length === 0
+            ? "Vous verrez directement votre résultat."
+            : "Votre document n'y répond pas ou pas entièrement. Répondez-y, puis vous verrez votre résultat."}
+        </p>
+        {openSteps.length > 0 && <p className="mt-2 text-sm text-foreground">{openSteps.map(stepTitle).join(" · ")}</p>}
       </section>
+
+      {isIncomplete && toConfirm > 0 && (
+        <p role="alert" className="mt-6 text-sm font-medium text-destructive">
+          {toConfirm === 1 ? "Il reste 1 montant" : `Il reste ${toConfirm} montants`} à confirmer ou à modifier.
+        </p>
+      )}
 
       <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
         <Button variant="ghost" onClick={onRestart}>

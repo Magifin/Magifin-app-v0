@@ -188,8 +188,9 @@ describe("preparing a new return with an old one", () => {
 
   it("keeps the situation and asks the amounts of the year again", () => {
     expect(lines.map(({ current, previous }) => [current, previous])).toEqual([
-      [undefined, 45000], [undefined, 990], [750, undefined], [1, undefined], [undefined, 1],
+      [45000, 45000], [990, 990], [750, undefined], [1, undefined], [1, 1],
     ])
+    expect(lines.map(({ isToConfirm }) => isToConfirm ?? false)).toEqual([true, true, false, false, true])
     const { answers, openSteps } = confirmImport(old, 2027, lines)
     expect(answers).toMatchObject({
       taxYear: 2027, importedYear: 2026, householdSituation: "Couple", marriedThisYear: false, children: 1,
@@ -207,10 +208,18 @@ describe("preparing a new return with an old one", () => {
   })
 
   it("uses a new amount when it is filled in", () => {
-    const filled = lines.map((line) => (line.previous === 45000 ? { ...line, current: 47000 } : line))
+    const filled = lines.map((line) => (line.previous === 45000 ? { ...line, current: 47000, isToConfirm: false } : line))
     const { answers, openSteps } = confirmImport(old, 2027, filled)
     expect(answers.annualGrossIncome).toBe(47000)
     expect(openSteps).not.toContain("revenu")
+  })
+
+  it("uses an old amount only once it is confirmed", () => {
+    const confirmed = lines.map((line) => ({ ...line, isToConfirm: false }))
+    const { answers, openSteps } = confirmImport(old, 2027, confirmed)
+    expect(answers).toMatchObject({ annualGrossIncome: 45000, pensionSaving: "Oui", pensionSavingAmount: 990 })
+    expect(openSteps).not.toContain("revenu")
+    expect(openSteps).not.toContain("pension")
   })
 })
 
@@ -222,6 +231,7 @@ describe("adding a return to a simulation that was already started", () => {
       annualGrossIncome: 20000, taxesAlreadyPaid: 3000, serviceVouchers: "Non", you: { severeDisability: true },
     }),
     answeredSteps: all,
+    isSaved: false,
   }
 
   it("replaces what the document says and keeps the rest", () => {
@@ -248,7 +258,8 @@ describe("adding a return to a simulation that was already started", () => {
     const next = { ...started, answers: { ...started.answers, taxYear: 2027 as const } }
     const document = read([1002, "X"], [1250, "45.000,00"], [1286, "9.000,00"], [1361, "990,00"])
     const lines = reviewLines(document, 2027, next)
-    expect(lines.map(({ current, previous }) => [current, previous])).toEqual([[20000, 45000], [3000, 9000], [undefined, 990]])
+    expect(lines.map(({ current, previous }) => [current, previous])).toEqual([[20000, 45000], [3000, 9000], [990, 990]])
+    expect(lines.map(({ isToConfirm }) => isToConfirm)).toEqual([false, false, true])
     const { answers, openSteps } = confirmImport(document, 2027, lines, [], next)
     expect(answers).toMatchObject({ annualGrossIncome: 20000, taxesAlreadyPaid: 3000, pensionSavingAmount: 0, householdSituation: "Isole" })
     expect(openSteps).toContain("pension")
