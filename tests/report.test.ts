@@ -8,6 +8,7 @@ import { loadRuleBook } from "@/lib/fiscal/belgium/household/rule-book"
 import { buildTaxAnswer } from "@/lib/fiscal/belgium/report"
 import type { AccessLevel, FilingGuide } from "@/lib/fiscal/belgium/report-types"
 import { officialFormUrl } from "@/lib/official-form"
+import { getIncompleteItems } from "@/lib/optimisations"
 import { buildFilingGuide } from "@/lib/fiscal/belgium/tax-form/guide"
 import { readTaxFormCodes } from "@/lib/fiscal/belgium/tax-form/read-codes"
 import { toImportedAnswers } from "@/lib/fiscal/belgium/tax-form/to-answers"
@@ -110,6 +111,11 @@ describe("the amounts of the advantages", () => {
     const { report } = answerFor("paid", { hasDividends })
     expect(report.opportunities.some((o) => o.id === "dividends")).toBe(expected)
     expect(report.summary.now.max > 0).toBe(expected)
+    // Without the amount, the result says what is missing
+    const isMissing = (changes: Partial<WizardAnswers>) =>
+      getIncompleteItems(wizard({ hasDividends, ...changes })).some((item) => item.id === "dividends")
+    expect(isMissing({})).toBe(expected)
+    expect(isMissing({ you: { dividendTaxWithheld: 120 } })).toBe(false)
   })
 
   it("only promises pension savings below the ceiling", () => {

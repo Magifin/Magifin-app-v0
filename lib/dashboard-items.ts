@@ -151,6 +151,14 @@ export function getNeededDocuments(saved: WizardAnswers): NeededDocument[] {
         filledIn: (answers.mortgageInsuranceAnnualPremium ?? 0) > 0,
         stepId: "mortgageInsurance",
       },
+    answers.hasDividends === "Oui" && {
+      id: "dividends",
+      group: "advantage",
+      name: "Relevé de dividendes de votre banque",
+      category: "Dividendes",
+      filledIn: has("dividendTaxWithheld"),
+      stepId: "otherIncome",
+    },
     has("longTermSavings") && {
       id: "longTermSavings",
       group: "advantage",
