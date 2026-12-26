@@ -4,10 +4,11 @@ import { useEffect, useMemo, Suspense, useRef } from "react"
 import { useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
-import { ArrowLeft, Eye, FileCheck2, LayoutDashboard, Save } from "lucide-react"
+import { ArrowLeft, Eye, FileCheck2, Save } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { WizardProgress } from "@/components/wizard/wizard-progress"
 import { AccountDropdown } from "@/components/account-dropdown"
+import { ShowInMenu } from "@/components/dashboard/show-in-menu"
 import { ImportCard, ImportLink } from "@/components/import/import-card"
 import { SaveConflict } from "@/components/results/save-conflict"
 import { SaveSimulationDialog } from "@/components/results/save-simulation-dialog"
@@ -43,13 +44,14 @@ import {
 } from "@/lib/wizard-store"
 import { useAuth } from "@/lib/auth-context"
 import { hasIncome, mapWizardAnswers } from "@/lib/fiscal/belgium/household/from-wizard"
-import { buildImportUrl } from "@/lib/resume-url"
+import { buildFolderUrl, buildImportUrl } from "@/lib/resume-url"
 import { nextOpenStepId } from "@/lib/wizard/import"
 import { peopleOf } from "@/lib/wizard/people"
 import { needsDirectorStatus } from "@/lib/wizard/person-fields"
 import { useFiscalRules } from "@/lib/wizard/use-fiscal-rules"
 import { checkSaved } from "@/lib/save-draft"
 import { track } from "@/lib/track"
+import { cn } from "@/lib/utils"
 import { useKeyboardHeight } from "@/lib/use-keyboard-height"
 
 function WizardContent() {
@@ -464,31 +466,18 @@ function WizardContent() {
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <header className="border-b border-border/50 px-4 py-4 sm:px-6">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-2">
+      <ShowInMenu simulationId={editingSimulationId} />
+      {authUser ? (
+        <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 px-4 pt-6 sm:px-6 lg:pt-8">
           <Link
-            href="/"
+            href={editingSimulationId ? buildFolderUrl(editingSimulationId) : "/dashboard/simulations"}
             className="flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
-            <ArrowLeft className="h-4 w-4" />
-            <span className="sr-only sm:not-sr-only">Retour</span>
+            <ArrowLeft className="h-4 w-4 shrink-0" />
+            {editingSimulationId ? "Retour à ma déclaration" : "Toutes mes simulations"}
           </Link>
-          
-          {/* Logo - clickable with auth-aware navigation */}
-          <Link
-            href={authUser ? "/dashboard" : "/"}
-            className="flex items-center gap-2 text-sm text-foreground transition-colors hover:text-primary"
-            title={authUser ? "Aller au tableau de bord" : "Retour à l'accueil"}
-          >
-            <span className="font-[family-name:var(--font-heading)] text-lg font-bold tracking-tight">
-              Magifin
-            </span>
-          </Link>
-          
-          {/* Right side: Dashboard link when authenticated + Save button in edit mode */}
           <div className="flex items-center gap-3">
-            {/* Save button - reuses the same SaveSimulationDialog as results page */}
-            {editingSimulationId && authUser && !authLoading && (
+            {editingSimulationId && (
               <SaveSimulationDialog
                 taxYear={answers.taxYear}
                 editingSimulationId={editingSimulationId}
@@ -501,41 +490,40 @@ function WizardContent() {
                 }
               />
             )}
-
-            {/* Unauthenticated CTAs */}
-            {!authUser && authLoading === false && (
-              <div className="flex items-center gap-2 sm:gap-3">
-                <Button variant="ghost" size="sm" asChild>
-                  <Link href="/auth/login?redirect=/wizard">
-                    Se connecter
-                  </Link>
-                </Button>
-                <Button size="sm" asChild>
-                  <Link href="/auth/sign-up?redirect=/wizard">
-                    Créer un compte
-                  </Link>
-                </Button>
-              </div>
-            )}
-
-            {/* Authenticated CTAs */}
-            {authUser && !authLoading && (
-              <>
-                <Link
-                  href="/dashboard"
-                  className="flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
-                  title="Aller au tableau de bord"
-                  aria-label="Tableau de bord"
-                >
-                  <LayoutDashboard className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Tableau de bord</span>
-                </Link>
-                <AccountDropdown />
-              </>
-            )}
+            {/* On smaller screens the bar at the top of the page has it */}
+            <div className="hidden lg:block">
+              <AccountDropdown />
+            </div>
           </div>
         </div>
-      </header>
+      ) : (
+        <header className="border-b border-border/50 px-4 py-4 sm:px-6">
+          <div className="mx-auto flex max-w-3xl items-center justify-between gap-2">
+            <Link
+              href="/"
+              className="flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span className="sr-only sm:not-sr-only">Retour</span>
+            </Link>
+            <Link
+              href="/"
+              className="font-[family-name:var(--font-heading)] text-lg font-bold tracking-tight text-foreground transition-colors hover:text-primary"
+              title="Retour à l'accueil"
+            >
+              Magifin
+            </Link>
+            <div className={cn("flex items-center gap-2 sm:gap-3", authLoading && "invisible")}>
+              <Button variant="ghost" size="sm" asChild>
+                <Link href="/auth/login?redirect=/wizard">Se connecter</Link>
+              </Button>
+              <Button size="sm" asChild>
+                <Link href="/auth/sign-up?redirect=/wizard">Créer un compte</Link>
+              </Button>
+            </div>
+          </div>
+        </header>
+      )}
 
       <WizardProgress
         steps={availableSteps}

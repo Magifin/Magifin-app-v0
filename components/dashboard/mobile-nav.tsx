@@ -5,6 +5,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { AccountDropdown } from "@/components/account-dropdown"
+import { useMenuPlace } from "@/lib/open-simulation"
 import {
   Home,
   LayoutDashboard,
@@ -27,6 +28,7 @@ const navItems = [
 
 export function DashboardMobileNav() {
   const pathname = usePathname()
+  const { simulation } = useMenuPlace()
   const activeRef = useRef<HTMLAnchorElement>(null)
 
   // The row is wider than a phone: the page that is open must not be hidden at its end
@@ -53,6 +55,7 @@ export function DashboardMobileNav() {
         {navItems.map((item) => {
           const isActive =
             pathname === item.href ||
+            (item.href === "/dashboard/simulations" && simulation !== null) ||
             (item.href !== "/dashboard" && item.href !== "/" && pathname.startsWith(item.href))
           return (
             <Link

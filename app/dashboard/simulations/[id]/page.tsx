@@ -57,11 +57,12 @@ export default function SimulationDetailPage({
   const [isDeleting, setIsDeleting] = useState(false)
 
   const name = simulation?.name
+  const taxYear = simulation?.tax_year
   useEffect(() => {
-    if (!name) return
-    setOpenSimulation({ id, name })
+    if (!name || !taxYear) return
+    setOpenSimulation({ id, name, taxYear })
     return () => setOpenSimulation(null)
-  }, [id, name])
+  }, [id, name, taxYear])
 
   useEffect(() => {
     if (authLoading) return

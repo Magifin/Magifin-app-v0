@@ -28,8 +28,8 @@ export function WizardProgress({
   }
 
   return (
-    <div className="border-b border-border/50 bg-card px-6 py-6">
-      <div className="mx-auto max-w-5xl">
+    <div className="mx-auto mt-5 w-full max-w-5xl px-4 sm:px-6">
+      <div className="rounded-3xl border border-border bg-card px-5 py-5 shadow-sm">
         {/* Progress bar */}
         <div className="mb-4 h-1.5 w-full overflow-hidden rounded-full bg-muted">
           <div

@@ -9,6 +9,9 @@ export function buildResumeUrl(stepId?: string, simulationId?: string): string {
   return `/wizard?${params}`
 }
 
+/** The list of simulations, at one year */
+export const buildSimulationsUrl = (taxYear: number) => `/dashboard/simulations?annee=${taxYear}`
+
 const FOLDER_TABS = ["resume", "avantages", "documents", "remplir", "calcul"] as const
 export type FolderTab = (typeof FOLDER_TABS)[number]
 

@@ -6,10 +6,12 @@ import { useSearchParams } from "next/navigation"
 import { ArrowLeft } from "lucide-react"
 import { AccountDropdown } from "@/components/account-dropdown"
 import { ChooseDocument } from "@/components/import/choose-document"
+import { ShowInMenu } from "@/components/dashboard/show-in-menu"
 import { ReviewImport } from "@/components/import/review-import"
 import { useAuth } from "@/lib/auth-context"
 import { requestJson } from "@/lib/request-json"
 import type { Simulation } from "@/lib/supabase/types"
+import { cn } from "@/lib/utils"
 import { wizardStore } from "@/lib/wizard-store"
 import type { ImportedAnswers, StartedSimulation } from "@/lib/wizard/import"
 
@@ -51,6 +53,8 @@ function ImportContent() {
       .catch((e: Error) => setError(e.message))
   }, [isUpdate, isLoading, simulationId])
 
+  const editingId = started ? wizardStore.getSnapshot().editingSimulationId : simulationId
+
   const show = (next: ImportedAnswers | null) => {
     setImported(next)
     window.scrollTo(0, 0)
@@ -58,16 +62,19 @@ function ImportContent() {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="border-b border-border/50 px-4 py-4 sm:px-6">
+      <ShowInMenu simulationId={editingId} />
+      <header className={cn("px-4 sm:px-6", user ? "pt-6 lg:pt-8" : "border-b border-border/50 py-4")}>
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-2">
           <Link
-            href={isUpdate ? "/wizard" : "/"}
+            href={isUpdate ? "/wizard" : user ? "/dashboard/simulations" : "/"}
             className="flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="h-4 w-4" />
-            {isUpdate ? "Retour à ma simulation" : "Retour"}
+            {isUpdate ? "Retour à mes réponses" : user ? "Toutes mes simulations" : "Retour"}
           </Link>
-          {user && <AccountDropdown />}
+          <div className="hidden lg:block">
+            <AccountDropdown />
+          </div>
         </div>
       </header>
       <main className="mx-auto max-w-2xl px-6 py-10">

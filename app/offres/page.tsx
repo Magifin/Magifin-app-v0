@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { ArrowLeft, Check } from "lucide-react"
+import { ShowInMenu } from "@/components/dashboard/show-in-menu"
 import { Button } from "@/components/ui/button"
 import { FILING_GUIDE_YEARS, SUPPORTED_TAX_YEARS } from "@/lib/fiscal/tax-year"
 import { PRICES, describeUnlocked } from "@/lib/offers"
@@ -65,6 +66,7 @@ export default async function OffersPage({ searchParams }: { searchParams: Promi
   const mainId = offer === "year" ? "year" : "declaration"
   return (
     <div className="min-h-screen bg-background">
+      {typeof simulationId === "string" && <ShowInMenu simulationId={simulationId} />}
       <main className="mx-auto max-w-5xl px-6 py-10 sm:py-16">
         <Link
           href={backUrl}

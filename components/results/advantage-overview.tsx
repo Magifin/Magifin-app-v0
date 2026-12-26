@@ -6,8 +6,8 @@ export function AdvantageOverview({ summary }: { summary: AdvantageSummary }) {
   const { fromDocuments, fromAnswers, now, later } = summary
   const possible = Math.floor(now.max + later.max)
   const parts = [
-    { label: "Lu dans vos documents", value: fromDocuments, color: "bg-(--primary)" },
-    { label: "Ajouté par vos réponses", value: fromAnswers, color: "bg-accent" },
+    { label: "Lu dans vos documents", value: fromDocuments, color: "bg-primary" },
+    { label: "Ajouté par vos réponses", value: fromAnswers, color: "bg-chart-4" },
     { label: "Pas encore utilisé, maximum", value: possible, color: "bg-accent/25" },
   ]
   if (parts.every((part) => part.value < 1)) return null
