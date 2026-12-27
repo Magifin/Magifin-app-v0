@@ -1,0 +1,68 @@
+import type { DocumentCategory } from "@/lib/documents"
+
+/*
+ * A visitor has no private space yet. The documents they add wait in this browser, so that they are still
+ * there when they open an account. Nothing is sent to Magifin before that.
+ */
+
+export interface WaitingFile {
+  /** Stands in the answers until the file has its place in the account */
+  id: string
+  file: File
+  category: DocumentCategory
+  year: number
+  addedAt: number
+}
+
+const STORE = "waiting"
+const MAX_AGE = 24 * 60 * 60 * 1000
+
+/** Runs one request. Null when this browser can't store files, for example in some private windows. */
+function run<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest<T>): Promise<T | null> {
+  if (typeof indexedDB === "undefined") return Promise.resolve(null)
+  return new Promise((resolve) => {
+    const opening = indexedDB.open("magifin_files", 1)
+    opening.onupgradeneeded = () => opening.result.createObjectStore(STORE, { keyPath: "id" })
+    opening.onerror = () => resolve(null)
+    opening.onsuccess = () => {
+      const database = opening.result
+      const finish = (value: T | null) => {
+        database.close()
+        resolve(value)
+      }
+      try {
+        const transaction = database.transaction(STORE, mode)
+        const request = action(transaction.objectStore(STORE))
+        transaction.oncomplete = () => finish(request.result)
+        transaction.onabort = () => finish(null)
+      } catch {
+        finish(null)
+      }
+    }
+  })
+}
+
+/** Returns the id to put in the answers, or null when the file can't be kept */
+export async function keepWaiting(file: File, category: DocumentCategory, year: number): Promise<string | null> {
+  const waiting: WaitingFile = { id: crypto.randomUUID(), file, category, year, addedAt: Date.now() }
+  return (await run("readwrite", (store) => store.put(waiting))) === null ? null : waiting.id
+}
+
+export async function listWaitingFiles(): Promise<WaitingFile[]> {
+  const files = (await run<WaitingFile[]>("readonly", (store) => store.getAll())) ?? []
+  return files.filter(({ addedAt }) => Date.now() - addedAt < MAX_AGE)
+}
+
+export async function removeWaitingFile(id: string): Promise<void> {
+  await run("readwrite", (store) => store.delete(id))
+}
+
+/** Erases what no longer belongs to the open simulation, and everything older than a day */
+export async function tidyWaitingFiles(usedIds: string[]): Promise<void> {
+  const ids = (await run("readonly", (store) => store.getAllKeys())) ?? []
+  if (!ids.length) return
+  const recent = (await listWaitingFiles()).map(({ id }) => id)
+  for (const id of ids.map(String)) {
+    if (!usedIds.includes(id) || !recent.includes(id)) await removeWaitingFile(id)
+  }
+}

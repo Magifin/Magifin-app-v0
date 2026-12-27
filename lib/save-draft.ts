@@ -1,5 +1,7 @@
+import { addDocument, findSameDocument, listDocuments } from "@/lib/documents"
 import { generateDefaultSimulationName } from "@/lib/generateDefaultSimulationName"
 import { RequestError, requestJson } from "@/lib/request-json"
+import { listWaitingFiles, removeWaitingFile } from "@/lib/waiting-files"
 import { wizardStore } from "@/lib/wizard-store"
 
 /** The simulation was saved from another tab or device after this one opened it */
@@ -7,7 +9,28 @@ export class SaveConflictError extends Error {}
 
 let running: Promise<string> | null = null
 
+/**
+ * Documents that were added before there was an account go to the private space first, so that the answers
+ * point to them. When that fails, the answers are saved anyway and the document waits for the next time.
+ */
+async function moveWaitingFiles() {
+  const used = Object.values(wizardStore.getSnapshot().answers.keptDocuments).flat()
+  const waiting = (await listWaitingFiles()).filter(({ id }) => used.includes(id))
+  if (!waiting.length) return
+  try {
+    const documents = await listDocuments()
+    for (const { id, file, category, year } of waiting) {
+      const kept = findSameDocument(documents, file, category, year) ?? (await addDocument(file, category, year))
+      wizardStore.replaceDocument(id, kept.id)
+      await removeWaitingFile(id)
+    }
+  } catch {
+    // Offline, or no room left
+  }
+}
+
 async function send(name?: string): Promise<string> {
+  await moveWaitingFiles()
   const draft = wizardStore.getSnapshot()
   const { answers, editingSimulationId, savedAt } = draft
   let simulation: { id: string; updated_at: string }

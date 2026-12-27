@@ -1,10 +1,10 @@
 import Link from "next/link"
-import { Calendar, CircleAlert, Plus } from "lucide-react"
+import { CircleAlert, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import type { WizardMapping } from "@/lib/fiscal/belgium/household/from-wizard"
 import { isProvisionalTaxYear } from "@/lib/fiscal/tax-year"
 import type { TaxResult } from "@/lib/fiscal/belgium/types"
-import { formatDeclarationYear } from "@/lib/format-declaration-year"
+import { describeSituation } from "@/lib/answer-summary"
 import { formatCents } from "@/lib/formatMoney"
 import { getIncompleteItems, getMissingParts } from "@/lib/optimisations"
 import { buildResumeUrl } from "@/lib/resume-url"
@@ -16,7 +16,9 @@ interface ResultAmountProps {
   result: TaxResult
   mapping: WizardMapping | null
   simulationId?: string
-  /** The top of the first result: centred, with its own title */
+  /** How many advantages of this declaration still have to be checked */
+  toCheck: number
+  /** The top of the first result: with the situation of the household, as the title of the page */
   isHero?: boolean
 }
 
@@ -27,7 +29,7 @@ function labelOf(balance: number, isWithheldMissing: boolean) {
 }
 
 /** The outcome, always with what is still missing in it */
-export function ResultAmount({ answers, result, mapping, simulationId, isHero }: ResultAmountProps) {
+export function ResultAmount({ answers, result, mapping, simulationId, toCheck, isHero }: ResultAmountProps) {
   const { taxYear } = answers
   const balance = result.refundOrBalance
   const incomplete = getIncompleteItems(answers)
@@ -38,20 +40,17 @@ export function ResultAmount({ answers, result, mapping, simulationId, isHero }:
   const isToPay = balance < 0 && !isWithheldMissing
 
   return (
-    <section className={cn(isHero && "flex flex-col items-center text-center")}>
+    <section>
       {isHero ? (
         <>
-          <p className="text-xs font-medium tracking-widest text-muted-foreground uppercase">
-            Votre situation analysée
-          </p>
-          {taxYear && (
-            <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
-              <Calendar className="h-4 w-4" aria-hidden />
-              {formatDeclarationYear(taxYear - 1)}
-            </p>
-          )}
-          <p className="mt-8 text-sm font-semibold tracking-widest text-accent uppercase">Votre estimation fiscale</p>
-          <h1 className="mt-3 font-[family-name:var(--font-heading)] text-3xl font-bold text-balance text-foreground sm:text-4xl">
+          <ul aria-label="Votre situation" className="flex flex-wrap gap-2">
+            {describeSituation(answers).map((text) => (
+              <li key={text} className="rounded-full bg-muted px-3 py-1 text-sm font-medium text-foreground">
+                {text}
+              </li>
+            ))}
+          </ul>
+          <h1 className="mt-6 font-[family-name:var(--font-heading)] text-2xl font-bold text-balance text-foreground sm:text-3xl">
             {label}
           </h1>
         </>
@@ -61,15 +60,22 @@ export function ResultAmount({ answers, result, mapping, simulationId, isHero }:
       <p
         className={cn(
           "font-[family-name:var(--font-heading)] font-extrabold tracking-tight",
-          isHero ? "mt-6 text-5xl sm:text-7xl" : "mt-1 text-5xl sm:text-6xl",
-          isToPay ? "text-destructive" : "text-amount",
+          "mt-1 text-5xl sm:text-6xl",
+          isToPay ? "text-foreground" : "text-amount",
         )}
       >
         {formatCents(balance)}
       </p>
+      {isToPay && (
+        <p className="mt-3 max-w-md leading-relaxed text-foreground">
+          Vous ne payez rien maintenant : l&apos;administration vous envoie d&apos;abord le montant officiel.
+          {toCheck > 0 &&
+            ` ${toCheck === 1 ? "Un avantage à vérifier peut" : `${toCheck} avantages à vérifier peuvent`} encore le réduire.`}
+        </p>
+      )}
 
       {incomplete.length > 0 ? (
-        <div className={cn("mt-6 text-left", isHero && "w-full max-w-2xl")}>
+        <div className="mt-6">
           <h3 className="flex items-center gap-2 font-semibold text-amber-800">
             <CircleAlert className="h-5 w-5 shrink-0 text-amber-600" aria-hidden />
             Estimation, {incomplete.length} information{incomplete.length > 1 && "s"} manquante
@@ -105,19 +111,14 @@ export function ResultAmount({ answers, result, mapping, simulationId, isHero }:
         </p>
       )}
       {isProvisionalTaxYear(taxYear) && (
-        <p
-          className={cn(
-            "mt-4 rounded-xl border border-border bg-muted/50 p-4 text-left text-sm text-muted-foreground",
-            isHero && "max-w-2xl",
-          )}
-        >
+        <p className="mt-4 rounded-xl border border-border bg-muted/50 p-4 text-sm text-muted-foreground">
           <strong className="text-foreground">Résultat provisoire.</strong> Les règles définitives pour la déclaration{" "}
           {taxYear} (revenus de {taxYear! - 1}) ne sont pas encore publiées. Magifin les mettra à jour dès leur
           publication.
         </p>
       )}
       {missingParts.length > 0 && (
-        <div className="mt-4 w-full max-w-xl rounded-xl border border-amber-500/40 bg-amber-500/5 p-4 text-left">
+        <div className="mt-4 w-full max-w-xl rounded-xl border border-amber-500/40 bg-amber-500/5 p-4">
           <p className="text-sm font-semibold text-foreground">Pas encore compris dans ce calcul</p>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
             {missingParts.map((part) => (

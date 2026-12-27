@@ -75,8 +75,14 @@ export function SummaryTab({
 
   return (
     <div className="space-y-10">
-      <ResultAmount answers={answers} result={result} mapping={mapping} simulationId={simulationId} />
-      <AdvantageOverview summary={report.summary} />
+      <ResultAmount
+        answers={answers}
+        result={result}
+        mapping={mapping}
+        simulationId={simulationId}
+        toCheck={toCheck}
+      />
+      <AdvantageOverview summary={report.summary} taxYear={answers.taxYear ?? 0} />
       <section>
         <h2 className="font-[family-name:var(--font-heading)] text-lg font-bold text-foreground">
           Ce qu&apos;il reste à faire

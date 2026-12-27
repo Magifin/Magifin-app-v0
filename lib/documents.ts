@@ -56,6 +56,21 @@ export async function listDocuments(): Promise<StoredDocument[]> {
   return data as StoredDocument[]
 }
 
+/** The copy of this file that is already kept, so that it is not kept twice */
+export const findSameDocument = (
+  documents: StoredDocument[],
+  file: File,
+  category: DocumentCategory,
+  year: number | null,
+) =>
+  documents.find(
+    (other) =>
+      other.name === file.name.slice(-200) &&
+      other.size === file.size &&
+      other.category === category &&
+      other.tax_year === year,
+  )
+
 export async function addDocument(file: File, category: DocumentCategory, year: number | null): Promise<StoredDocument> {
   const problem = getFileProblem(file)
   if (problem) throw new Error(problem)

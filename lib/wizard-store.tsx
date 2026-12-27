@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react"
 import type { FolderTab } from "@/lib/resume-url"
+import { tidyWaitingFiles } from "@/lib/waiting-files"
 import { defaultAnswers, getAvailableSteps, withDefaultAnswers, type WizardAnswers } from "@/lib/wizard/answers"
 
 export * from "@/lib/wizard/answers"
@@ -55,6 +56,8 @@ function readDraft(): WizardState | null {
     return null
   }
 }
+
+const keptIds = ({ keptDocuments }: WizardAnswers) => Object.values(keptDocuments).flat()
 
 // === Store implementation ===
 type Listener = () => void
@@ -116,6 +119,7 @@ function createWizardStore() {
     currentUser = userId
     hydrate()
     const belongsToOther = state.ownerId !== null && state.ownerId !== userId
+    void tidyWaitingFiles(belongsToOther ? [] : keptIds(state.answers))
     if (belongsToOther) state = { ...defaultState, ownerId: userId }
     else if (state.ownerId !== userId) state = { ...state, ownerId: userId }
     else if (userId !== null) return
@@ -175,6 +179,7 @@ function createWizardStore() {
   const resetWizard = () => {
     state = { ...defaultState, ownerId: currentUser ?? null }
     isHydrated = false // Reset hydration flag when explicitly resetting
+    void tidyWaitingFiles([])
     persist()
     emit()
   }
@@ -243,6 +248,19 @@ function createWizardStore() {
     emit()
   }
 
+  /** A document got its place in the account, so the answers point to it there */
+  const replaceDocument = (waitingId: string, documentId: string) => {
+    const keptDocuments = Object.fromEntries(
+      Object.entries(state.answers.keptDocuments).map(([paper, ids]) => [
+        paper,
+        [...new Set(ids.map((id) => (id === waitingId ? documentId : id)))],
+      ]),
+    )
+    state = { ...state, answers: { ...state.answers, keptDocuments } }
+    persist()
+    emit()
+  }
+
   const markResultSeen = () => {
     if (state.resultSeen) return
     state = { ...state, resultSeen: true }
@@ -300,6 +318,7 @@ function createWizardStore() {
     resetWizard,
     detachFromSaved,
     linkToSaved,
+    replaceDocument,
     markResultSeen,
     hasUnsavedChanges,
     isHydrated: () => isHydrated,

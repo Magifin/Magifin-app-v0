@@ -2,6 +2,9 @@ import type { TaxReport } from "@/lib/fiscal/belgium/report-types"
 import { formatCents, formatMoney } from "@/lib/formatMoney"
 import type { SavingItem } from "@/lib/optimisations"
 
+/** The same colour for the same group on every page */
+export const ADVANTAGE_COLORS = { counted: "bg-primary", now: "bg-amber-400", later: "bg-indigo-400" }
+
 /** Already in the result, still possible for this declaration, and to do for the next one */
 export type AdvantageKind = "counted" | "now" | "later"
 
@@ -21,8 +24,8 @@ const countText = (n: number) => `${n} avantage${n > 1 ? "s" : ""}`
 const possible = (max: number) => (max >= 1 ? `jusqu'à ${formatMoney(Math.floor(max))}` : "selon vos dépenses")
 
 /**
- * The advantages in three groups, for someone with an account. "Mon espace" and the tab "Avantages" both
- * use these, so that the names, the counts and the amounts are always the same.
+ * The advantages in three groups. The first result, "Mon espace" and the tab "Avantages" all use these, so that
+ * the names, the counts and the amounts are always the same. A visitor gets no names.
  */
 export function getAdvantageGroups(
   { summary, opportunities, hiddenCount }: TaxReport,
@@ -34,7 +37,7 @@ export function getAdvantageGroups(
     opportunities.filter((item) => item.when === when).map(({ title }) => title)
   const [nowTitles, laterTitles] = [titlesOf("now"), titlesOf("later")]
   const laterCount = laterTitles.length + hiddenCount
-  const total = savings.reduce((sum, { amount }) => sum + amount, 0)
+  const total = summary.fromDocuments + summary.fromAnswers
   return {
     counted: {
       label: "Déjà comptés",
@@ -46,11 +49,11 @@ export function getAdvantageGroups(
     },
     now: {
       label: "Encore possibles",
-      count: nowTitles.length,
-      text: `${countText(nowTitles.length)} à vérifier pour votre déclaration ${taxYear}`,
+      count: now.count,
+      text: `${countText(now.count)} à vérifier pour votre déclaration ${taxYear}`,
       titles: nowTitles,
       amount: now.max,
-      value: nowTitles.length > 0 ? possible(now.max) : "",
+      value: now.count > 0 ? possible(now.max) : "",
     },
     later: {
       label: `Optimiser votre déclaration ${later.filingYear}`,

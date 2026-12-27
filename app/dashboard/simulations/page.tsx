@@ -337,7 +337,7 @@ function SimulationList() {
                           "font-[family-name:var(--font-heading)] text-lg font-semibold",
                           sim.tax_result.refundOrBalance >= 0
                             ? "text-accent"
-                            : "text-destructive"
+                            : "text-foreground"
                         )}
                       >
                         {sim.tax_result.refundOrBalance >= 0

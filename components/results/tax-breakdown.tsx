@@ -6,7 +6,8 @@ import { getSavings } from "@/lib/optimisations"
 import { cn } from "@/lib/utils"
 
 const GOOD = "text-accent"
-const BAD = "text-destructive"
+/** An amount to pay is no mistake, so it is not red */
+const TO_PAY = "text-foreground"
 
 const signed = (amount: number) => `${amount < 0 ? "−" : "+"} ${formatCents(amount)}`
 const dueOf = (result: TaxResult) => result.estimatedTax + (result.socialContribution ?? 0)
@@ -15,7 +16,7 @@ const balanceLabel = (balance: number) => (balance < 0 ? "Montant estimé à pay
 /** The outcome in its colour, next to the title of the calculation */
 export function BalanceAmount({ balance }: { balance: number }) {
   return (
-    <span className={cn("shrink-0 font-bold whitespace-nowrap", balance < 0 ? BAD : GOOD)}>
+    <span className={cn("shrink-0 font-bold whitespace-nowrap", balance < 0 ? TO_PAY : GOOD)}>
       {balance < 0 ? (
         <span className="text-sm font-medium">À payer </span>
       ) : (
@@ -31,7 +32,7 @@ interface KeyNumbersProps {
   summary: AdvantageSummary
 }
 
-/** The calculation in four numbers. The first two, minus the third, give the last one. */
+/** The calculation in at most four numbers: the first two, minus the third, give the last one. Zeros are left out. */
 export function KeyNumbers({ result, summary }: KeyNumbersProps) {
   const balance = result.refundOrBalance
   const advantages = summary.fromDocuments + summary.fromAnswers
@@ -42,19 +43,20 @@ export function KeyNumbers({ result, summary }: KeyNumbersProps) {
     },
     {
       label: "Vos avantages",
-      value: advantages ? signed(-advantages) : formatCents(0),
+      value: signed(-advantages),
       color: advantages > 0 ? GOOD : undefined,
+      isEmpty: !advantages,
     },
-    { label: "Déjà payé ou retenu", value: formatCents(result.taxesAlreadyPaid) },
+    { label: "Déjà payé ou retenu", value: formatCents(result.taxesAlreadyPaid), isEmpty: !result.taxesAlreadyPaid },
     {
       label: balanceLabel(balance),
       value: balance ? formatCents(balance) : formatCents(0),
-      color: balance < 0 ? BAD : GOOD,
-      box: balance < 0 ? "border-destructive/40 bg-destructive/5" : "border-accent/40 bg-accent/10",
+      color: balance < 0 ? TO_PAY : GOOD,
+      box: balance < 0 ? "border-foreground/30" : "border-accent/40 bg-accent/10",
     },
-  ]
+  ].filter((number) => !number.isEmpty)
   return (
-    <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+    <dl className="grid grid-cols-2 gap-3 sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none">
       {numbers.map(({ label, value, color, box }) => (
         <div key={label} className={cn("flex flex-col justify-between gap-1 rounded-xl border border-border p-4", box)}>
           <dt className="text-sm leading-snug text-muted-foreground">{label}</dt>
@@ -86,7 +88,7 @@ export function PaidBar({ result }: { result: TaxResult }) {
       ]
     : [
         { label: "Déjà payé", value: paid, bar: "bg-muted-foreground/40", text: "" },
-        { label: "Reste à payer", value: -balance, bar: "bg-destructive", text: BAD },
+        { label: "Reste à payer", value: -balance, bar: "bg-amber-400", text: TO_PAY },
       ]
   return (
     <figure>
@@ -151,7 +153,7 @@ export function TaxSteps({ result }: { result: TaxResult }) {
           kind="part"
           label={item.title}
           value={signed(-item.amount)}
-          color={item.amount > 0 ? GOOD : BAD}
+          color={item.amount > 0 ? GOOD : TO_PAY}
         />
       ))}
       <Line
@@ -175,7 +177,7 @@ export function TaxSteps({ result }: { result: TaxResult }) {
         kind="total"
         label={`= ${balanceLabel(balance)}`}
         value={formatCents(balance)}
-        color={balance < 0 ? BAD : GOOD}
+        color={balance < 0 ? TO_PAY : GOOD}
       />
       <p className="border-t border-border pt-3 text-xs text-muted-foreground">
         Taux effectif : {(result.effectiveTaxRate * 100).toLocaleString("fr-BE", { maximumFractionDigits: 1 })} % de vos

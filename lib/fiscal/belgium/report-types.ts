@@ -25,6 +25,22 @@ export interface Opportunity {
   details?: OpportunityDetails
 }
 
+/** What pension savings would bring this household, for a few amounts to choose from */
+export interface PensionExample {
+  payBefore: number
+  filingYear: number
+  /** How many people of the household would pay the amount */
+  people: number
+  /** Someone already saves a part of it */
+  isTopUp: boolean
+  options: {
+    perPerson: number
+    /** For the whole household, on top of what is already saved */
+    paid: number
+    gain: number
+  }[]
+}
+
 export interface AdvantageSummary {
   /** Value of the advantages read from a tax return */
   fromDocuments: number
@@ -86,6 +102,8 @@ export interface TaxReport {
   unlockedYears?: number[]
   summary: AdvantageSummary
   opportunities: Opportunity[]
+  /** Everyone sees this one in full. Null when it brings this household nothing. */
+  pensionExample: PensionExample | null
   /** Ideas for next year that this person cannot see, not even by name */
   hiddenCount: number
   guide: GuideState

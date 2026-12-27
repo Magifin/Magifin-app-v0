@@ -1,14 +1,14 @@
 import Link from "next/link"
 import { ChevronRight } from "lucide-react"
 import { SpaceCard } from "@/components/dashboard/space-card"
-import { AdvantageIcon, advantageAnchor } from "@/components/results/advantage-section"
+import { AdvantageRow } from "@/components/results/advantage-row"
+import { advantageAnchor } from "@/components/results/advantage-section"
 import { Button } from "@/components/ui/button"
 import { getAdvantageGroups, type AdvantageGroup, type AdvantageKind } from "@/lib/advantage-groups"
 import type { TaxReport } from "@/lib/fiscal/belgium/report-types"
 import { PRICES, buildOffersUrl } from "@/lib/offers"
 import type { SavingItem } from "@/lib/optimisations"
 import { buildFolderUrl } from "@/lib/resume-url"
-import { cn } from "@/lib/utils"
 
 interface MyAdvantagesProps {
   simulationId: string
@@ -74,29 +74,12 @@ export function MyAdvantages({ simulationId, taxYear, savings, report }: MyAdvan
                     href={`${url}#${advantageAnchor(kind)}`}
                     className="group flex items-center gap-3 rounded-xl p-3 transition-colors hover:bg-muted/60"
                   >
-                    <AdvantageIcon kind={kind} className="h-10 w-10" />
-                    <span className="min-w-0 flex-1">
-                      <span className="flex flex-wrap items-baseline justify-between gap-x-3">
-                        <span className="text-sm font-semibold text-card-foreground">{group.label}</span>
-                        <span className="font-[family-name:var(--font-heading)] font-bold whitespace-nowrap text-card-foreground">
-                          {group.value}
-                        </span>
-                      </span>
-                      <span className="mt-0.5 block text-xs text-muted-foreground">
-                        {kind === "later" ? group.text : group.titles.join(", ")}
-                      </span>
-                      {group.amount >= 1 && (
-                        <span aria-hidden="true" className="mt-2 block h-2 rounded-full bg-muted">
-                          <span
-                            className={cn(
-                              "block h-full min-w-2 rounded-full",
-                              kind === "counted" ? "bg-primary" : "bg-accent/45",
-                            )}
-                            style={{ width: `${(group.amount / longest) * 100}%` }}
-                          />
-                        </span>
-                      )}
-                    </span>
+                    <AdvantageRow
+                      kind={kind}
+                      group={group}
+                      text={kind === "later" ? group.text : group.titles.join(", ")}
+                      longest={longest}
+                    />
                     <ChevronRight
                       className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
                       aria-hidden

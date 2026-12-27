@@ -56,26 +56,27 @@ function answerFor(level: AccessLevel, changes: Partial<WizardAnswers> = {}) {
 const family: Partial<WizardAnswers> = { children: 2, housingStatus: "ProprietaireSansPret", hasDividends: "Oui" }
 
 describe("what each access level receives", () => {
-  it("a visitor gets the outcome and totals, never the advantages or the lines", () => {
+  it("a visitor gets the outcome, the totals and pension savings, never the other advantages or the lines", () => {
     const { result, report } = answerFor("visitor", family)
     expect(result.refundOrBalance).not.toBe(0)
     expect(result.savings).toEqual([])
-    expect(report.opportunities).toEqual([])
+    expect(report.opportunities.map((o) => o.id)).toEqual(["pension"])
+    expect(report.hiddenCount).toBe(2)
     expect(report.guide).toEqual({ status: "locked", lineCount: expect.any(Number) })
     expect(report.summary.now.count).toBe(4)
     expect(report.summary.later.count).toBe(2)
-    expect(JSON.stringify({ result, report })).not.toMatch(/Dons|attestation|1250/)
+    expect(JSON.stringify({ result, report })).not.toMatch(/Dons|garderie|dividendes|long terme|flexi|1250/i)
   })
 
-  it("a free account gets the titles, one full example and where the partner can help", () => {
+  it("a free account gets the titles, one full example, pension savings and where the partner can help", () => {
     const { opportunities, hiddenCount, guide } = answerFor("free", family).report
     expect(opportunities.map((o) => o.id)).toEqual([
       "donations", "childcare", "dividends", "roof", "pension", "long_term",
     ])
     expect(hiddenCount).toBe(1)
-    expect(opportunities.filter((o) => o.details).map((o) => o.id)).toEqual(["donations"])
+    expect(opportunities.filter((o) => o.details).map((o) => o.id)).toEqual(["donations", "pension"])
     expect(opportunities.filter((o) => o.isPartner).map((o) => o.id)).toEqual(["pension", "long_term"])
-    expect(JSON.stringify(opportunities)).not.toMatch(/30 %|flexi/i)
+    expect(JSON.stringify(opportunities)).not.toMatch(/Une assurance-vie|flexi/i)
     expect(guide.status).toBe("locked")
   })
 
@@ -97,6 +98,28 @@ describe("what each access level receives", () => {
     expect([free.counted, free.now]).toEqual([paid.counted, paid.now])
     const { opportunities } = answerFor("paid", family).report
     expect(paid.now.count + paid.later.count).toBe(opportunities.length)
+  })
+
+  it("shows what pension savings really change, with the same amounts for everyone", () => {
+    const { pensionExample } = answerFor("visitor", family).report
+    expect(pensionExample).toMatchObject({ people: 1, filingYear: 2027 })
+    expect(pensionExample).toEqual(answerFor("paid", family).report.pensionExample)
+    const input = inputOf(wizard(family))
+    const rule = loadRuleBook(paymentYearFor(2026, today).rulesYear)
+    const taxWith = (pensionSavings: number) =>
+      computeHouseholdTax({ ...input, filingYear: 2027, people: [{ ...input.people[0], pensionSavings }] }, rule).totalTax
+    for (const { perPerson, paid, gain } of pensionExample!.options) {
+      expect(paid).toBe(perPerson)
+      expect(taxWith(0) - taxWith(perPerson)).toBeCloseTo(gain, 6)
+    }
+    expect(pensionExample!.options.at(-1)!.perPerson).toBe(rule("pension_low_max"))
+  })
+
+  it("only counts what someone would save on top, and nothing for a pensioner", () => {
+    const saving = answerFor("visitor", { pensionSaving: "Oui", pensionSavingAmount: 600 }).report.pensionExample!
+    expect(saving.isTopUp).toBe(true)
+    expect(saving.options.map((o) => o.paid)).toEqual(saving.options.map((o) => o.perPerson - 600))
+    expect(answerFor("visitor", { status: "Retraite" }).report.pensionExample).toBeNull()
   })
 
   it("everyone sees the same refund and the same totals", () => {
