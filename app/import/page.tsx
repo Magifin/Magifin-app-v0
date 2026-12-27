@@ -70,7 +70,9 @@ function ImportContent() {
   const editingId = started ? wizardStore.getSnapshot().editingSimulationId : simulationId
 
   const back =
-    from === "documents"
+    from === "dashboard"
+      ? { href: "/dashboard", label: "Retour à mon espace" }
+      : from === "documents"
       ? { href: "/dashboard/documents", label: "Retour à mes documents" }
       : from === "folder" && editingId
         ? { href: buildFolderUrl(editingId), label: "Retour à ma déclaration" }

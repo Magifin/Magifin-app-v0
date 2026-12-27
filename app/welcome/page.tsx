@@ -52,7 +52,7 @@ export default function WelcomePage() {
               href="/dashboard"
               className="text-sm text-muted-foreground transition-colors hover:text-foreground"
             >
-              Tableau de bord
+              Mon espace
             </Link>
             <AccountDropdown />
           </div>

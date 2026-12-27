@@ -75,7 +75,7 @@ export function Header() {
               <Button variant="ghost" size="sm" asChild>
                 <Link href="/dashboard">
                   <LayoutDashboard className="mr-2 h-4 w-4" />
-                  Tableau de bord
+                  Mon espace
                 </Link>
               </Button>
               <AccountDropdown />

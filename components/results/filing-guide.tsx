@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react"
 import { Check, Copy, ExternalLink, Printer } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import type { FilingGuide as Guide, GuideLine } from "@/lib/fiscal/belgium/report-types"
-import { countLines, lineKey, manualKey, manualPartsFor, type FilingProgress } from "@/lib/filing-progress"
+import { countLines, isDeclarationSent, lineKey, manualKey, manualPartsFor, type FilingProgress } from "@/lib/filing-progress"
 import { MYMINFIN_URL } from "@/lib/myminfin"
 import { officialFormUrl } from "@/lib/official-form"
 import { cn } from "@/lib/utils"
@@ -251,9 +251,20 @@ export function FilingGuide({ guide, progress, onChange }: FilingGuideProps) {
       )}
 
       {total > 0 && done === total && (
-        <p className="mt-8 font-[family-name:var(--font-heading)] text-lg font-bold text-primary print:hidden">
-          Toutes les lignes sont recopiées. Relisez une dernière fois dans MyMinfin, puis envoyez votre déclaration.
-        </p>
+        <div className="mt-8 print:hidden">
+          <p className="font-[family-name:var(--font-heading)] text-lg font-bold text-primary">
+            Toutes les lignes sont recopiées. Relisez une dernière fois dans MyMinfin, puis envoyez votre déclaration.
+          </p>
+          <label className="mt-2 inline-flex min-h-11 cursor-pointer items-center gap-3 font-semibold text-foreground">
+            <input
+              type="checkbox"
+              checked={isDeclarationSent(progress)}
+              onChange={(event) => onChange({ isSent: event.target.checked })}
+              className="h-5 w-5 shrink-0 accent-primary"
+            />
+            C&apos;est envoyé
+          </label>
+        </div>
       )}
     </div>
   )

@@ -3,7 +3,7 @@ import { AdvantageOverview } from "@/components/results/advantage-overview"
 import { ResultAmount } from "@/components/results/result-amount"
 import { UnlockCard } from "@/components/results/unlock-card"
 import { Button } from "@/components/ui/button"
-import { countLines, type FilingProgress } from "@/lib/filing-progress"
+import { countLines, isDeclarationSent, type FilingProgress } from "@/lib/filing-progress"
 import type { NeededDocument } from "@/lib/dashboard-items"
 import type { WizardMapping } from "@/lib/fiscal/belgium/household/from-wizard"
 import type { TaxReport } from "@/lib/fiscal/belgium/report-types"
@@ -54,7 +54,7 @@ export function SummaryTab({
       tab: "documents",
     },
     {
-      label: "Remplir ma déclaration",
+      label: "Finaliser ma déclaration",
       status:
         guide.status === "unavailable"
           ? "Pas encore disponible pour cette année"
@@ -67,7 +67,10 @@ export function SummaryTab({
       // Reading the answers again is free
       isLocked: guide.status === "locked" && progress.isChecked,
     },
-    { label: "L'envoyer dans MyMinfin", status: "En dernier, par vous" },
+    {
+      label: "Envoyer dans MyMinfin",
+      status: isDeclarationSent(progress) ? "Envoyée" : "Par vous, à la fin",
+    },
   ]
 
   return (
@@ -127,7 +130,7 @@ export function SummaryTab({
       )}
       {guide.status === "ready" && (
         <Button size="lg" onClick={() => onOpenTab("remplir")}>
-          Remplir ma déclaration
+          Finaliser ma déclaration
           <ArrowRight className="ml-2 h-4 w-4" />
         </Button>
       )}

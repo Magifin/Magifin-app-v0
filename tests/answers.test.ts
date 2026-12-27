@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { getChecklist, getNeededDocuments } from "@/lib/dashboard-items"
+import { getNeededDocuments } from "@/lib/dashboard-items"
 import { buildResumeUrl } from "@/lib/resume-url"
 import { defaultAnswers, withDefaultAnswers } from "@/lib/wizard/answers"
 import { readAnswers } from "@/lib/wizard/read-answers"
@@ -94,7 +94,6 @@ describe("dashboard", () => {
       ["salary", false],
       ["pensionSavings", false],
     ])
-    expect(getChecklist(answers).items.filter((i) => i.done)).toHaveLength(1)
   })
 })
 

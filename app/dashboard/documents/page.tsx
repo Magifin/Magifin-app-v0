@@ -3,12 +3,14 @@
 import { useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { ArrowLeft, ClipboardList, FileSearch, FileText, FileUp, Folder, Landmark, ShieldCheck } from "lucide-react"
+import { ClipboardList, FileSearch, FileText, FileUp, Folder, Landmark, ShieldCheck } from "lucide-react"
 import { AdvantageHints } from "@/components/documents/advantage-hints"
 import { CertificateDialog } from "@/components/documents/certificate-dialog"
 import { DocumentStatus } from "@/components/documents/document-status"
+import { KeepPaper } from "@/components/documents/keep-paper"
 import { OpenFiles, PaperName, isWithoutFile, stateWithFile } from "@/components/documents/open-files"
 import { MyFiles } from "@/components/documents/my-files"
+import { BackLink } from "@/components/dashboard/back-link"
 import { DashboardHeader } from "@/components/dashboard/header"
 import { Button } from "@/components/ui/button"
 import { changeSimulation } from "@/lib/change-simulation"
@@ -116,20 +118,29 @@ export default function DocumentsPage() {
         </PaperName>
       }
       text={doc.category}
-      isAdded={["certificate", "return"].includes(stateOf(doc))}
+      isAdded={["certificate", "return", "kept"].includes(stateOf(doc))}
     >
       <DocumentStatus state={stateOf(doc)} />
       <div className="flex flex-wrap gap-2">
         <OpenFiles ids={doc.fileIds} files={files} />
         {doc.isReadable && (
           <Button
-            variant={doc.state === "missing" ? "default" : "outline"}
+            variant={stateOf(doc) === "certificate" ? "outline" : "default"}
             size="sm"
             onClick={() => setIsReaderOpen(true)}
             aria-label={`Ajouter la fiche : ${doc.name}`}
           >
             {stateOf(doc) === "certificate" ? "Ajouter une autre fiche" : "Ajouter la fiche"}
           </Button>
+        )}
+        {simulation && (
+          <KeepPaper
+            paper={doc}
+            files={files}
+            taxYear={simulation.tax_year}
+            simulationId={simulation.id}
+            onChange={change}
+          />
         )}
         {doc.state === "missing" && (
           <Button variant="outline" size="sm" asChild>
@@ -146,14 +157,10 @@ export default function DocumentsPage() {
 
   return (
     <div>
-      {simulation && (
-        <Link
-          href={buildFolderUrl(simulation.id, "documents")}
-          className="mb-4 inline-flex max-w-full items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <ArrowLeft className="h-4 w-4 shrink-0" />
-          <span className="truncate">Retour à « {simulation.name} »</span>
-        </Link>
+      {simulation ? (
+        <BackLink href={buildFolderUrl(simulation.id, "documents")}>{`Retour à « ${simulation.name} »`}</BackLink>
+      ) : (
+        <BackLink />
       )}
       <DashboardHeader
         title="Documents"
@@ -226,7 +233,7 @@ export default function DocumentsPage() {
               />
               <div className="flex flex-wrap gap-2">
                 <OpenFiles ids={taxReturnIds} files={files} />
-                <Button variant="outline" size="sm" asChild>
+                <Button variant={isTaxReturnHere ? "outline" : "default"} size="sm" asChild>
                   <Link href={simulation ? buildImportUrl(simulation.id, "documents") : "/import"}>
                     {isTaxReturnHere ? "Remplacer le PDF" : "Ajouter le PDF"}
                   </Link>
@@ -248,7 +255,7 @@ export default function DocumentsPage() {
                   }
                 />
                 <Button variant="outline" size="sm" asChild>
-                  <Link href={buildFolderUrl(simulation.id, "remplir")}>Remplir ma déclaration</Link>
+                  <Link href={buildFolderUrl(simulation.id, "remplir")}>Finaliser ma déclaration</Link>
                 </Button>
               </Row>
             )}

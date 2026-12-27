@@ -10,12 +10,15 @@ interface DashboardHeaderProps {
   description?: string
   /** Additional actions to render below the title */
   actions?: React.ReactNode
+  /** The page has a more important button than "Nouvelle simulation" */
+  hasMainButton?: boolean
 }
 
 export function DashboardHeader({
   title,
   description,
   actions,
+  hasMainButton,
 }: DashboardHeaderProps) {
   return (
     <div className="mb-8">
@@ -31,7 +34,7 @@ export function DashboardHeader({
         </div>
         {/* Top-right actions: Nouvelle simulation + Avatar */}
         <div className="flex items-center gap-3 sm:shrink-0">
-          <Button asChild className="w-full sm:w-auto">
+          <Button variant={hasMainButton ? "outline" : "default"} asChild className="w-full sm:w-auto">
             <Link href="/wizard?new=true">
               <Plus className="mr-2 h-4 w-4" />
               Nouvelle simulation

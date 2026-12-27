@@ -16,7 +16,7 @@ import {
 } from "lucide-react"
 
 const navItems = [
-  { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+  { label: "Mon espace", href: "/dashboard", icon: LayoutDashboard },
   { label: "Simulations", href: "/dashboard/simulations", icon: FolderOpen },
   { label: "Fiscalité", href: "/dashboard/optimisation", icon: Calculator },
   { label: "Documents", href: "/dashboard/documents", icon: FileText },

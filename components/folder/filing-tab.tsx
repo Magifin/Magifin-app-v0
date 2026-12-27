@@ -39,7 +39,7 @@ export function FilingTab({ answers, result, report, simulationId, filing, onCha
       document.getElementById("foreign-accounts")?.scrollIntoView({ block: "center" })
       return
     }
-    if (!progress.isChecked) change({ isChecked: true })
+    if (!progress.isChecked) change({ isChecked: true, isSent: false })
     open("copy")
   }
 
@@ -51,7 +51,7 @@ export function FilingTab({ answers, result, report, simulationId, filing, onCha
 
   const steps = [
     { id: "check", label: "Vérifier mes réponses", onClick: () => open("check") },
-    { id: "copy", label: "Remplir dans MyMinfin", onClick: confirm },
+    { id: "copy", label: "Finaliser ma déclaration", onClick: confirm },
   ]
 
   return (

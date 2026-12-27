@@ -2,9 +2,11 @@ import Link from "next/link"
 import { ArrowRight, Lock, PiggyBank } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Fold } from "@/components/ui/fold"
+import { AdvantageSection } from "@/components/results/advantage-section"
 import { PartnerButton } from "@/components/results/partner-button"
-import { Tag } from "@/components/results/tag"
+import { PartnerTag } from "@/components/results/tag"
 import { UnlockCard } from "@/components/results/unlock-card"
+import { getAdvantageGroups } from "@/lib/advantage-groups"
 import type { Opportunity, TaxReport } from "@/lib/fiscal/belgium/report-types"
 import { buildResumeUrl } from "@/lib/resume-url"
 
@@ -14,6 +16,13 @@ interface ItemProps {
   isExample?: boolean
 }
 
+const ItemTitle = ({ item }: { item: Opportunity }) => (
+  <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+    {item.title}
+    {item.isPartner && <PartnerTag />}
+  </span>
+)
+
 function OpenItem({ item, simulationId, isExample }: ItemProps) {
   const { gain, why, todo, proof, stepId } = item.details!
   return (
@@ -21,7 +30,7 @@ function OpenItem({ item, simulationId, isExample }: ItemProps) {
       defaultOpen={isExample}
       title={
         <>
-          {item.title}
+          <ItemTitle item={item} />
           {isExample && <span className="block text-xs font-normal text-muted-foreground">Votre exemple gratuit</span>}
         </>
       }
@@ -59,15 +68,6 @@ const LockedItem = ({ title }: { title: string }) => (
   </p>
 )
 
-const Heading = ({ title, tag }: { title: string; tag?: React.ReactNode }) => (
-  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-    <h2 className="font-[family-name:var(--font-heading)] text-lg font-bold text-foreground">{title}</h2>
-    {tag}
-  </div>
-)
-
-const listClass = "mt-3 divide-y divide-border border-y border-border"
-
 interface OpportunityListProps {
   report: TaxReport
   taxYear: number
@@ -76,23 +76,21 @@ interface OpportunityListProps {
 
 /** The advantages that the answers do not use yet, for someone with an account */
 export function OpportunityList({ report, taxYear, simulationId }: OpportunityListProps) {
-  const { opportunities, summary, level, hiddenCount, unlockedYears, guide } = report
-  const { payBefore, filingYear } = summary.later
+  const { opportunities, level, hiddenCount, unlockedYears, guide } = report
+  const groups = getAdvantageGroups(report, [], taxYear)
   const isFree = level === "free"
   const now = opportunities.filter((item) => item.when === "now")
   const later = opportunities.filter((item) => item.when === "later")
-  const isThisYear = filingYear === taxYear
 
   return (
-    <div className="space-y-10">
-      <section>
-        <Heading title="Pour cette déclaration" tag={now.length > 0 && <Tag tone="check">À vérifier</Tag>} />
+    <div className="space-y-6">
+      <AdvantageSection kind="now" group={groups.now}>
         {now.length === 0 ? (
-          <p className="mt-2 text-sm text-muted-foreground">
+          <p className="py-4 text-sm text-muted-foreground">
             Magifin ne trouve plus d&apos;avantage oublié dans vos réponses.
           </p>
         ) : (
-          <ul className={listClass}>
+          <ul className="divide-y divide-border">
             {now.map((item) => (
               <li key={item.id}>
                 {item.details ? (
@@ -104,7 +102,7 @@ export function OpportunityList({ report, taxYear, simulationId }: OpportunityLi
             ))}
           </ul>
         )}
-      </section>
+      </AdvantageSection>
 
       {isFree && (
         <UnlockCard
@@ -122,23 +120,17 @@ export function OpportunityList({ report, taxYear, simulationId }: OpportunityLi
       )}
 
       {later.length + hiddenCount > 0 && (
-        <section>
-          <Heading
-            title={isThisYear ? `À faire avant le 31 décembre ${payBefore}` : "Pour payer moins l'année prochaine"}
-            tag={later.some((item) => item.isPartner) && <Tag tone="partner">Partenaire</Tag>}
-          />
-          <p className="mt-1 text-sm text-muted-foreground">
-            {isThisYear
-              ? "Un versement fait à temps compte encore pour cette déclaration."
-              : `Un versement avant le 31 décembre ${payBefore} compte pour la déclaration ${filingYear}.`}
-          </p>
-          <ul className={listClass}>
+        <div className="space-y-6">
+          <AdvantageSection kind="later" group={groups.later}>
+            <ul className="divide-y divide-border">
             {later.map((item) => (
               <li key={item.id}>
                 {item.details ? (
                   <OpenItem item={item} simulationId={simulationId} />
                 ) : (
-                  <p className="py-4 font-semibold text-card-foreground">{item.title}</p>
+                  <p className="py-4 font-semibold text-card-foreground">
+                    <ItemTitle item={item} />
+                  </p>
                 )}
               </li>
             ))}
@@ -148,9 +140,10 @@ export function OpportunityList({ report, taxYear, simulationId }: OpportunityLi
                 {hiddenCount === 1 ? "1 autre idée" : `${hiddenCount} autres idées`}, avec la déclaration débloquée
               </li>
             )}
-          </ul>
+            </ul>
+          </AdvantageSection>
           {later.some((item) => item.isPartner) && (
-            <div className="mt-5 flex flex-col items-start gap-5 rounded-2xl border border-border p-6 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col items-start gap-5 rounded-2xl border border-border bg-card p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-start gap-4">
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent/15 text-primary">
                   <PiggyBank className="h-5 w-5" aria-hidden />
@@ -168,7 +161,7 @@ export function OpportunityList({ report, taxYear, simulationId }: OpportunityLi
               <PartnerButton source={isFree ? "folder_free" : "folder_paid"} isMain />
             </div>
           )}
-        </section>
+        </div>
       )}
     </div>
   )

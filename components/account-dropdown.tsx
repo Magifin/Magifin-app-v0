@@ -13,7 +13,7 @@ import {
 import { useAuth } from "@/lib/auth-context"
 
 const LINKS = [
-  { label: "Tableau de bord", href: "/dashboard", icon: LayoutDashboard },
+  { label: "Mon espace", href: "/dashboard", icon: LayoutDashboard },
   { label: "Mes simulations", href: "/dashboard/simulations", icon: FileText },
   { label: "Mon profil", href: "/dashboard/profil", icon: User },
 ]

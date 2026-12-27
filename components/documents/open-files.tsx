@@ -24,8 +24,11 @@ interface CopiesProps {
 export const isWithoutFile = (ids: string[], files: UserDocuments) => getCopies(ids, files)?.length === 0
 
 /** Where the amount of a paper comes from. A certificate only counts as added when its file is here. */
-export const stateWithFile = ({ state, fileIds }: NeededDocument, files: UserDocuments) =>
-  state === "certificate" && isWithoutFile(fileIds, files) ? "read" : state
+export function stateWithFile({ state, fileIds, isReadable }: NeededDocument, files: UserDocuments) {
+  if (state === "certificate") return isWithoutFile(fileIds, files) ? "read" : state
+  const isKept = !isReadable && state !== "missing" && Boolean(getCopies(fileIds, files)?.length)
+  return isKept ? "kept" : state
+}
 
 /** The name of a paper. A click opens the copy, when there is one. */
 export function PaperName({ ids, files, children }: CopiesProps & { children: string }) {
@@ -42,9 +45,9 @@ export function PaperName({ ids, files, children }: CopiesProps & { children: st
 export function OpenFiles({ ids, files }: CopiesProps) {
   const copies = getCopies(ids, files) ?? []
   return copies.map((copy, index) => (
-    <Button key={copy.id} variant="outline" size="sm" asChild>
+    <Button key={copy.id} variant="outline" size="sm" className="min-w-24" asChild>
       <a {...fileLink(copy)} aria-label={`Ouvrir ${copy.name}`}>
-        <ExternalLink className="mr-2 h-4 w-4" />
+        <ExternalLink className="h-4 w-4" />
         {copies.length > 1 ? `Ouvrir ${index + 1}` : "Ouvrir"}
       </a>
     </Button>

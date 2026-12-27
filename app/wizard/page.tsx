@@ -45,6 +45,7 @@ import {
 } from "@/lib/wizard-store"
 import { useAuth } from "@/lib/auth-context"
 import { hasIncome, mapWizardAnswers } from "@/lib/fiscal/belgium/household/from-wizard"
+import { getAvailableTaxYears } from "@/lib/fiscal/tax-year"
 import { buildFolderUrl, buildImportUrl, readFolderTab } from "@/lib/resume-url"
 import { nextOpenStepId } from "@/lib/wizard/import"
 import { peopleOf } from "@/lib/wizard/people"
@@ -114,6 +115,8 @@ function WizardContent() {
         )
       } else if (searchParams.get("new") === "true") {
         resetWizard()
+        const taxYear = Number(searchParams.get("annee"))
+        if (getAvailableTaxYears().includes(taxYear)) setAnswer("taxYear", taxYear)
       } else {
         wizardStore.hydrate()
         if (stepId) {
@@ -127,7 +130,7 @@ function WizardContent() {
       setIsReady(true)
     }
     open().catch(() => setLoadError("Erreur de connexion. Rechargez la page pour réessayer."))
-  }, [searchParams, resetWizard, setCompletedStepIds, goToStep])
+  }, [searchParams, resetWizard, setAnswer, setCompletedStepIds, goToStep])
 
   // Coming back to this tab: warn before more is filled in when another tab saved this simulation
   useEffect(() => {

@@ -1,4 +1,3 @@
-import { getIncompleteItems, type IncompleteItem } from "@/lib/optimisations"
 import { firstPerson } from "@/lib/wizard/people"
 import { hasActivity, hasChildren, isCouple, withDefaultAnswers, type WizardAnswers } from "@/lib/wizard/answers"
 import type { PersonFieldId } from "@/lib/wizard/person-fields"
@@ -217,6 +216,13 @@ export function getNeededDocuments(saved: WizardAnswers): NeededDocument[] {
   }))
 }
 
+/** Links a kept copy to a paper that Magifin can't read. The amounts stay as they are. */
+export function linkPaper(answers: WizardAnswers, paperId: string, fileId: string): WizardAnswers {
+  const files: Record<string, string[] | undefined> = answers.keptDocuments
+  const others = files[paperId]?.filter((id) => id !== fileId) ?? []
+  return { ...answers, keptDocuments: { ...files, [paperId]: [...others, fileId] } }
+}
+
 export interface Proof {
   id: string
   name: string
@@ -286,32 +292,4 @@ export function getProofs(saved: WizardAnswers): Proof[] {
     },
   ]
   return proofs.filter((proof) => proof !== false)
-}
-
-export interface ChecklistItem {
-  label: string
-  done: boolean
-  /** Question that finishes this item */
-  stepId?: string
-}
-
-/** What is done and what is still open for this declaration */
-export function getChecklist(saved: WizardAnswers): { items: ChecklistItem[]; open: IncompleteItem[] } {
-  const open = getIncompleteItems(saved)
-  const incomplete = new Set(open.map((item) => item.stepId))
-  const documents = getNeededDocuments(saved)
-  return {
-    open,
-    items: [
-      { label: "Répondre au questionnaire fiscal", done: true },
-      ...documents
-        .filter((d) => !incomplete.has(d.stepId))
-        .map((d) => ({
-          label: `Indiquer les montants : ${d.category.toLowerCase()}`,
-          done: d.filledIn,
-          stepId: d.stepId,
-        })),
-      ...open.map((item) => ({ label: item.label, done: false, stepId: item.stepId })),
-    ],
-  }
 }
