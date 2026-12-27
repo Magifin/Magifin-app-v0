@@ -14,8 +14,8 @@ export function Hero() {
             Découvrez combien d&apos;impôts vous pourriez récupérer.
           </h1>
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground text-pretty">
-            Répondez à quelques questions. Magifin calcule votre impôt et vous dit combien d&apos;avantages il vous reste à
-            vérifier avant d&apos;envoyer votre déclaration.
+            Ajoutez votre déclaration préremplie ou répondez à quelques questions. Magifin calcule votre impôt et vous dit
+            combien d&apos;avantages il vous reste à vérifier.
           </p>
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">

@@ -4,8 +4,8 @@ import { IconCircle } from "@/components/ui/icon-circle"
 const STEPS = [
   {
     icon: ClipboardList,
-    title: "Répondez aux questions",
-    text: "Votre situation, vos revenus et vos dépenses. Vous pouvez aussi ajouter votre déclaration ou vos fiches fiscales : Magifin reprend les montants.",
+    title: "Ajoutez votre PDF ou répondez",
+    text: "Avec votre déclaration MyMinfin, Magifin reprend les montants : il ne reste que quelques questions. Sans PDF, vous répondez à toutes les questions, à votre rythme.",
   },
   {
     icon: Search,
