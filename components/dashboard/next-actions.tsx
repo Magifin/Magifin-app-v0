@@ -6,7 +6,7 @@ import { RequestButton } from "@/components/insurance/request-button"
 import { PartnerTag } from "@/components/results/tag"
 import { Button } from "@/components/ui/button"
 import type { FilingProgress } from "@/lib/filing-progress"
-import { INSURANCE_URL } from "@/lib/offers"
+import { REQUEST_DETAILS_URL } from "@/lib/insurance-request"
 import type { IncompleteItem } from "@/lib/optimisations"
 import { buildResumeUrl } from "@/lib/resume-url"
 
@@ -90,7 +90,7 @@ export function NextActions({
           >
             {hasRequest ? (
               <Button variant="outline" size="sm" asChild>
-                <Link href={INSURANCE_URL}>Voir ma demande</Link>
+                <Link href={REQUEST_DETAILS_URL}>Voir ma demande</Link>
               </Button>
             ) : (
               <RequestButton product="pension" size="sm" label="Demander une offre" />

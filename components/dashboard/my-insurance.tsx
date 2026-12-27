@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { IconCircle } from "@/components/ui/icon-circle"
 import type { PensionExample } from "@/lib/fiscal/belgium/report-types"
 import { formatMoney } from "@/lib/formatMoney"
-import { CALL_TIMES, PRODUCT_NAMES, type SavedInsuranceRequest } from "@/lib/insurance-request"
+import { CALL_TIMES, PRODUCT_NAMES, REQUEST_DETAILS_URL, type SavedInsuranceRequest } from "@/lib/insurance-request"
 import { INSURANCE_URL } from "@/lib/offers"
 
 interface MyInsuranceProps {
@@ -45,7 +45,7 @@ export const MyInsurance = ({ example, request }: MyInsuranceProps) => (
         </div>
       </div>
       <Button variant={request ? "outline" : "default"} asChild>
-        <Link href={INSURANCE_URL}>
+        <Link href={request ? REQUEST_DETAILS_URL : INSURANCE_URL}>
           {request ? "Voir ma demande" : "Voir ce que je gagne"}
           <ArrowRight className="h-4 w-4" />
         </Link>

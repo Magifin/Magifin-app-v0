@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { buildRequestUrl, findProblem, parseRequest, type InsuranceRequest } from "@/lib/insurance-request"
+import { buildChangeUrl, buildRequestUrl, findProblem, parseRequest, readChange, type InsuranceRequest } from "@/lib/insurance-request"
 
 const TODAY = new Date(2026, 11, 27)
 const REQUEST: InsuranceRequest = {
@@ -54,6 +54,13 @@ describe("the age for a new contract", () => {
     expect(stepOf({ birthDate: "1960-01-01", hasContract: true })).toBeUndefined()
     expect(stepOf({ birthDate: "1960-01-01", hasContract: true, product: "long_term" })).toBe("birth")
   })
+})
+
+it("only opens a real question to change it", () => {
+  const read = (url: string) => readChange(new URL(url, "http://x").searchParams)
+  expect(read(buildChangeUrl("contact"))).toBe("contact")
+  expect(read("/x?modifier=check")).toBeNull()
+  expect(read("/x?produit=pension")).toBeNull()
 })
 
 it("the address of the questions only holds the contract and the amount", () => {

@@ -53,7 +53,7 @@ export interface SavedInsuranceRequest extends InsuranceRequest {
 export const STEPS = ["amount", "wish", "birth", "contact", "check"] as const
 export type RequestStep = (typeof STEPS)[number]
 
-const MIN_AGE = 18
+export const MIN_AGE = 18
 /** A contract that lowers the tax has to start before this birthday */
 const MAX_AGE = 65
 
@@ -75,7 +75,8 @@ export function findProblem(
 ): { step: RequestStep; message: string } | null {
   const { wish, birthDate = "", name = "", phone = "", product, hasContract } = request
   if (!wish) return { step: "wish", message: "Choisissez une réponse pour continuer." }
-  if (!isRealDate(birthDate)) return { step: "birth", message: "Ajoutez votre date de naissance." }
+  if (!birthDate) return { step: "birth", message: "Choisissez le jour, le mois et l'année." }
+  if (!isRealDate(birthDate)) return { step: "birth", message: "Cette date n'existe pas. Vérifiez le jour et le mois." }
   const age = ageOn(today, birthDate)
   if (age < MIN_AGE || age > 110) return { step: "birth", message: "Vérifiez votre date de naissance : il faut avoir 18 ans." }
   if (age >= MAX_AGE && !(product === "pension" && hasContract)) {
@@ -102,7 +103,8 @@ export function parseRequest(body: unknown, today = new Date()): InsuranceReques
   if (!isKey(PRODUCT_NAMES, product) || !isKey(RHYTHMS, rhythm) || !isKey(WISHES, wish) || !isKey(CALL_TIMES, callTime)) {
     return null
   }
-  if (typeof year !== "number" || ![0, 1].includes(year - today.getFullYear())) return null
+  // A request of last year can still be changed
+  if (typeof year !== "number" || Math.abs(year - today.getFullYear()) > 1) return null
   if ((people !== 1 && people !== 2) || typeof hasContract !== "boolean") return null
   if (amount !== null && !(typeof amount === "number" && amount > 0 && amount < 100_000)) return null
   if (typeof birthDate !== "string" || typeof name !== "string" || typeof phone !== "string") return null
@@ -124,6 +126,16 @@ export function parseRequest(body: unknown, today = new Date()): InsuranceReques
 }
 
 export const REQUEST_URL = `${INSURANCE_URL}/demande`
+
+const CHANGE = "modifier"
+/** One question of the saved request. The answer is saved right away. */
+export const buildChangeUrl = (step: RequestStep) => `${REQUEST_URL}?${CHANGE}=${step}`
+/** The question to change, or null for a new request */
+export const readChange = (params: URLSearchParams): RequestStep | null =>
+  STEPS.find((step) => step !== "check" && step === params.get(CHANGE)) ?? null
+
+/** The page about insurance, with the details of the request open */
+export const REQUEST_DETAILS_URL = `${INSURANCE_URL}?demande=ouverte`
 
 /** The questions for an offer. `amount` is the choice made on the page before, for each person. */
 export function buildRequestUrl(product: InsuranceProduct, amount?: number): string {

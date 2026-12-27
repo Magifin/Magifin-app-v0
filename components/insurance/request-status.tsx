@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
 import { Check } from "lucide-react"
 import { InsuranceSteps } from "@/components/insurance/how-it-works"
 import { RequestRecap } from "@/components/insurance/request-recap"
@@ -17,7 +18,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Fold } from "@/components/ui/fold"
 import { IconCircle } from "@/components/ui/icon-circle"
-import { CALL_TIMES, PRODUCT_NAMES, type SavedInsuranceRequest } from "@/lib/insurance-request"
+import { buildChangeUrl, CALL_TIMES, PRODUCT_NAMES, type SavedInsuranceRequest } from "@/lib/insurance-request"
 import { requestJson } from "@/lib/request-json"
 import { INSURANCE_REQUESTS_API } from "@/lib/use-insurance-request"
 
@@ -28,6 +29,9 @@ interface RequestStatusProps {
 
 /** Where a request for an offer stands, and the way to cancel it */
 export function RequestStatus({ request, onCancelled }: RequestStatusProps) {
+  const router = useRouter()
+  // Someone who asked to see the request, or just changed it, finds it open
+  const isOpen = useSearchParams().has("demande")
   const [isCancelling, setIsCancelling] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -58,8 +62,8 @@ export function RequestStatus({ request, onCancelled }: RequestStatusProps) {
         </div>
       </div>
       <InsuranceSteps hasRequest />
-      <Fold title="Voir ma demande" className="mt-5 border-t border-border">
-        <RequestRecap request={request} />
+      <Fold title="Voir et modifier ma demande" defaultOpen={isOpen} className="mt-5 border-t border-border">
+        <RequestRecap request={request} onEdit={(step) => router.push(buildChangeUrl(step))} />
         <AlertDialog>
           <AlertDialogTrigger asChild>
             <Button variant="outline" className="mt-4" disabled={isCancelling}>

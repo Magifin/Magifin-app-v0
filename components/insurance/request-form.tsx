@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react"
 import { ArrowLeft, ArrowRight, Check, CircleAlert, Lock } from "lucide-react"
+import { BirthDate } from "@/components/insurance/birth-date"
 import { Pills } from "@/components/insurance/pills"
 import { RequestRecap } from "@/components/insurance/request-recap"
 import { Button } from "@/components/ui/button"
@@ -19,6 +20,7 @@ import {
   type InsuranceProduct,
   type InsuranceRequest,
   type RequestStep,
+  type SavedInsuranceRequest,
 } from "@/lib/insurance-request"
 import { requestJson } from "@/lib/request-json"
 import { INSURANCE_REQUESTS_API } from "@/lib/use-insurance-request"
@@ -79,24 +81,30 @@ interface RequestFormProps {
   amount: number | null
   name: string
   email: string
+  /** Changes one answer of this request, instead of making a new one */
+  saved?: { request: SavedInsuranceRequest; step: RequestStep }
   onSent: () => void
 }
 
-/** Four questions, then everything on one page before it is sent */
-export function RequestForm({ product, year, example, amount, name, email, onSent }: RequestFormProps) {
-  const [answers, setAnswers] = useState<Omit<InsuranceRequest, "wish"> & { wish?: InsuranceRequest["wish"] }>({
-    product,
-    year,
-    people: example?.people === 2 ? 2 : 1,
-    amount,
-    hasContract: !!example?.isTopUp,
-    rhythm: "month",
-    birthDate: "",
-    name,
-    phone: "",
-    callTime: "evening",
-  })
-  const [index, setIndex] = useState(0)
+/** Four questions, then everything on one page before it is sent. Later, one question at a time to change an answer. */
+export function RequestForm({ product, year, example, amount, name, email, saved, onSent }: RequestFormProps) {
+  const [answers, setAnswers] = useState<Omit<InsuranceRequest, "wish"> & { wish?: InsuranceRequest["wish"] }>(
+    saved?.request ?? {
+      product,
+      year,
+      people: example?.people === 2 ? 2 : 1,
+      amount,
+      hasContract: !!example?.isTopUp,
+      rhythm: "month",
+      birthDate: "",
+      name,
+      phone: "",
+      callTime: "evening",
+    },
+  )
+  const [index, setIndex] = useState(saved ? STEPS.indexOf(saved.step) : 0)
+  // Opened from the summary, which comes back right after this one question
+  const [isFromSummary, setIsFromSummary] = useState(false)
   const [hasAgreed, setHasAgreed] = useState(false)
   const [isSending, setIsSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -105,6 +113,7 @@ export function RequestForm({ product, year, example, amount, name, email, onSen
 
   const step = STEPS[index]
   const isLast = step === "check"
+  const isChange = !!saved || isFromSummary
   const chosen = example?.options.find(({ perPerson }) => perPerson === answers.amount)
 
   useEffect(() => {
@@ -120,8 +129,9 @@ export function RequestForm({ product, year, example, amount, name, email, onSen
     setAnswers((current) => ({ ...current, ...next }))
     setError(null)
   }
-  const open = (next: number) => {
+  const open = (next: number, fromSummary = false) => {
     setIndex(next)
+    setIsFromSummary(fromSummary)
     setError(null)
   }
 
@@ -129,12 +139,14 @@ export function RequestForm({ product, year, example, amount, name, email, onSen
     event.preventDefault()
     const problem = findProblem(answers)
     if (problem && STEPS.indexOf(problem.step) <= index) return setError(problem.message)
-    if (!isLast) return open(index + 1)
-    if (!hasAgreed) return setError("Cochez la case pour envoyer votre demande.")
+    if (isFromSummary) return open(STEPS.indexOf("check"))
+    if (!isLast && !saved) return open(index + 1)
+    if (!saved && !hasAgreed) return setError("Cochez la case pour envoyer votre demande.")
     setIsSending(true)
     setError(null)
     try {
-      await requestJson(INSURANCE_REQUESTS_API, "POST", { ...answers, consent: true })
+      if (saved) await requestJson(INSURANCE_REQUESTS_API, "PATCH", answers)
+      else await requestJson(INSURANCE_REQUESTS_API, "POST", { ...answers, consent: true })
       onSent()
     } catch (e) {
       setError((e as Error).message)
@@ -199,17 +211,7 @@ export function RequestForm({ product, year, example, amount, name, email, onSen
       </fieldset>
     ),
     birth: (
-      <div className="max-w-xs">
-        <Label htmlFor="birthDate">Date de naissance</Label>
-        <Input
-          id="birthDate"
-          type="date"
-          autoComplete="bday"
-          className="mt-2 h-11"
-          value={answers.birthDate}
-          onChange={(event) => change({ birthDate: event.target.value })}
-        />
-      </div>
+      <BirthDate value={answers.birthDate} onChange={(birthDate) => change({ birthDate })} />
     ),
     contact: (
       <>
@@ -255,7 +257,7 @@ export function RequestForm({ product, year, example, amount, name, email, onSen
       <>
         <RequestRecap
           request={{ ...answers, wish: answers.wish ?? "advice", email }}
-          onEdit={(target) => open(STEPS.indexOf(target))}
+          onEdit={(target) => open(STEPS.indexOf(target), true)}
         />
         <p className="flex gap-3 text-sm text-card-foreground">
           <Lock className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
@@ -282,14 +284,20 @@ export function RequestForm({ product, year, example, amount, name, email, onSen
 
   return (
     <form noValidate onSubmit={(event) => void submit(event)}>
-      <p className="text-sm font-semibold text-foreground">
-        {isLast ? "Dernière vérification" : `Question ${index + 1} sur ${STEPS.length - 1}`}
-      </p>
-      <div aria-hidden className="mt-2 flex gap-1.5">
-        {STEPS.map((name, i) => (
-          <span key={name} className={cn("h-1.5 flex-1 rounded-full", i <= index ? "bg-primary" : "bg-muted")} />
-        ))}
-      </div>
+      {isChange ? (
+        <p className="text-sm font-semibold text-foreground">Modifier ma demande</p>
+      ) : (
+        <>
+          <p className="text-sm font-semibold text-foreground">
+            {isLast ? "Dernière vérification" : `Question ${index + 1} sur ${STEPS.length - 1}`}
+          </p>
+          <div aria-hidden className="mt-2 flex gap-1.5">
+            {STEPS.map((name, i) => (
+              <span key={name} className={cn("h-1.5 flex-1 rounded-full", i <= index ? "bg-primary" : "bg-muted")} />
+            ))}
+          </div>
+        </>
+      )}
       <section className="mt-6 flex flex-col gap-6 rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
         <div>
           <h1
@@ -309,7 +317,7 @@ export function RequestForm({ product, year, example, amount, name, email, onSen
           </p>
         )}
         <div className="flex flex-wrap-reverse justify-between gap-3">
-          {index > 0 ? (
+          {index > 0 && !isChange ? (
             <Button type="button" variant="outline" size="lg" onClick={() => open(index - 1)} disabled={isSending}>
               <ArrowLeft className="mr-1 h-4 w-4" />
               Question précédente
@@ -318,8 +326,8 @@ export function RequestForm({ product, year, example, amount, name, email, onSen
             <span />
           )}
           <Button type="submit" size="lg" disabled={isSending}>
-            {isLast ? "Envoyer ma demande" : "Suivant"}
-            <ArrowRight className="ml-1 h-4 w-4" />
+            {isChange ? "Enregistrer" : isLast ? "Envoyer ma demande" : "Suivant"}
+            {isChange ? <Check className="ml-1 h-4 w-4" /> : <ArrowRight className="ml-1 h-4 w-4" />}
           </Button>
         </div>
       </section>

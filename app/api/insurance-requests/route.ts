@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { parseRequest, type SavedInsuranceRequest } from "@/lib/insurance-request"
+import { parseRequest, type InsuranceRequest, type SavedInsuranceRequest } from "@/lib/insurance-request"
 import { createClient } from "@/lib/supabase/server"
 
 const TABLE = "insurance_requests"
@@ -45,16 +45,50 @@ const toRequest = (row: Row): SavedInsuranceRequest => ({
   createdAt: row.created_at,
 })
 
+type Database = Awaited<ReturnType<typeof createClient>>
+
+const findOpen = (supabase: Database, userId: string) =>
+  supabase.from(TABLE).select(COLUMNS).eq("user_id", userId).in("status", OPEN).maybeSingle()
+
+function add(supabase: Database, request: InsuranceRequest, email: string) {
+  const { product, year, people, amount, hasContract, rhythm, wish, birthDate, name, phone, callTime } = request
+  return supabase
+    .from(TABLE)
+    .insert({
+      product,
+      year,
+      people,
+      amount,
+      has_contract: hasContract,
+      rhythm,
+      wish,
+      birth_date: birthDate,
+      name,
+      phone,
+      call_time: callTime,
+      email,
+    })
+    .select(COLUMNS)
+    .single()
+}
+
+/** Erases the open request when the partner does not have it yet, else keeps it as cancelled */
+async function withdraw(supabase: Database, userId: string) {
+  const erased = await supabase.from(TABLE).delete().eq("user_id", userId).eq("status", "new")
+  if (erased.error) return erased.error
+  const cancelled = await supabase
+    .from(TABLE)
+    .update({ status: "cancelled" })
+    .eq("user_id", userId)
+    .eq("status", "passed_on")
+  return cancelled.error
+}
+
 /** The open request of the signed-in user, or null */
 export async function GET() {
   const { supabase, user } = await getSession()
   if (!user) return failure("Non authentifié. Veuillez vous connecter.", 401)
-  const { data, error } = await supabase
-    .from(TABLE)
-    .select(COLUMNS)
-    .eq("user_id", user.id)
-    .in("status", OPEN)
-    .maybeSingle()
+  const { data, error } = await findOpen(supabase, user.id)
   if (error) {
     console.error("An insurance request could not be read", error.code)
     return failure("Votre demande n'a pas pu être chargée.", 500)
@@ -70,12 +104,7 @@ export async function POST(request: Request) {
   const parsed = parseRequest(body)
   if (!parsed || body.consent !== true) return failure("Votre demande n'est pas complète. Vérifiez vos réponses.", 400)
 
-  const { hasContract, birthDate, callTime, ...same } = parsed
-  const { data, error } = await supabase
-    .from(TABLE)
-    .insert({ ...same, has_contract: hasContract, birth_date: birthDate, call_time: callTime, email: user.email })
-    .select(COLUMNS)
-    .single()
+  const { data, error } = await add(supabase, parsed, user.email)
   if (error?.code === ALREADY_EXISTS) return failure("Vous avez déjà une demande en cours.", 409)
   if (error) {
     console.error("An insurance request could not be saved", error.code)
@@ -84,17 +113,36 @@ export async function POST(request: Request) {
   return answer(toRequest(data))
 }
 
-/** Cancels the open request: erased when the partner does not have it yet, else kept as cancelled */
+/** Changes the open request: it makes place for a new one, so a partner who already has it hears about the change */
+export async function PATCH(request: Request) {
+  const { supabase, user } = await getSession()
+  if (!user?.email) return failure("Non authentifié. Veuillez vous connecter.", 401)
+  const parsed = parseRequest(await request.json().catch(() => null))
+  if (!parsed) return failure("Votre réponse n'est pas complète. Vérifiez-la.", 400)
+
+  const current = await findOpen(supabase, user.id)
+  if (!current.error && !current.data) return failure("Cette demande n'est plus en cours.", 404)
+  const notSaved = "Votre modification n'a pas été enregistrée. Veuillez réessayer."
+  const withdrawError = current.error ?? (await withdraw(supabase, user.id))
+  if (withdrawError || !current.data) {
+    console.error("An insurance request could not be replaced", withdrawError?.code)
+    return failure(notSaved, 500)
+  }
+  const { data, error } = await add(supabase, parsed, user.email)
+  if (error) {
+    // The request as it was comes back, so nothing is lost
+    const restored = await add(supabase, toRequest(current.data), user.email)
+    console.error("A changed insurance request could not be saved", error.code, restored.error?.code)
+    return failure(notSaved, 500)
+  }
+  return answer(toRequest(data))
+}
+
+/** Cancels the open request */
 export async function DELETE() {
   const { supabase, user } = await getSession()
   if (!user) return failure("Non authentifié. Veuillez vous connecter.", 401)
-  const erased = await supabase.from(TABLE).delete().eq("user_id", user.id).eq("status", "new")
-  const cancelled = await supabase
-    .from(TABLE)
-    .update({ status: "cancelled" })
-    .eq("user_id", user.id)
-    .eq("status", "passed_on")
-  const error = erased.error ?? cancelled.error
+  const error = await withdraw(supabase, user.id)
   if (error) {
     console.error("An insurance request could not be cancelled", error.code)
     return failure("Votre demande n'a pas été annulée. Veuillez réessayer.", 500)
