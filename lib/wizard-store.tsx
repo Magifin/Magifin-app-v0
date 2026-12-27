@@ -7,6 +7,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react"
+import { eraseInsuranceDraft } from "@/lib/insurance-draft"
 import type { FolderTab } from "@/lib/resume-url"
 import { eraseWaitingFiles } from "@/lib/waiting-files"
 import { defaultAnswers, getAvailableSteps, withDefaultAnswers, type WizardAnswers } from "@/lib/wizard/answers"
@@ -140,7 +141,10 @@ function createWizardStore() {
     if (belongsToOther) state = { ...defaultState, ownerId: userId }
     else if (state.ownerId !== userId) state = { ...state, ownerId: userId }
     else if (userId !== null) return
-    if (userId === null || belongsToOther) localStorage.removeItem(LAST_VIEWED_KEY)
+    if (userId === null || belongsToOther) {
+      localStorage.removeItem(LAST_VIEWED_KEY)
+      eraseInsuranceDraft()
+    }
     // Name and email written by an earlier version of the app
     localStorage.removeItem("magifin_user_v1")
     persist()

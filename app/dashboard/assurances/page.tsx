@@ -4,6 +4,7 @@ import { useState } from "react"
 import Link from "next/link"
 import { BackLink } from "@/components/dashboard/back-link"
 import { DashboardHeader } from "@/components/dashboard/header"
+import { DraftNotice } from "@/components/insurance/draft-notice"
 import { InsuranceSteps } from "@/components/insurance/how-it-works"
 import { PensionYears } from "@/components/insurance/pension-years"
 import { RequestButton } from "@/components/insurance/request-button"
@@ -12,6 +13,7 @@ import { PensionCard } from "@/components/results/pension-example"
 import { Button } from "@/components/ui/button"
 import type { PensionExample } from "@/lib/fiscal/belgium/report-types"
 import { useCurrentSimulation } from "@/lib/use-current-simulation"
+import { useInsuranceDraft } from "@/lib/use-insurance-draft"
 import { useInsuranceRequest } from "@/lib/use-insurance-request"
 import { useTaxResult } from "@/lib/use-tax-result"
 
@@ -33,7 +35,7 @@ const FACTS = [
 ]
 
 /** The choice of an amount, and what it brings over the years */
-function PensionPlan({ example, hasRequest }: { example: PensionExample; hasRequest: boolean }) {
+function PensionPlan({ example, action }: { example: PensionExample; action: "main" | "other" | null }) {
   const [index, setIndex] = useState(example.options.length - 1)
   const { perPerson, paid, gain } = example.options[index]
   return (
@@ -42,7 +44,7 @@ function PensionPlan({ example, hasRequest }: { example: PensionExample; hasRequ
         example={example}
         index={index}
         onChange={setIndex}
-        action={!hasRequest && <RequestButton product="pension" amount={perPerson} isMain />}
+        action={action && <RequestButton product="pension" amount={perPerson} isMain={action === "main"} />}
       />
       <PensionYears paid={paid} gain={gain} isTopUp={example.isTopUp} />
     </div>
@@ -67,6 +69,8 @@ export default function InsurancePage() {
   const { request, loading: isRequestLoading, setRequest } = useInsuranceRequest()
   const tax = useTaxResult(simulation?.wizard_answers ?? null)
   const example = tax.report?.pensionExample
+  const started = useInsuranceDraft()
+  const draft = isRequestLoading || request ? null : started
 
   let plan = null
   if (loading || tax.loading || isRequestLoading) {
@@ -82,7 +86,7 @@ export default function InsurancePage() {
       </p>
     )
   } else if (example) {
-    plan = <PensionPlan example={example} hasRequest={!!request} />
+    plan = <PensionPlan example={example} action={request ? null : draft ? "other" : "main"} />
   } else if (!simulation || !tax.report) {
     plan = (
       <Notice
@@ -113,6 +117,7 @@ export default function InsurancePage() {
       />
       <div className="flex flex-col gap-6">
         {request && <RequestStatus request={request} onCancelled={() => setRequest(null)} />}
+        {draft && <DraftNotice draft={draft} />}
         {plan}
         {!request && (
           <section className="rounded-2xl border border-border bg-card p-6 shadow-sm">

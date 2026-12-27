@@ -6,7 +6,7 @@ import { RequestButton } from "@/components/insurance/request-button"
 import { PartnerTag } from "@/components/results/tag"
 import { Button } from "@/components/ui/button"
 import type { FilingProgress } from "@/lib/filing-progress"
-import { REQUEST_DETAILS_URL } from "@/lib/insurance-request"
+import { buildRequestUrl, REQUEST_DETAILS_URL } from "@/lib/insurance-request"
 import type { IncompleteItem } from "@/lib/optimisations"
 import { buildResumeUrl } from "@/lib/resume-url"
 
@@ -20,6 +20,8 @@ interface NextActionsProps {
   pension: { payBefore: number; filingYear: number } | null
   /** An offer for an insurance contract was already asked */
   hasRequest: boolean
+  /** A request for pension savings was started and not sent */
+  hasDraft: boolean
 }
 
 /** What this person can do, most urgent first, in the same rows as the documents and the simulations */
@@ -30,6 +32,7 @@ export function NextActions({
   onForeignAccounts,
   pension,
   hasRequest,
+  hasDraft,
 }: NextActionsProps) {
   const isAnswered = hasForeignAccounts !== null
   return (
@@ -78,6 +81,8 @@ export function NextActions({
             status={
               hasRequest ? (
                 <StatusLine icon={CheckCircle2} tone="done" label="Demande enregistrée" className="text-xs" />
+              ) : hasDraft ? (
+                <StatusLine icon={CircleAlert} tone="todo" label="Demande pas encore envoyée" className="text-xs" />
               ) : (
                 <StatusLine
                   icon={CalendarClock}
@@ -91,6 +96,12 @@ export function NextActions({
             {hasRequest ? (
               <Button variant="outline" size="sm" asChild>
                 <Link href={REQUEST_DETAILS_URL}>Voir ma demande</Link>
+              </Button>
+            ) : hasDraft ? (
+              <Button size="sm" className="min-w-28" asChild>
+                <Link href={buildRequestUrl("pension")} aria-label="Continuer : demande d'épargne pension">
+                  Continuer
+                </Link>
               </Button>
             ) : (
               <RequestButton product="pension" size="sm" label="Demander une offre" />

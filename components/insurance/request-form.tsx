@@ -11,9 +11,11 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import type { PensionExample } from "@/lib/fiscal/belgium/report-types"
 import { formatMoney } from "@/lib/formatMoney"
+import { eraseInsuranceDraft, getDraftStep, keepInsuranceDraft, type InsuranceDraft } from "@/lib/insurance-draft"
 import {
   CALL_TIMES,
   findProblem,
+  getStepLabel,
   RHYTHMS,
   STEPS,
   WISHES,
@@ -83,26 +85,46 @@ interface RequestFormProps {
   email: string
   /** Changes one answer of this request, instead of making a new one */
   saved?: { request: SavedInsuranceRequest; step: RequestStep }
+  /** Started earlier and not sent */
+  draft: InsuranceDraft | null
+  /** The account whose answers these are */
+  userId: string
   onSent: () => void
 }
 
 /** Four questions, then everything on one page before it is sent. Later, one question at a time to change an answer. */
-export function RequestForm({ product, year, example, amount, name, email, saved, onSent }: RequestFormProps) {
-  const [answers, setAnswers] = useState<Omit<InsuranceRequest, "wish"> & { wish?: InsuranceRequest["wish"] }>(
+export function RequestForm({
+  product,
+  year,
+  example,
+  amount,
+  name,
+  email,
+  saved,
+  draft,
+  userId,
+  onSent,
+}: RequestFormProps) {
+  const [firstAnswers] = useState<Omit<InsuranceRequest, "wish"> & { wish?: InsuranceRequest["wish"] }>(
     saved?.request ?? {
       product,
       year,
       people: example?.people === 2 ? 2 : 1,
-      amount,
       hasContract: !!example?.isTopUp,
       rhythm: "month",
       birthDate: "",
       name,
       phone: "",
       callTime: "evening",
+      ...draft?.answers,
+      amount,
     },
   )
-  const [index, setIndex] = useState(saved ? STEPS.indexOf(saved.step) : 0)
+  const [answers, setAnswers] = useState(firstAnswers)
+  const [index, setIndex] = useState(() => {
+    if (saved) return STEPS.indexOf(saved.step)
+    return draft ? STEPS.indexOf(getDraftStep(draft, firstAnswers.hasContract)) : 0
+  })
   // Opened from the summary, which comes back right after this one question
   const [isFromSummary, setIsFromSummary] = useState(false)
   const [hasAgreed, setHasAgreed] = useState(false)
@@ -125,6 +147,20 @@ export function RequestForm({ product, year, example, amount, name, email, saved
     headingRef.current?.focus({ preventScroll: true })
   }, [index])
 
+  // Someone who leaves finds the answers again
+  const isChangeOfSaved = !!saved
+  useEffect(() => {
+    if (isChangeOfSaved || (index === 0 && answers === firstAnswers)) return
+    const { amount, rhythm, wish, birthDate, name, phone, callTime } = answers
+    keepInsuranceDraft({
+      ownerId: userId,
+      product,
+      year,
+      step: isFromSummary ? "check" : STEPS[index],
+      answers: { amount, rhythm, wish, birthDate, name, phone, callTime },
+    })
+  }, [answers, firstAnswers, index, isFromSummary, isChangeOfSaved, product, year, userId])
+
   const change = (next: Partial<InsuranceRequest>) => {
     setAnswers((current) => ({ ...current, ...next }))
     setError(null)
@@ -146,7 +182,10 @@ export function RequestForm({ product, year, example, amount, name, email, saved
     setError(null)
     try {
       if (saved) await requestJson(INSURANCE_REQUESTS_API, "PATCH", answers)
-      else await requestJson(INSURANCE_REQUESTS_API, "POST", { ...answers, consent: true })
+      else {
+        await requestJson(INSURANCE_REQUESTS_API, "POST", { ...answers, consent: true })
+        eraseInsuranceDraft()
+      }
       onSent()
     } catch (e) {
       setError((e as Error).message)
@@ -288,9 +327,7 @@ export function RequestForm({ product, year, example, amount, name, email, saved
         <p className="text-sm font-semibold text-foreground">Modifier ma demande</p>
       ) : (
         <>
-          <p className="text-sm font-semibold text-foreground">
-            {isLast ? "Dernière vérification" : `Question ${index + 1} sur ${STEPS.length - 1}`}
-          </p>
+          <p className="text-sm font-semibold text-foreground">{getStepLabel(step)}</p>
           <div aria-hidden className="mt-2 flex gap-1.5">
             {STEPS.map((name, i) => (
               <span key={name} className={cn("h-1.5 flex-1 rounded-full", i <= index ? "bg-primary" : "bg-muted")} />

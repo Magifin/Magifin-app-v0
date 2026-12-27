@@ -53,6 +53,9 @@ export interface SavedInsuranceRequest extends InsuranceRequest {
 export const STEPS = ["amount", "wish", "birth", "contact", "check"] as const
 export type RequestStep = (typeof STEPS)[number]
 
+export const getStepLabel = (step: RequestStep) =>
+  step === "check" ? "Dernière vérification" : `Question ${STEPS.indexOf(step) + 1} sur ${STEPS.length - 1}`
+
 export const MIN_AGE = 18
 /** A contract that lowers the tax has to start before this birthday */
 const MAX_AGE = 65
