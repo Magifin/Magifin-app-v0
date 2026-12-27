@@ -3,7 +3,7 @@
 import { useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { AlertCircle, ArrowRight, Check } from "lucide-react"
-import { KeepCopy, useKeepCopy } from "@/components/documents/keep-copy"
+import { KeepCopyNote, useKeepCopy } from "@/components/documents/keep-copy"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { AmountInput } from "@/components/wizard/amount-input"
@@ -349,10 +349,7 @@ export function ReviewImport({ imported, started, file, files, onRestart }: Revi
 
       {copy.isPossible && (
         <div className="mt-6">
-          <KeepCopy
-            copy={copy}
-            text="Dans votre espace privé, pour la rouvrir quand vous voulez. Le PDF contient votre nom et votre numéro national."
-          />
+          <KeepCopyNote copy={copy} />
         </div>
       )}
       {error && (

@@ -1,7 +1,6 @@
 import { getIncompleteItems, type IncompleteItem } from "@/lib/optimisations"
 import { firstPerson } from "@/lib/wizard/people"
 import { hasActivity, hasChildren, isCouple, withDefaultAnswers, type WizardAnswers } from "@/lib/wizard/answers"
-import { CERTIFICATE_IDS } from "@/lib/wizard/certificate"
 import type { PersonFieldId } from "@/lib/wizard/person-fields"
 
 /**
@@ -23,8 +22,6 @@ export interface NeededDocument {
   state: DocumentState
   /** Copies in the user's documents */
   fileIds: string[]
-  /** What a copy is linked to. Missing for a paper that Magifin can't read yet. */
-  copyKey?: PersonFieldId
   stepId: string
 }
 
@@ -38,7 +35,7 @@ export function getNeededDocuments(saved: WizardAnswers): NeededDocument[] {
   // Someone who is only paid by their own company has no accounts of their own
   const hasAccounts = active && (has("businessProfit", "professionIncome") || !has("directorPay", "helperPaid"))
 
-  const documents: (Omit<NeededDocument, "state" | "fileIds" | "copyKey"> | false)[] = [
+  const documents: (Omit<NeededDocument, "state" | "fileIds"> | false)[] = [
     (answers.status === "Salarie" || (answers.alsoSalary === "Oui" && has("salary"))) && {
       id: "salary",
       group: "income",
@@ -205,22 +202,19 @@ export function getNeededDocuments(saved: WizardAnswers): NeededDocument[] {
     },
   ]
   const needed = documents.filter((document) => document !== false)
-  const certificateId = (id: string) => CERTIFICATE_IDS.find((key) => key === (id === "director" ? "directorPay" : id))
+  const certificateId = (id: string) => (id === "director" ? "directorPay" : id)
   const stateOf = ({ id, filledIn, stepId }: (typeof needed)[number]): DocumentState => {
     if (!filledIn) return "missing"
-    if (answers.readCertificates.some((read) => read === certificateId(id))) return "certificate"
+    if (answers.readCertificates.includes(certificateId(id))) return "certificate"
     if (!answers.documentSteps.includes(stepId)) return "typed"
     return needed.filter((other) => other.stepId === stepId && other.filledIn).length > 1 ? "filled" : "return"
   }
-  return needed.map((document) => {
-    const copyKey = certificateId(document.id)
-    return {
-      ...document,
-      state: stateOf(document),
-      copyKey,
-      fileIds: (copyKey && answers.keptDocuments[copyKey]) ?? [],
-    }
-  })
+  const files: Record<string, string[] | undefined> = answers.keptDocuments
+  return needed.map((document) => ({
+    ...document,
+    state: stateOf(document),
+    fileIds: files[certificateId(document.id)] ?? [],
+  }))
 }
 
 export interface Proof {

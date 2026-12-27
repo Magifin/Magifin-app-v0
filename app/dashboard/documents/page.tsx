@@ -7,7 +7,7 @@ import { ArrowLeft, ClipboardList, FileSearch, FileText, FileUp, Folder, Landmar
 import { AdvantageHints } from "@/components/documents/advantage-hints"
 import { CertificateDialog } from "@/components/documents/certificate-dialog"
 import { DocumentStatus } from "@/components/documents/document-status"
-import { OpenFiles, PaperName } from "@/components/documents/open-files"
+import { OpenFiles, PaperName, isWithoutFile, stateWithFile } from "@/components/documents/open-files"
 import { MyFiles } from "@/components/documents/my-files"
 import { DashboardHeader } from "@/components/dashboard/header"
 import { Button } from "@/components/ui/button"
@@ -22,7 +22,6 @@ import { useDocuments } from "@/lib/use-documents"
 import { useUnlockedYears } from "@/lib/use-unlocked-years"
 import { cn } from "@/lib/utils"
 import { withDefaultAnswers, type WizardAnswers } from "@/lib/wizard/answers"
-import { addCopy } from "@/lib/wizard/certificate"
 
 /** Useful for everyone, whatever the answers */
 const OFFICIAL_DOCUMENTS = [
@@ -103,6 +102,10 @@ export default function DocumentsPage() {
     if (simulation) update(await changeSimulation(simulation, next))
   }
 
+  const taxReturnIds = answers?.keptDocuments.taxReturn ?? []
+  const isTaxReturnHere = Boolean(importedYear) && !isWithoutFile(taxReturnIds, files)
+
+  const stateOf = (doc: NeededDocument) => stateWithFile(doc, files)
   const row = (doc: NeededDocument) => (
     <Row
       key={doc.id}
@@ -113,23 +116,11 @@ export default function DocumentsPage() {
         </PaperName>
       }
       text={doc.category}
-      isAdded={doc.state === "certificate" || doc.state === "return"}
+      isAdded={["certificate", "return"].includes(stateOf(doc))}
     >
-      <DocumentStatus state={doc.state} />
+      <DocumentStatus state={stateOf(doc)} />
       <div className="flex flex-wrap gap-2">
-        <OpenFiles
-          ids={doc.fileIds}
-          files={files}
-          attach={
-            doc.copyKey && simulation && doc.state === "certificate"
-              ? {
-                  category: doc.group === "income" ? "income" : "advantages",
-                  year: simulation.tax_year - 1,
-                  onAttach: (id) => change((current) => addCopy(current, doc.copyKey!, id)),
-                }
-              : undefined
-          }
-        />
+        <OpenFiles ids={doc.fileIds} files={files} />
         {doc.isReadable && (
           <Button
             variant={doc.state === "missing" ? "default" : "outline"}
@@ -137,7 +128,7 @@ export default function DocumentsPage() {
             onClick={() => setIsReaderOpen(true)}
             aria-label={`Ajouter la fiche : ${doc.name}`}
           >
-            {doc.state === "certificate" ? "Ajouter une autre fiche" : "Ajouter la fiche"}
+            {stateOf(doc) === "certificate" ? "Ajouter une autre fiche" : "Ajouter la fiche"}
           </Button>
         )}
         {doc.state === "missing" && (
@@ -216,11 +207,11 @@ export default function DocumentsPage() {
             <Row
               icon={FileUp}
               name={
-                <PaperName ids={answers?.keptDocuments.taxReturn ?? []} files={files}>
+                <PaperName ids={taxReturnIds} files={files}>
                   Le PDF de MyMinfin
                 </PaperName>
               }
-              isAdded={Boolean(importedYear)}
+              isAdded={isTaxReturnHere}
               text={
                 importedYear
                   ? `Magifin a repris les montants de votre déclaration ${importedYear}.`
@@ -228,24 +219,14 @@ export default function DocumentsPage() {
               }
             >
               <DocumentStatus
-                state={importedYear ? "return" : "absent"}
-                label={importedYear ? `Déclaration ${importedYear} ajoutée` : undefined}
+                state={isTaxReturnHere ? "return" : importedYear ? "read" : "absent"}
+                label={isTaxReturnHere ? `Déclaration ${importedYear} ajoutée` : undefined}
               />
               <div className="flex flex-wrap gap-2">
-                {importedYear && (
-                  <OpenFiles
-                    ids={answers?.keptDocuments.taxReturn ?? []}
-                    files={files}
-                    attach={{
-                      category: "official",
-                      year: importedYear - 1,
-                      onAttach: (id) => change((current) => addCopy(current, "taxReturn", id)),
-                    }}
-                  />
-                )}
+                <OpenFiles ids={taxReturnIds} files={files} />
                 <Button variant="outline" size="sm" asChild>
                   <Link href={simulation ? buildImportUrl(simulation.id, "documents") : "/import"}>
-                    {importedYear ? "Remplacer le PDF" : "Ajouter le PDF"}
+                    {isTaxReturnHere ? "Remplacer le PDF" : "Ajouter le PDF"}
                   </Link>
                 </Button>
               </div>

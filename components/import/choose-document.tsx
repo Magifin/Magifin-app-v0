@@ -122,7 +122,7 @@ export function ChooseDocument({ onRead, isSignedIn, isStarted, file }: ChooseDo
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
         La lecture se fait sur votre appareil. Seuls les montants et les cases cochées sont envoyés à Magifin, sans
         votre nom ni votre numéro national.
-        {isSignedIn && " Vous choisissez ensuite si Magifin garde une copie du PDF."}
+        {isSignedIn && " Une fois les montants confirmés, le PDF est gardé dans votre espace privé."}
       </p>
 
       {!isStarted && (

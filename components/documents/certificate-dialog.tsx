@@ -4,7 +4,7 @@ import { useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { AlertCircle, CheckCircle2, ExternalLink, Loader2, ShieldCheck } from "lucide-react"
-import { KeepCopy, useKeepCopy } from "@/components/documents/keep-copy"
+import { KeepCopyNote, useKeepCopy } from "@/components/documents/keep-copy"
 import { PdfDropzone } from "@/components/documents/pdf-dropzone"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -263,7 +263,7 @@ export function CertificateDialog({
             </DialogHeader>
             {isKept && (
               <p role="status" className="text-sm text-foreground">
-                La copie est dans vos documents. Vous pouvez l&apos;ouvrir quand vous voulez.
+                Le document est dans votre espace. Vous pouvez l&apos;ouvrir quand vous voulez.
               </p>
             )}
             {incomplete.length > 0 && (
@@ -321,7 +321,7 @@ export function CertificateDialog({
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
               La lecture se fait sur votre appareil. Seuls les montants, les cases cochées, le type de document et
               l&apos;année sont envoyés à Magifin.
-              {files && " Vous choisissez ensuite si Magifin garde une copie."}
+              {files && " Une fois les montants confirmés, le document est gardé dans votre espace privé."}
             </p>
             <p className="text-sm text-muted-foreground">
               Vos fiches sont aussi sur{" "}
@@ -433,7 +433,7 @@ export function CertificateDialog({
                 {certificate.notRead.map((value) => `${formatAmount(value)} €`).join(", ")}.
               </Warning>
             )}
-            <KeepCopy copy={copy} text="Dans votre espace privé, pour la rouvrir quand vous voulez." />
+            <KeepCopyNote copy={copy} />
             {failure}
             <DialogFooter>
               <Button variant="ghost" onClick={() => setCertificate(null)} disabled={isBusy}>

@@ -2,8 +2,8 @@ import { CheckCircle2, CircleAlert, CircleDashed, FileCheck2, PencilLine } from 
 import type { DocumentState } from "@/lib/dashboard-items"
 import { cn } from "@/lib/utils"
 
-/** The tax return and the proofs hold no single amount, so they say in words how far they are */
-type Status = DocumentState | "absent" | "ready"
+/** The tax return and the proofs hold no single amount, so they say in words how far they are. "read": without the file. */
+type Status = DocumentState | "absent" | "ready" | "read"
 
 const STATUS: Record<Status, { icon: typeof CircleAlert; label: string }> = {
   missing: { icon: CircleAlert, label: "Montant manquant" },
@@ -11,6 +11,7 @@ const STATUS: Record<Status, { icon: typeof CircleAlert; label: string }> = {
   certificate: { icon: FileCheck2, label: "Fiche ajoutée" },
   return: { icon: FileCheck2, label: "Repris de votre déclaration" },
   filled: { icon: CheckCircle2, label: "Montant déjà rempli" },
+  read: { icon: CheckCircle2, label: "Montants repris" },
   absent: { icon: CircleDashed, label: "Pas encore ajouté" },
   ready: { icon: CheckCircle2, label: "Prêt" },
 }

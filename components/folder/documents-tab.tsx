@@ -6,14 +6,13 @@ import { useRouter } from "next/navigation"
 import { ArrowRight } from "lucide-react"
 import { CertificateDialog } from "@/components/documents/certificate-dialog"
 import { DocumentStatus } from "@/components/documents/document-status"
-import { OpenFiles, PaperName } from "@/components/documents/open-files"
+import { OpenFiles, PaperName, isWithoutFile, stateWithFile } from "@/components/documents/open-files"
 import { Button } from "@/components/ui/button"
 import type { NeededDocument } from "@/lib/dashboard-items"
 import { getDefaultTaxYear } from "@/lib/fiscal/tax-year"
 import { buildImportUrl, buildResumeUrl, type FolderTab } from "@/lib/resume-url"
 import { useDocuments } from "@/lib/use-documents"
 import type { ChangeAnswers, WizardAnswers } from "@/lib/wizard/answers"
-import { addCopy } from "@/lib/wizard/certificate"
 
 interface DocumentsTabProps {
   answers: WizardAnswers
@@ -30,6 +29,9 @@ export function DocumentsTab({ answers, documents, simulationId, onChangeAnswers
   const { importedYear, keptDocuments } = answers
   const importUrl = buildImportUrl(simulationId, "folderDocuments")
   const taxYear = answers.taxYear ?? getDefaultTaxYear()
+  const taxReturnIds = keptDocuments.taxReturn ?? []
+  const isTaxReturnHere = Boolean(importedYear) && !isWithoutFile(taxReturnIds, files)
+  const stateOf = (doc: NeededDocument) => stateWithFile(doc, files)
   const [isReaderOpen, setIsReaderOpen] = useState(false)
   return (
     <div className="space-y-8">
@@ -45,20 +47,15 @@ export function DocumentsTab({ answers, documents, simulationId, onChangeAnswers
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          {importedYear && <DocumentStatus state="return" label={`Déclaration ${importedYear} ajoutée`} />}
-          {importedYear && (
-            <OpenFiles
-              ids={keptDocuments.taxReturn ?? []}
-              files={files}
-              attach={{
-                category: "official",
-                year: importedYear - 1,
-                onAttach: (id) => onChangeAnswers((current) => addCopy(current, "taxReturn", id)),
-              }}
-            />
-          )}
+          {importedYear &&
+            (isTaxReturnHere ? (
+              <DocumentStatus state="return" label={`Déclaration ${importedYear} ajoutée`} />
+            ) : (
+              <DocumentStatus state="read" />
+            ))}
+          <OpenFiles ids={taxReturnIds} files={files} />
           <Button variant={importedYear ? "outline" : "default"} size={importedYear ? "sm" : "default"} asChild>
-            <Link href={importUrl}>{importedYear ? "Remplacer le PDF" : "Importer le PDF"}</Link>
+            <Link href={importUrl}>{isTaxReturnHere ? "Remplacer le PDF" : importedYear ? "Ajouter le PDF" : "Importer le PDF"}</Link>
           </Button>
         </div>
       </section>
@@ -90,21 +87,9 @@ export function DocumentsTab({ answers, documents, simulationId, onChangeAnswers
                   <span className="block text-sm text-muted-foreground">{doc.category}</span>
                 </span>
                 <span className="flex flex-wrap items-center gap-3">
-                  <DocumentStatus state={doc.state} />
-                  <OpenFiles
-                    ids={doc.fileIds}
-                    files={files}
-                    attach={
-                      doc.copyKey && doc.state === "certificate"
-                        ? {
-                            category: doc.group === "income" ? "income" : "advantages",
-                            year: taxYear - 1,
-                            onAttach: (id) => onChangeAnswers((current) => addCopy(current, doc.copyKey!, id)),
-                          }
-                        : undefined
-                    }
-                  />
-                  {doc.isReadable && doc.state !== "certificate" && (
+                  <DocumentStatus state={stateOf(doc)} />
+                  <OpenFiles ids={doc.fileIds} files={files} />
+                  {doc.isReadable && stateOf(doc) !== "certificate" && (
                     <Button
                       variant="outline"
                       size="sm"
