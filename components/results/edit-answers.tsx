@@ -18,6 +18,9 @@ export function EditAnswers(props: EditAnswersProps) {
         Modifier mes réponses
       </h2>
       <AnswerLinks {...props} />
+      <Fold title="Voir toutes les réponses utilisées" className="mt-4 border-t border-border">
+        <AnswerList answers={props.answers} />
+      </Fold>
     </section>
   )
 }
@@ -41,15 +44,12 @@ export function AnswerLinks({ answers, simulationId }: EditAnswersProps) {
         ))}
       </div>
       <Link
-        href={buildImportUrl(simulationId, simulationId ? "folder" : undefined)}
+        href={buildImportUrl(simulationId, simulationId ? "folder" : "results")}
         className="mt-4 inline-flex items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline"
       >
         <FileUp className="h-4 w-4" />
         Ajouter ou remplacer ma déclaration MyMinfin (PDF)
       </Link>
-      <Fold title="Voir toutes les réponses utilisées" className="mt-4 border-t border-border">
-        <AnswerList answers={answers} />
-      </Fold>
     </>
   )
 }

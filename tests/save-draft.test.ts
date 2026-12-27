@@ -35,6 +35,25 @@ describe("saving a simulation", () => {
     vi.doUnmock("@/lib/waiting-files")
   })
 
+  it("lets a forgotten tab take over the draft of the tab on screen, instead of saving its own", async () => {
+    const tab = { visibilityState: "visible" }
+    vi.stubGlobal("document", tab)
+    const { store } = await load()
+    store.setUser(null)
+    store.setAnswer("annualGrossIncome", 1)
+
+    // Another tab writes a newer draft, and signs in
+    const newer = { ...store.getSnapshot(), answers: { ...store.getSnapshot().answers, annualGrossIncome: 2 } }
+    localStorage.setItem("magifin_wizard_v1", JSON.stringify(newer))
+    tab.visibilityState = "hidden"
+    store.setUser("someone")
+    expect(store.hasUnsavedChanges()).toBe(false)
+
+    tab.visibilityState = "visible"
+    store.hydrate()
+    expect(store.getSnapshot().answers.annualGrossIncome).toBe(2)
+  })
+
   it("sends the version the changes start from, and then continues from the new one", async () => {
     const { store, saveDraft } = await load()
     store.editSimulation({ id: "s1", savedAt: "v1", answers: { annualGrossIncome: 1 } })

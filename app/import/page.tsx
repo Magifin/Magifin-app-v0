@@ -73,20 +73,23 @@ function ImportContent() {
 
   const editingId = started ? wizardStore.getSnapshot().editingSimulationId : simulationId
 
+  const backLinks: Record<ImportOrigin, { href: string; label: string } | null> = {
+    dashboard: { href: "/dashboard", label: "Retour à mon espace" },
+    documents: { href: "/dashboard/documents", label: "Retour à mes documents" },
+    folder: editingId ? { href: buildFolderUrl(editingId), label: "Retour à ma déclaration" } : null,
+    folderDocuments: editingId
+      ? { href: buildFolderUrl(editingId, "documents"), label: "Retour à mes documents" }
+      : null,
+    wizard: { href: "/wizard", label: "Retour au questionnaire" },
+    results: { href: "/results", label: "Retour à mon résultat" },
+  }
   const back =
-    from === "dashboard"
-      ? { href: "/dashboard", label: "Retour à mon espace" }
-      : from === "documents"
-      ? { href: "/dashboard/documents", label: "Retour à mes documents" }
-      : from === "folder" && editingId
-        ? { href: buildFolderUrl(editingId), label: "Retour à ma déclaration" }
-        : from === "folderDocuments" && editingId
-          ? { href: buildFolderUrl(editingId, "documents"), label: "Retour à mes documents" }
-        : isUpdate
-          ? { href: "/wizard", label: "Retour à mes réponses" }
-          : user
-            ? { href: "/dashboard/simulations", label: "Toutes mes simulations" }
-            : { href: "/", label: "Retour" }
+    (from && backLinks[from]) ??
+    (isUpdate
+      ? { href: "/wizard", label: "Retour à mes réponses" }
+      : user
+        ? { href: "/dashboard/simulations", label: "Toutes mes simulations" }
+        : { href: "/", label: "Retour" })
 
   const show = (next: ImportedAnswers | null, file: File | null = null) => {
     setImported(next)

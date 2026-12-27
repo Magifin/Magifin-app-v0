@@ -21,6 +21,8 @@ interface StoredFile extends Omit<WaitingFile, "file"> {
   data: ArrayBuffer
 }
 
+/** Not the name of the first version: a tab opened before an update still runs the old code, which erased these files */
+const DATABASE = "magifin_waiting_files"
 const STORE = "waiting"
 const MAX_AGE = 24 * 60 * 60 * 1000
 
@@ -28,7 +30,7 @@ const MAX_AGE = 24 * 60 * 60 * 1000
 function run<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest<T>): Promise<T | null> {
   if (typeof indexedDB === "undefined") return Promise.resolve(null)
   return new Promise((resolve) => {
-    const opening = indexedDB.open("magifin_files", 1)
+    const opening = indexedDB.open(DATABASE, 1)
     opening.onupgradeneeded = () => opening.result.createObjectStore(STORE, { keyPath: "id" })
     opening.onerror = () => resolve(null)
     opening.onsuccess = () => {

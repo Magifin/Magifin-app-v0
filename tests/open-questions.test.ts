@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { defaultAnswers, type WizardAnswers } from "@/lib/wizard/answers"
-import { countBeforeResult, getSkippedSteps } from "@/lib/wizard/open-questions"
+import { countBeforeResult, getFirstOpenStepId, getSkippedSteps } from "@/lib/wizard/open-questions"
 
 /** What a MyMinfin declaration fills in. The commune is not in it. */
 const imported: WizardAnswers = {
@@ -35,5 +35,10 @@ describe("the questions that were skipped", () => {
 
   it("does not ask again for the optional ones in a saved simulation", () => {
     expect(ids(imported)).not.toContain("expenses")
+  })
+
+  it("opens the first one again, before an amount that is missing in an answered question", () => {
+    const answers: WizardAnswers = { ...imported, municipality: "63035", childcare: "Oui", children: 1 }
+    expect(getFirstOpenStepId(answers, [...completed, "municipality"])).toBe("otherIncome")
   })
 })

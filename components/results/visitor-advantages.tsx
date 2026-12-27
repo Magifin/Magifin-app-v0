@@ -7,9 +7,10 @@ import { FREE_DOCUMENTS } from "@/lib/documents"
 import type { TaxReport } from "@/lib/fiscal/belgium/report-types"
 import { LOGIN_URL, PRICES, SIGN_UP_URL, buildOffersUrl } from "@/lib/offers"
 import { track } from "@/lib/track"
+import { cn } from "@/lib/utils"
 
 /** Opens an account, or the one that already exists */
-export function AccountButtons({ label }: { label: string }) {
+function AccountButtons({ label }: { label: string }) {
   return (
     <div className="flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-5">
       <Button size="lg" asChild onClick={() => track("click_create_space")}>
@@ -107,7 +108,12 @@ export function LockedAdvantages({ report, taxYear }: VisitorAdvantagesProps) {
           ? `Le compte gratuit vous montre ceux à vérifier pour ${taxYear}, avec un exemple complet.`
           : "Le compte gratuit garde votre résultat. La déclaration débloquée les montre en détail."}
       </p>
-      <Button variant="outline" className="mt-5" asChild onClick={() => track("click_create_space")}>
+      <Button
+        variant="outline"
+        className="mt-5 border-primary text-primary hover:text-primary"
+        asChild
+        onClick={() => track("click_create_space")}
+      >
         <Link href={SIGN_UP_URL}>Les découvrir gratuitement</Link>
       </Button>
     </section>
@@ -142,31 +148,51 @@ export function NextStages({ report, taxYear }: VisitorAdvantagesProps) {
           Comparer les offres
         </Link>
       </div>
-      <ol className="mt-5 grid gap-6 sm:grid-cols-3">
-        {stages.map(({ title, price, items }, index) => (
-          <li key={title}>
-            <span className="flex items-center gap-3">
-              <span
-                aria-hidden
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${index === 0 ? "bg-primary text-primary-foreground" : "bg-accent/15 text-primary"}`}
-              >
-                {index === 0 ? <Check className="h-4 w-4" /> : index + 1}
-              </span>
-              <span>
-                <strong className="block text-card-foreground">{title}</strong>
-                <span className="text-sm font-semibold text-accent">{price}</span>
-              </span>
-            </span>
-            <ul className="mt-3 space-y-1.5 text-sm text-muted-foreground">
-              {items.map((item) => (
-                <li key={item} className="flex gap-2">
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />
-                  {item}
-                </li>
-              ))}
-            </ul>
-          </li>
-        ))}
+      <ol className="mt-6 sm:grid sm:grid-cols-3">
+        {stages.map(({ title, price, items }, index) => {
+          const isDone = index === 0
+          const isNext = index === 1
+          return (
+            <li key={title} className="flex gap-4 sm:flex-col">
+              {/* The line shows how far the person is: the first part is behind them */}
+              <div aria-hidden className="flex flex-col items-center sm:flex-row">
+                <span
+                  className={cn(
+                    "flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold",
+                    isDone && "bg-primary text-primary-foreground",
+                    isNext && "border-2 border-primary text-primary",
+                    !isDone && !isNext && "bg-muted text-muted-foreground",
+                  )}
+                >
+                  {isDone ? <Check className="h-5 w-5" /> : index + 1}
+                </span>
+                {index < stages.length - 1 && (
+                  <span className={cn("w-1 flex-1 sm:h-1 sm:w-auto", isDone ? "bg-primary" : "bg-muted")} />
+                )}
+              </div>
+              <div className="flex flex-1 flex-col items-start pb-8 sm:pr-6 sm:pb-0">
+                <h3 className="font-bold text-card-foreground">{title}</h3>
+                <p className="text-sm font-semibold text-accent">{price}</p>
+                <ul className="mt-3 space-y-1.5 text-sm text-muted-foreground">
+                  {items.map((item) => (
+                    <li key={item} className="flex gap-2">
+                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+                {isNext && (
+                  <Button className="mt-5" asChild onClick={() => track("click_create_space")}>
+                    <Link href={SIGN_UP_URL}>
+                      Créer mon compte gratuit
+                      <ArrowRight className="ml-2 h-4 w-4" />
+                    </Link>
+                  </Button>
+                )}
+              </div>
+            </li>
+          )
+        })}
       </ol>
     </section>
   )

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { ArrowRight, Edit3 } from "lucide-react"
+import { AnswerList } from "@/components/results/answer-list"
 import { AnswerLinks, EditAnswers } from "@/components/results/edit-answers"
 import { PartnerButton } from "@/components/results/partner-button"
 import { PensionExample } from "@/components/results/pension-example"
@@ -12,7 +13,6 @@ import { SaveConflict } from "@/components/results/save-conflict"
 import { PartnerTag } from "@/components/results/tag"
 import { BalanceAmount, TaxPicture } from "@/components/results/tax-breakdown"
 import {
-  AccountButtons,
   LockedAdvantages,
   NextStages,
   VisitorAdvantages,
@@ -20,11 +20,13 @@ import {
 import { Button } from "@/components/ui/button"
 import { Fold } from "@/components/ui/fold"
 import { useAuth } from "@/lib/auth-context"
+import { describeSituation } from "@/lib/answer-summary"
 import type { WizardMapping } from "@/lib/fiscal/belgium/household/from-wizard"
 import { LOGIN_URL } from "@/lib/offers"
 import { buildFolderUrl, buildResumeUrl } from "@/lib/resume-url"
 import { SaveConflictError, saveDraft } from "@/lib/save-draft"
 import { useTaxResult } from "@/lib/use-tax-result"
+import { getFirstOpenStepId } from "@/lib/wizard/open-questions"
 import { LAST_VIEWED_KEY, getLastCompletedStepId, useWizard, wizardStore } from "@/lib/wizard-store"
 
 const Loading = ({ text }: { text: string }) => (
@@ -175,6 +177,11 @@ export function ResultsContent() {
     const { pensionExample } = report
     content = (
       <>
+        {/* One line across the page, however many details there are */}
+        <p className="text-sm text-muted-foreground">
+          <span className="sr-only">Votre situation : </span>
+          {describeSituation(answers).join(" · ")}
+        </p>
         <div className="grid items-start gap-8 pb-4 lg:grid-cols-2 lg:gap-12">
           <ResultAmount
             answers={answers}
@@ -194,14 +201,20 @@ export function ResultsContent() {
         )}
         <NextStages report={report} taxYear={taxYear} />
         <section className="divide-y divide-border rounded-2xl border border-border bg-card px-6 shadow-sm">
-          <Fold title="Voir le calcul de mon impôt" aside={<BalanceAmount balance={result.refundOrBalance} />}>
+          <Fold
+            title="Le calcul de votre impôt"
+            aside={<BalanceAmount balance={result.refundOrBalance} />}
+            defaultOpen
+          >
             <div className="space-y-5 pb-6">
               <TaxPicture result={result} summary={report.summary} />
               <p className="text-sm text-muted-foreground">
                 Le détail, étape par étape, est dans votre compte gratuit.
               </p>
-              <AccountButtons label="Voir le détail" />
             </div>
+          </Fold>
+          <Fold title="Voir toutes les réponses utilisées">
+            <AnswerList answers={answers} />
           </Fold>
           <Fold title="Modifier mes réponses">
             <div className="pb-6">
@@ -235,7 +248,11 @@ export function ResultsContent() {
       {!user && (
         <Header
           isVisitor={!authLoading}
-          editUrl={buildResumeUrl(getLastCompletedStepId(completedStepIds, answers) ?? undefined)}
+          editUrl={buildResumeUrl(
+            getFirstOpenStepId(answers, completedStepIds) ??
+              getLastCompletedStepId(completedStepIds, answers) ??
+              undefined,
+          )}
         />
       )}
       <main className="mx-auto w-full max-w-5xl flex-1 space-y-6 px-4 py-10 sm:px-6 sm:py-14">

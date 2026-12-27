@@ -2,6 +2,7 @@
 
 import { Baby } from "lucide-react"
 import { AmountInput } from "@/components/wizard/amount-input"
+import { AmountName, useIsMissing } from "@/components/wizard/missing-amounts"
 import { StepHeading } from "@/components/wizard/step-heading"
 import { YesNoChoice } from "@/components/wizard/yes-no-choice"
 import { formatAmount } from "@/lib/amount"
@@ -27,6 +28,7 @@ export function StepChildcare({
   onCostChange,
   onDaysChange,
 }: StepChildcareProps) {
+  const isMissing = useIsMissing()
   const eligible = rules && Math.min(childcareCost, childcareDays * rules.childcare_day_max)
 
   return (
@@ -58,12 +60,13 @@ export function StepChildcare({
         <div className="mt-8 space-y-6">
           <div>
             <label htmlFor="childcare-cost" className="mb-2 block text-sm font-medium text-foreground">
-              Total payé dans l&apos;année, pour tous les enfants
+              <AmountName id="childcareCost">Total payé dans l&apos;année, pour tous les enfants</AmountName>
             </label>
             <AmountInput
               id="childcare-cost"
               value={childcareCost || null}
               onChange={(v) => onCostChange(v ?? 0)}
+              isMissing={isMissing("childcareCost")}
             />
             <p className="mt-2 text-xs text-muted-foreground">
               Crèche, gardienne, garderie de l&apos;école, stages et plaines de vacances. L&apos;organisme vous envoie une attestation.
@@ -71,12 +74,13 @@ export function StepChildcare({
           </div>
           <div>
             <label htmlFor="childcare-days" className="mb-2 block text-sm font-medium text-foreground">
-              Nombre total de jours de garde
+              <AmountName id="childcareDays">Nombre total de jours de garde</AmountName>
             </label>
             <AmountInput
               id="childcare-days"
               value={childcareDays || null}
               onChange={(v) => onDaysChange(v ?? 0)}
+              isMissing={isMissing("childcareDays")}
               unit="jours"
               integer
             />

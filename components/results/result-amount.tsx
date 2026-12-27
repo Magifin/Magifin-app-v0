@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button"
 import type { WizardMapping } from "@/lib/fiscal/belgium/household/from-wizard"
 import { isProvisionalTaxYear } from "@/lib/fiscal/tax-year"
 import type { TaxResult } from "@/lib/fiscal/belgium/types"
-import { describeSituation } from "@/lib/answer-summary"
 import { formatCents } from "@/lib/formatMoney"
 import { getIncompleteItems, getMissingParts } from "@/lib/optimisations"
 import { buildResumeUrl } from "@/lib/resume-url"
@@ -21,7 +20,7 @@ interface ResultAmountProps {
   completedStepIds?: string[]
   /** How many advantages of this declaration still have to be checked */
   toCheck: number
-  /** The top of the first result: with the situation of the household, as the title of the page */
+  /** The top of the first result: the title of the page */
   isHero?: boolean
 }
 
@@ -48,18 +47,9 @@ export function ResultAmount({ answers, result, mapping, simulationId, completed
   return (
     <section>
       {isHero ? (
-        <>
-          <ul aria-label="Votre situation" className="flex flex-wrap gap-2">
-            {describeSituation(answers).map((text) => (
-              <li key={text} className="rounded-full bg-muted px-3 py-1 text-sm font-medium text-foreground">
-                {text}
-              </li>
-            ))}
-          </ul>
-          <h1 className="mt-6 font-[family-name:var(--font-heading)] text-2xl font-bold text-balance text-foreground sm:text-3xl">
-            {label}
-          </h1>
-        </>
+        <h1 className="font-[family-name:var(--font-heading)] text-2xl font-bold text-balance text-foreground sm:text-3xl">
+          {label}
+        </h1>
       ) : (
         <h2 className="font-[family-name:var(--font-heading)] text-lg font-semibold text-muted-foreground">{label}</h2>
       )}

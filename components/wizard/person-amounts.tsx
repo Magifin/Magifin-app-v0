@@ -2,6 +2,7 @@
 
 import { AmountInput } from "@/components/wizard/amount-input"
 import { InfoTip } from "@/components/wizard/info-tip"
+import { AmountName, useIsMissing } from "@/components/wizard/missing-amounts"
 import { cn } from "@/lib/utils"
 import type { PersonDetails, PersonField, PersonFieldId } from "@/lib/wizard/person-fields"
 
@@ -15,22 +16,25 @@ export interface PeopleProps {
 
 /** One amount, asked to each person of the declaration */
 export function PersonAmount({ field, ...people }: PeopleProps & { field: PersonField }) {
+  const isMissing = useIsMissing()
   const columns = [
-    { name: "Vous", details: people.you, onChange: people.onYouChange },
+    { person: "you" as const, name: "Vous", details: people.you, onChange: people.onYouChange },
     ...(people.partner
-      ? [{ name: "Partenaire", details: people.partner, onChange: people.onPartnerChange }]
+      ? [{ person: "partner" as const, name: "Partenaire", details: people.partner, onChange: people.onPartnerChange }]
       : []),
   ].filter(({ details }) => !field.onlyWith || (details[field.onlyWith] ?? 0) > 0)
   if (columns.length === 0) return null
   return (
     <div>
       <div className="flex items-center gap-1">
-        <p className="text-sm font-semibold text-foreground">{field.label}</p>
+        <p className="text-sm font-semibold text-foreground">
+          <AmountName id={field.id}>{field.label}</AmountName>
+        </p>
         {field.info && <InfoTip term={field.label} text={field.info} />}
       </div>
       {field.help && <p className="mt-0.5 text-xs text-muted-foreground">{field.help}</p>}
       <div className="mt-2 flex flex-wrap gap-x-6 gap-y-3">
-        {columns.map(({ name, details, onChange }) => (
+        {columns.map(({ person, name, details, onChange }) => (
           <div key={name}>
             {people.partner && <p className="mb-1 text-xs font-medium text-foreground">{name}</p>}
             {field.options ? (
@@ -58,6 +62,7 @@ export function PersonAmount({ field, ...people }: PeopleProps & { field: Person
                 onChange={(value) => onChange(field.id, value)}
                 unit={field.unit ?? "€"}
                 integer={field.unit === "titres"}
+                isMissing={isMissing(field.id, person)}
                 max={field.unit === "%" ? 100 : undefined}
                 aria-label={`${field.label}, ${name}`}
               />

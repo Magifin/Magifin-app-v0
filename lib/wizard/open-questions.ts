@@ -1,4 +1,5 @@
 import { hasIncome } from "@/lib/fiscal/belgium/household/from-wizard"
+import { getIncompleteItems } from "@/lib/optimisations"
 import { getAvailableSteps, isCouple, receivedDividends, type WizardAnswers, type WizardStep } from "@/lib/wizard/answers"
 import { needsDirectorStatus } from "@/lib/wizard/person-fields"
 
@@ -59,6 +60,11 @@ export function countBeforeResult(answers: WizardAnswers, completedStepIds: stri
       REQUIRED_STEPS.includes(id) &&
       !(isStepAnswered(id, answers) && (completedStepIds.includes(id) || id === currentStepId)),
   ).length
+}
+
+/** The question to open for someone who wants to go on: the first one without an answer */
+export function getFirstOpenStepId(answers: WizardAnswers, completedStepIds: string[]): string | undefined {
+  return getSkippedSteps(answers, completedStepIds)[0]?.id ?? getIncompleteItems(answers)[0]?.stepId
 }
 
 /**

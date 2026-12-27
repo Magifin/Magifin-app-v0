@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useState, useCallback, useRef } from "react"
 import { createClient } from "@/lib/supabase/client"
 import type { AuthChangeEvent, User, Session } from "@supabase/supabase-js"
-import { wizardStore } from "@/lib/wizard-store"
+import { isHiddenTab, wizardStore } from "@/lib/wizard-store"
 import type { Profile } from "@/lib/supabase/types"
 
 const SIGN_OUT_ERROR_MESSAGE = "La déconnexion a échoué. Veuillez réessayer."
@@ -150,6 +150,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       subscription.unsubscribe()
     }
   }, [fetchProfile])
+
+  // A tab in the background lets go of its draft when someone signs in or out, and reads the shared one here
+  useEffect(() => {
+    const readDraft = () => {
+      if (!isHiddenTab()) wizardStore.hydrate()
+    }
+    document.addEventListener("visibilitychange", readDraft)
+    return () => document.removeEventListener("visibilitychange", readDraft)
+  }, [])
 
   return (
     <AuthContext.Provider

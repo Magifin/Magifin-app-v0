@@ -13,6 +13,7 @@ import { AddDocument, type AddDocumentProps } from "@/components/documents/add-d
 import { ImportCard } from "@/components/import/import-card"
 import { SaveConflict } from "@/components/results/save-conflict"
 import { SaveSimulationDialog } from "@/components/results/save-simulation-dialog"
+import { MissingAmounts } from "@/components/wizard/missing-amounts"
 import { StepTaxYear } from "@/components/wizard/step-tax-year"
 import { StepRegion } from "@/components/wizard/step-region"
 import { StepActivity } from "@/components/wizard/step-activity"
@@ -62,7 +63,7 @@ function WizardContent() {
   const { state, setAnswer, goToStep, markStepComplete, resetWizard } = useWizard()
   const { user: authUser, profile, isLoading: authLoading } = useAuth()
   const keyboardHeight = useKeyboardHeight()
-  const { answers, completedStepIds, editingSimulationId, returnTab } = state
+  const { answers, completedStepIds, editingSimulationId, returnTab, resultOpened } = state
   // Someone who came to correct one answer goes back to the list they were reading
   const resultsLabel = returnTab === "remplir" ? "Revenir à ma relecture" : "Voir mes résultats"
 
@@ -90,7 +91,6 @@ function WizardContent() {
   const [isReady, setIsReady] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [changedElsewhere, setChangedElsewhere] = useState(false)
-  const [cameForOne, setCameForOne] = useState(false)
 
   // Decide once what to open: a new simulation, a saved one, or the draft in this browser
   useEffect(() => {
@@ -120,10 +120,7 @@ function WizardContent() {
         if (getAvailableTaxYears().includes(taxYear)) setAnswer("taxYear", taxYear)
       } else {
         wizardStore.hydrate()
-        if (stepId) {
-          setCameForOne(true)
-          goToStep(stepId)
-        }
+        if (stepId) goToStep(stepId)
       }
       // A refresh continues this draft instead of starting again
       window.history.replaceState(null, "", "/wizard")
@@ -164,9 +161,18 @@ function WizardContent() {
   const isAnswered = isStepAnswered(currentStepId, answers)
   const beforeResult = countBeforeResult(answers, completedStepIds, currentStepId)
   const canViewResults = beforeResult === 0
-  // After an import, or when someone came to change one answer, the result is what they are waiting for
-  const isResultFirst =
-    canViewResults && (cameForOne || editingSimulationId !== null || answers.importedSteps.length > 0)
+  // After an import, or when someone came back to change one answer, the result is what they are waiting for
+  const isResultFirst = canViewResults && (resultOpened || answers.importedSteps.length > 0)
+
+  // Not while a question is filled in for the first time: then every next amount would be called missing
+  const isBack = resultOpened || completedStepIds.includes(currentStepId)
+  useEffect(() => {
+    if (!isReady || !isBack || !window.matchMedia("(pointer: fine)").matches) return
+    const field = document.querySelector<HTMLElement>("[data-missing]")
+    field?.scrollIntoView({ block: "center" })
+    field?.focus({ preventScroll: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when a question opens, not while it is filled in
+  }, [isReady, currentStepId])
 
   const handleNext = () => {
     markStepComplete(currentStepId)
@@ -476,11 +482,11 @@ function WizardContent() {
         <header className="border-b border-border/50 px-4 py-4 sm:px-6">
           <div className="mx-auto flex max-w-3xl items-center justify-between gap-2">
             <Link
-              href="/"
+              href={resultOpened ? "/results" : "/"}
               className="flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
             >
               <ArrowLeft className="h-4 w-4" />
-              <span className="sr-only sm:not-sr-only">Retour</span>
+              <span className="sr-only sm:not-sr-only">{resultOpened ? "Retour à mon résultat" : "Retour"}</span>
             </Link>
             <Link
               href="/"
@@ -530,10 +536,12 @@ function WizardContent() {
 
         <div className="flex-1">
           <ImportCard
-            href={editingSimulationId || completedStepIds.length > 0 ? buildImportUrl() : "/import"}
+            href={editingSimulationId || completedStepIds.length > 0 ? buildImportUrl() : "/import?from=wizard"}
             filledText={filledText}
           />
-          {renderStep()}
+          <MissingAmounts answers={answers} isShown={isBack}>
+            {renderStep()}
+          </MissingAmounts>
         </div>
 
         {/* Always in view, also above the keyboard of a phone */}

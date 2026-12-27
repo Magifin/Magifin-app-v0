@@ -5,6 +5,7 @@ import { CreditCard } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { AmountInput } from "@/components/wizard/amount-input"
 import { Counter } from "@/components/wizard/counter"
+import { AmountName, useIsMissing } from "@/components/wizard/missing-amounts"
 import { StepHeading } from "@/components/wizard/step-heading"
 import { YesNoChoice } from "@/components/wizard/yes-no-choice"
 import { cn } from "@/lib/utils"
@@ -83,6 +84,7 @@ export function StepMortgage({
   onInterestChange,
   onCapitalChange,
 }: StepMortgageProps) {
+  const isMissing = useIsMissing()
   return (
     <div>
       <StepHeading
@@ -124,12 +126,13 @@ export function StepMortgage({
           {loanAmount && (
             <div>
               <label htmlFor="mortgage-amount" className="mb-2 block text-sm font-medium text-foreground">
-                Montant total emprunté au départ
+                <AmountName id="mortgageAmount">Montant total emprunté au départ</AmountName>
               </label>
               <AmountInput
                 id="mortgage-amount"
                 value={loanAmount.value}
                 onChange={(v) => loanAmount.onChange(v ?? null)}
+                isMissing={isMissing("mortgageAmount")}
               />
               <p className="mt-2 text-xs text-muted-foreground">
                 Pour ce prêt, seule une première partie du montant emprunté donne un avantage. Pour un prêt
@@ -147,12 +150,13 @@ export function StepMortgage({
               />
               <div>
                 <label htmlFor="own-cadastral" className="mb-2 block text-sm font-medium text-foreground">
-                  Revenu cadastral de votre logement
+                  <AmountName id="ownCadastralIncome">Revenu cadastral de votre logement</AmountName>
                 </label>
                 <AmountInput
                   id="own-cadastral"
                   value={oldLoan.cadastralIncome}
                   onChange={(v) => oldLoan.onCadastralIncomeChange(v ?? null)}
+                  isMissing={isMissing("ownCadastralIncome")}
                 />
                 <p className="mt-2 text-xs text-muted-foreground">
                   Montant non indexé. Il figure sur votre avertissement-extrait de rôle du
