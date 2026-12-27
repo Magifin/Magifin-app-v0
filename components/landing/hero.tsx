@@ -28,7 +28,7 @@ export function Hero() {
             <Button variant="outline" size="lg" className="h-12 rounded-full px-7 text-base" asChild>
               <Link href="/import">
                 <FileUp className="mr-1 h-4 w-4" />
-                Vérifier ma déclaration
+                Vérifier mon PDF MyMinfin
               </Link>
             </Button>
           </div>

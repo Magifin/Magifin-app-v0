@@ -1,10 +1,17 @@
+import { Fragment } from "react"
 import Link from "next/link"
-import { ArrowRight, Baby, Gift, ToyBrick } from "lucide-react"
+import { Baby, FileUp, Gift, ToyBrick } from "lucide-react"
 import { IconCircle } from "@/components/ui/icon-circle"
 import { Button } from "@/components/ui/button"
 
-const SOURCE_URL =
-  "https://www.rtbf.be/article/declaration-fiscale-2026-tout-ce-qu-il-faut-savoir-11718964"
+/** The first one has the number, the second one what the tax office does not know */
+const SOURCES = [
+  {
+    label: "RTBF",
+    url: "https://www.rtbf.be/article/la-periode-de-declaration-fiscale-ouverte-pres-de-4-millions-de-personnes-se-voient-proposer-une-declaration-simplifiee-11716428",
+  },
+  { label: "Testachats", url: "https://www.test-achats.be/argent/impots/news/declaration-simplifiee" },
+]
 
 const TO_CHECK = [
   { icon: ToyBrick, label: "Vos frais de garde" },
@@ -20,20 +27,27 @@ export const CheckDeclaration = () => (
           93&nbsp;%
         </p>
         <p className="mt-4 max-w-md text-lg text-card-foreground text-pretty">
-          des personnes qui ont reçu une proposition de déclaration simplifiée l&apos;an dernier étaient d&apos;accord avec
-          elle. Pour les autres, il y avait des erreurs à corriger ou des oublis à réparer.
+          des personnes ont accepté la déclaration simplifiée que le fisc leur proposait l&apos;an dernier.
+        </p>
+        <p className="mt-3 max-w-md text-lg font-semibold text-card-foreground text-pretty">
+          Mais le fisc ne connaît pas toutes vos dépenses. Ce qui manque, vous ne le récupérez pas.
         </p>
         <p className="mt-3 text-sm text-muted-foreground">
-          Source :{" "}
-          <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
-            RTBF, déclaration fiscale 2026
-          </a>
+          Sources :{" "}
+          {SOURCES.map(({ label, url }, i) => (
+            <Fragment key={label}>
+              {i > 0 && ", "}
+              <a href={url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
+                {label}
+              </a>
+            </Fragment>
+          ))}
         </p>
       </div>
 
       <div>
         <h2 className="font-[family-name:var(--font-heading)] text-3xl font-bold tracking-tight text-card-foreground text-balance sm:text-4xl">
-          Votre déclaration simplifiée est-elle complète&nbsp;?
+          Votre déclaration simplifiée est&#8209;elle complète&nbsp;?
         </h2>
         <p className="mt-4 text-lg leading-relaxed text-muted-foreground text-pretty">
           Trois points à regarder avant de l&apos;accepter&nbsp;:
@@ -52,8 +66,8 @@ export const CheckDeclaration = () => (
         </p>
         <Button size="lg" className="mt-6 h-12 rounded-full px-7 text-base" asChild>
           <Link href="/import">
-            Vérifier ma déclaration
-            <ArrowRight className="ml-1 h-4 w-4" />
+            <FileUp className="mr-1 h-4 w-4" />
+            Vérifier mon PDF MyMinfin
           </Link>
         </Button>
       </div>
