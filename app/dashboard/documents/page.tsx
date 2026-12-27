@@ -3,11 +3,11 @@
 import { useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { ClipboardList, FileSearch, FileText, FileUp, Folder, Landmark, ShieldCheck } from "lucide-react"
+import { ArrowLeft, ClipboardList, FileSearch, FileText, FileUp, Folder, Landmark, ShieldCheck } from "lucide-react"
 import { AdvantageHints } from "@/components/documents/advantage-hints"
 import { CertificateDialog } from "@/components/documents/certificate-dialog"
 import { DocumentStatus } from "@/components/documents/document-status"
-import { OpenFiles } from "@/components/documents/open-files"
+import { OpenFiles, PaperName } from "@/components/documents/open-files"
 import { MyFiles } from "@/components/documents/my-files"
 import { DashboardHeader } from "@/components/dashboard/header"
 import { Button } from "@/components/ui/button"
@@ -21,7 +21,8 @@ import { useCurrentSimulation } from "@/lib/use-current-simulation"
 import { useDocuments } from "@/lib/use-documents"
 import { useUnlockedYears } from "@/lib/use-unlocked-years"
 import { cn } from "@/lib/utils"
-import { withDefaultAnswers } from "@/lib/wizard/answers"
+import { withDefaultAnswers, type WizardAnswers } from "@/lib/wizard/answers"
+import { addCopy } from "@/lib/wizard/certificate"
 
 /** Useful for everyone, whatever the answers */
 const OFFICIAL_DOCUMENTS = [
@@ -58,7 +59,7 @@ const Nothing = ({ children }: { children: ReactNode }) => (
 
 interface RowProps {
   icon: typeof FileText
-  name: string
+  name: ReactNode
   text: string
   /** The document itself is in Magifin, or its amounts are */
   isAdded?: boolean
@@ -98,17 +99,37 @@ export default function DocumentsPage() {
 
   const isEmpty = !loading && !failed && !simulation
 
+  const change = async (next: (answers: WizardAnswers) => WizardAnswers) => {
+    if (simulation) update(await changeSimulation(simulation, next))
+  }
+
   const row = (doc: NeededDocument) => (
     <Row
       key={doc.id}
       icon={FileText}
-      name={doc.name}
+      name={
+        <PaperName ids={doc.fileIds} files={files}>
+          {doc.name}
+        </PaperName>
+      }
       text={doc.category}
       isAdded={doc.state === "certificate" || doc.state === "return"}
     >
       <DocumentStatus state={doc.state} />
       <div className="flex flex-wrap gap-2">
-        <OpenFiles ids={doc.fileIds} documents={files.documents} />
+        <OpenFiles
+          ids={doc.fileIds}
+          files={files}
+          attach={
+            doc.copyKey && simulation && doc.state === "certificate"
+              ? {
+                  category: doc.group === "income" ? "income" : "advantages",
+                  year: simulation.tax_year - 1,
+                  onAttach: (id) => change((current) => addCopy(current, doc.copyKey!, id)),
+                }
+              : undefined
+          }
+        />
         {doc.isReadable && (
           <Button
             variant={doc.state === "missing" ? "default" : "outline"}
@@ -134,6 +155,15 @@ export default function DocumentsPage() {
 
   return (
     <div>
+      {simulation && (
+        <Link
+          href={buildFolderUrl(simulation.id, "documents")}
+          className="mb-4 inline-flex max-w-full items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ArrowLeft className="h-4 w-4 shrink-0" />
+          <span className="truncate">Retour à « {simulation.name} »</span>
+        </Link>
+      )}
       <DashboardHeader
         title="Documents"
         description={
@@ -185,7 +215,11 @@ export default function DocumentsPage() {
           <Section title="Votre déclaration" text="Celle que vous recevez, et celle que Magifin prépare avec vous.">
             <Row
               icon={FileUp}
-              name="Le PDF de MyMinfin"
+              name={
+                <PaperName ids={answers?.keptDocuments.taxReturn ?? []} files={files}>
+                  Le PDF de MyMinfin
+                </PaperName>
+              }
               isAdded={Boolean(importedYear)}
               text={
                 importedYear
@@ -198,7 +232,17 @@ export default function DocumentsPage() {
                 label={importedYear ? `Déclaration ${importedYear} ajoutée` : undefined}
               />
               <div className="flex flex-wrap gap-2">
-                <OpenFiles ids={answers?.keptDocuments.taxReturn ?? []} documents={files.documents} />
+                {importedYear && (
+                  <OpenFiles
+                    ids={answers?.keptDocuments.taxReturn ?? []}
+                    files={files}
+                    attach={{
+                      category: "official",
+                      year: importedYear - 1,
+                      onAttach: (id) => change((current) => addCopy(current, "taxReturn", id)),
+                    }}
+                  />
+                )}
                 <Button variant="outline" size="sm" asChild>
                   <Link href={simulation ? buildImportUrl(simulation.id, "documents") : "/import"}>
                     {importedYear ? "Remplacer le PDF" : "Ajouter le PDF"}
@@ -289,7 +333,7 @@ export default function DocumentsPage() {
           simulationId={simulation.id}
           importUrl={buildImportUrl(simulation.id, "documents")}
           onClose={() => setIsReaderOpen(false)}
-          onApply={async (change) => update(await changeSimulation(simulation, change))}
+          onApply={change}
           onOpenStep={(stepId) => router.push(buildResumeUrl(stepId, simulation.id))}
           files={files}
         />

@@ -6,13 +6,14 @@ import { useRouter } from "next/navigation"
 import { ArrowRight } from "lucide-react"
 import { CertificateDialog } from "@/components/documents/certificate-dialog"
 import { DocumentStatus } from "@/components/documents/document-status"
-import { OpenFiles } from "@/components/documents/open-files"
+import { OpenFiles, PaperName } from "@/components/documents/open-files"
 import { Button } from "@/components/ui/button"
 import type { NeededDocument } from "@/lib/dashboard-items"
 import { getDefaultTaxYear } from "@/lib/fiscal/tax-year"
 import { buildImportUrl, buildResumeUrl, type FolderTab } from "@/lib/resume-url"
 import { useDocuments } from "@/lib/use-documents"
 import type { ChangeAnswers, WizardAnswers } from "@/lib/wizard/answers"
+import { addCopy } from "@/lib/wizard/certificate"
 
 interface DocumentsTabProps {
   answers: WizardAnswers
@@ -28,6 +29,7 @@ export function DocumentsTab({ answers, documents, simulationId, onChangeAnswers
   const files = useDocuments()
   const { importedYear, keptDocuments } = answers
   const importUrl = buildImportUrl(simulationId, "folderDocuments")
+  const taxYear = answers.taxYear ?? getDefaultTaxYear()
   const [isReaderOpen, setIsReaderOpen] = useState(false)
   return (
     <div className="space-y-8">
@@ -44,7 +46,17 @@ export function DocumentsTab({ answers, documents, simulationId, onChangeAnswers
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {importedYear && <DocumentStatus state="return" label={`Déclaration ${importedYear} ajoutée`} />}
-          <OpenFiles ids={keptDocuments.taxReturn ?? []} documents={files.documents} />
+          {importedYear && (
+            <OpenFiles
+              ids={keptDocuments.taxReturn ?? []}
+              files={files}
+              attach={{
+                category: "official",
+                year: importedYear - 1,
+                onAttach: (id) => onChangeAnswers((current) => addCopy(current, "taxReturn", id)),
+              }}
+            />
+          )}
           <Button variant={importedYear ? "outline" : "default"} size={importedYear ? "sm" : "default"} asChild>
             <Link href={importUrl}>{importedYear ? "Remplacer le PDF" : "Importer le PDF"}</Link>
           </Button>
@@ -70,12 +82,28 @@ export function DocumentsTab({ answers, documents, simulationId, onChangeAnswers
             {documents.map((doc) => (
               <li key={doc.id} className="flex min-h-16 flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
                 <span>
-                  <span className="block font-semibold text-card-foreground">{doc.name}</span>
+                  <span className="block font-semibold text-card-foreground">
+                    <PaperName ids={doc.fileIds} files={files}>
+                      {doc.name}
+                    </PaperName>
+                  </span>
                   <span className="block text-sm text-muted-foreground">{doc.category}</span>
                 </span>
                 <span className="flex flex-wrap items-center gap-3">
                   <DocumentStatus state={doc.state} />
-                  <OpenFiles ids={doc.fileIds} documents={files.documents} />
+                  <OpenFiles
+                    ids={doc.fileIds}
+                    files={files}
+                    attach={
+                      doc.copyKey && doc.state === "certificate"
+                        ? {
+                            category: doc.group === "income" ? "income" : "advantages",
+                            year: taxYear - 1,
+                            onAttach: (id) => onChangeAnswers((current) => addCopy(current, doc.copyKey!, id)),
+                          }
+                        : undefined
+                    }
+                  />
                   {doc.isReadable && doc.state !== "certificate" && (
                     <Button
                       variant="outline"
@@ -112,7 +140,7 @@ export function DocumentsTab({ answers, documents, simulationId, onChangeAnswers
       {isReaderOpen && (
         <CertificateDialog
           answers={answers}
-          taxYear={answers.taxYear ?? getDefaultTaxYear()}
+          taxYear={taxYear}
           simulationId={simulationId}
           importUrl={importUrl}
           onClose={() => setIsReaderOpen(false)}

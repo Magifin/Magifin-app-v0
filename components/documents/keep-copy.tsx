@@ -27,7 +27,7 @@ export function useKeepCopy(files: UserDocuments | undefined) {
     try {
       return (await files.add(file, category, year)).id
     } catch {
-      throw new Error("La copie n'a pas été gardée. Réessayez, ou décochez la case pour continuer sans copie.")
+      throw new Error("La copie n'a pas été gardée. Veuillez réessayer.")
     }
   }
 

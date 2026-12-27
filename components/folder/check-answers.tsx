@@ -31,9 +31,14 @@ function useMunicipalityName({ municipality, taxYear }: WizardAnswers): string |
 
 const COLUMNS = "grid-cols-[minmax(0,1fr)_4.75rem_4.75rem_2.75rem] sm:grid-cols-[minmax(0,1fr)_9rem_9rem_2.75rem]"
 
-const PersonValue = ({ value }: { value: string | null | undefined }) => (
-  <span className={cn("text-right tabular-nums", value ? "font-semibold text-foreground" : "text-muted-foreground")}>
-    {value ?? "Aucun"}
+const PersonValue = ({ value, isMissing }: { value: string | null | undefined; isMissing?: boolean }) => (
+  <span
+    className={cn(
+      "text-right tabular-nums",
+      isMissing ? "font-semibold text-amber-800" : value ? "font-semibold text-foreground" : "text-muted-foreground",
+    )}
+  >
+    {isMissing ? "À compléter" : (value ?? "Aucun")}
   </span>
 )
 
@@ -169,8 +174,8 @@ function Row({ row, showSource, editUrl, savedText, onEditAmount }: RowProps) {
       </span>
       {isPersonal ? (
         <>
-          <PersonValue value={row.you} />
-          <PersonValue value={row.partner} />
+          <PersonValue value={row.you} isMissing={row.missingFor?.includes("you")} />
+          <PersonValue value={row.partner} isMissing={row.missingFor?.includes("partner")} />
         </>
       ) : (
         <span

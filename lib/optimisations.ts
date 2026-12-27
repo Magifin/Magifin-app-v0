@@ -10,7 +10,7 @@ import {
   withDefaultAnswers,
   type WizardAnswers,
 } from "@/lib/wizard/answers"
-import { needsDirectorStatus } from "@/lib/wizard/person-fields"
+import { needsDirectorStatus, type PersonDetails } from "@/lib/wizard/person-fields"
 
 export interface SavingItem {
   id: string
@@ -100,11 +100,17 @@ export function getMissingParts(result: TaxResult | null): string[] {
 
 export interface IncompleteItem {
   id: string
+  /** What is missing, without the person */
+  name: string
   label: string
   reason: string
   /** Question to go back to */
   stepId: string
+  /** Whose amount it is, when the question asks each person apart */
+  missingFor?: Person[]
 }
+
+type Person = "you" | "partner"
 
 /** Questions answered with "yes" or half filled in, without the amount the calculation needs */
 export function getIncompleteItems(saved: WizardAnswers): IncompleteItem[] {
@@ -112,20 +118,32 @@ export function getIncompleteItems(saved: WizardAnswers): IncompleteItem[] {
   const you = firstPerson(answers)
   const people = isCouple(answers) ? [you, answers.partner] : [you]
   const nobodyHas = (id: "pensionSavings" | "serviceVouchers" | "dividendTaxWithheld") => people.every((p) => !p[id])
-  const salaries = !hasSalaryStep(answers) ? [] : bothHaveSalary(answers) ? [you, answers.partner] : [you]
-  const paid = salaries.filter((p) => (p.salary ?? 0) > 0)
-  const items: (IncompleteItem | false)[] = [
-    paid.some((p) => !p.taxWithheld) && {
+  /** The people with this gap in their own details */
+  const who = (isMissing: (person: PersonDetails) => unknown, hasPartner = isCouple(answers)): Person[] => [
+    ...(isMissing(you) ? (["you"] as const) : []),
+    ...(hasPartner && isMissing(answers.partner) ? (["partner"] as const) : []),
+  ]
+  const whoIsPaid = (isMissing: (person: PersonDetails) => unknown) =>
+    hasSalaryStep(answers) ? who((p) => (p.salary ?? 0) > 0 && isMissing(p), bothHaveSalary(answers)) : []
+  const withoutTax = whoIsPaid((p) => !p.taxWithheld)
+  const withoutContribution = whoIsPaid((p) => p.taxWithheld && p.socialContributionWithheld === undefined)
+  const withoutDirectorContribution = hasActivity(answers)
+    ? who((p) => (p.directorPay ?? 0) > 0 && p.directorEmployee && p.directorContributionWithheld === undefined)
+    : []
+  const items: (Omit<IncompleteItem, "name"> | false)[] = [
+    withoutTax.length > 0 && {
       id: "tax_withheld",
       label: "Précompte professionnel",
       reason: "Sans ce montant, le remboursement ou le solde à payer n'est pas correct.",
       stepId: "revenu",
+      missingFor: withoutTax,
     },
-    paid.some((p) => p.taxWithheld && p.socialContributionWithheld === undefined) && {
+    withoutContribution.length > 0 && {
       id: "social_contribution",
       label: "Cotisation spéciale de sécurité sociale",
       reason: "Sans ce montant, elle est comptée comme encore à payer. Indiquez 0 si rien n'a été retenu.",
       stepId: "revenu",
+      missingFor: withoutContribution,
     },
     hasActivity(answers) &&
       people.some(
@@ -145,12 +163,12 @@ export function getIncompleteItems(saved: WizardAnswers): IncompleteItem[] {
         reason: "Sans cette réponse, la cotisation spéciale de sécurité sociale n'est pas comptée.",
         stepId: "activity",
       },
-    hasActivity(answers) &&
-      people.some((p) => (p.directorPay ?? 0) > 0 && p.directorEmployee && p.directorContributionWithheld === undefined) && {
+    withoutDirectorContribution.length > 0 && {
         id: "director_contribution",
         label: "Acompte retenu pour la cotisation spéciale du dirigeant",
         reason: "Sans ce montant, elle est comptée comme encore à payer. Indiquez 0 si rien n'a été retenu.",
         stepId: "activity",
+        missingFor: withoutDirectorContribution,
       },
     answers.childcare === "Oui" &&
       answers.children + answers.sharedChildren > 0 &&
@@ -213,5 +231,11 @@ export function getIncompleteItems(saved: WizardAnswers): IncompleteItem[] {
         stepId: "mortgageInsurance",
       },
   ]
-  return items.filter((item) => item !== false)
+  return items
+    .filter((item) => item !== false)
+    .map((item) => {
+      const [person, other] = item.missingFor ?? []
+      const suffix = !isCouple(answers) || !person || other ? "" : person === "you" ? " (vous)" : " (votre partenaire)"
+      return { ...item, name: item.label, label: item.label + suffix }
+    })
 }

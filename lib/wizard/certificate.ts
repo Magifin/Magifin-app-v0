@@ -114,6 +114,16 @@ export function addCertificate(
   return next
 }
 
+/** Links a kept copy to what it holds, next to the copies that are already there */
+export function addCopy(
+  answers: WizardAnswers,
+  key: keyof WizardAnswers["keptDocuments"],
+  documentId: string,
+): WizardAnswers {
+  const files = [...(answers.keptDocuments[key] ?? []).filter((id) => id !== documentId), documentId]
+  return { ...answers, keptDocuments: { ...answers.keptDocuments, [key]: files } }
+}
+
 /** Links a kept copy to the certificate it holds. The certificate of a partner stays linked too. */
 export function linkCopy(
   answers: WizardAnswers,
@@ -121,7 +131,7 @@ export function linkCopy(
   documentId: string,
   mode: CertificateMode,
 ): WizardAnswers {
-  const before = mode === "replace" && !isCouple(answers) ? [] : (answers.keptDocuments[mainId] ?? [])
-  const files = [...before.filter((id) => id !== documentId), documentId]
-  return { ...answers, keptDocuments: { ...answers.keptDocuments, [mainId]: files } }
+  const isOnlyCopy = mode === "replace" && !isCouple(answers)
+  const before = isOnlyCopy ? { ...answers, keptDocuments: { ...answers.keptDocuments, [mainId]: [] } } : answers
+  return addCopy(before, mainId, documentId)
 }

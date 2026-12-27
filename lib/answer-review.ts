@@ -11,6 +11,8 @@ export interface ReviewRow {
   value?: string
   you?: string | null
   partner?: string | null
+  /** People whose amount is still needed */
+  missingFor?: ("you" | "partner")[]
   /** "none": answered with no. "missing": the amount is still needed. */
   state: "filled" | "none" | "missing"
   isFromDocument: boolean
@@ -89,20 +91,19 @@ function toRows(lines: AnswerLine[], answers: WizardAnswers): ReviewRow[] {
 export function reviewAnswers(answers: WizardAnswers, municipality?: string): ReviewTopic[] {
   const steps = getAvailableSteps(answers).map(({ id }) => id)
   const filled = toRows(listAnswers(answers, municipality), answers)
-  const missing = getIncompleteItems(answers).map(
-    ({ id, stepId, label, reason }): ReviewRow => {
-      const amountId = amountOfIncompleteItem(answers, id)
-      return {
-        stepId,
-        name: amountId === "childcareDays" ? "Jours de garde" : label,
-        value: "À compléter",
-        state: "missing",
-        isFromDocument: false,
-        edit: amountId && amountEdit(answers, amountId),
-        note: reason,
-      }
-    },
-  )
+  const missing = getIncompleteItems(answers).flatMap(({ id, stepId, name, reason, missingFor }): ReviewRow[] => {
+    const amountId = amountOfIncompleteItem(answers, id)
+    const edit = amountId && amountEdit(answers, amountId)
+    // One line for a couple, also when only one of the two amounts is known
+    const known = missingFor && filled.find((row) => row.value === undefined && row.edit?.id === amountId)
+    if (known) {
+      Object.assign(known, { missingFor, note: reason })
+      return []
+    }
+    const base = { stepId, isFromDocument: false, edit, note: reason, state: "missing" as const }
+    if (missingFor && isCouple(answers)) return [{ ...base, name, you: null, partner: null, missingFor }]
+    return [{ ...base, name: amountId === "childcareDays" ? "Jours de garde" : name, value: "À compléter" }]
+  })
   const rowsOf = (stepId: string): ReviewRow[] => {
     const known = [...filled, ...missing].filter((row) => row.stepId === stepId)
     const none = NO_ANSWERS.filter(
