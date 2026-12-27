@@ -16,9 +16,9 @@ const dmSans = DM_Sans({
 })
 
 export const metadata: Metadata = {
-  title: 'Magifin - Optimisation Fiscale Intelligente',
+  title: 'Magifin | Estimez votre impôt et vérifiez votre déclaration',
   description:
-    "L'assistant fiscal intelligent qui detecte automatiquement les deductions que vous pourriez avoir manquees. Estimez votre remboursement fiscal en quelques minutes.",
+    "Estimez gratuitement votre impôt en Wallonie, sans créer de compte, et vérifiez votre déclaration avant de l'envoyer.",
   generator: 'v0.app',
   icons: {
     icon: [
