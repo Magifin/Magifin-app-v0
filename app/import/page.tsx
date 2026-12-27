@@ -13,6 +13,7 @@ import { requestJson } from "@/lib/request-json"
 import { takeTaxReturn } from "@/lib/tax-form/hand-over"
 import { buildFolderUrl, buildImportUrl, readImportOrigin, type ImportOrigin } from "@/lib/resume-url"
 import type { Simulation } from "@/lib/supabase/types"
+import { useDocuments } from "@/lib/use-documents"
 import { cn } from "@/lib/utils"
 import { wizardStore } from "@/lib/wizard-store"
 import type { ImportedAnswers, StartedSimulation } from "@/lib/wizard/import"
@@ -43,6 +44,8 @@ function ImportContent() {
   const [started, setStarted] = useState<StartedSimulation | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [imported, setImported] = useState<ImportedAnswers | null>(null)
+  const [readFile, setReadFile] = useState<File | null>(null)
+  const files = useDocuments(user !== null)
   const [chosenFile, setChosenFile] = useState<File | null>(null)
   const hasOpened = useRef(false)
   const isLeaving = useRef(false)
@@ -71,14 +74,17 @@ function ImportContent() {
       ? { href: "/dashboard/documents", label: "Retour à mes documents" }
       : from === "folder" && editingId
         ? { href: buildFolderUrl(editingId), label: "Retour à ma déclaration" }
+        : from === "folderDocuments" && editingId
+          ? { href: buildFolderUrl(editingId, "documents"), label: "Retour à mes documents" }
         : isUpdate
           ? { href: "/wizard", label: "Retour à mes réponses" }
           : user
             ? { href: "/dashboard/simulations", label: "Toutes mes simulations" }
             : { href: "/", label: "Retour" }
 
-  const show = (next: ImportedAnswers | null) => {
+  const show = (next: ImportedAnswers | null, file: File | null = null) => {
     setImported(next)
+    setReadFile(file)
     setChosenFile(null)
     window.scrollTo(0, 0)
   }
@@ -114,10 +120,16 @@ function ImportContent() {
           </p>
         ) : isUpdate && !started ? (
           <p className="text-sm text-muted-foreground">Ouverture de votre simulation…</p>
-        ) : imported ? (
-          <ReviewImport imported={imported} started={started} onRestart={() => show(null)} />
+        ) : imported && readFile ? (
+          <ReviewImport
+            imported={imported}
+            started={started}
+            file={readFile}
+            files={user ? files : undefined}
+            onRestart={() => show(null)}
+          />
         ) : (
-          <ChooseDocument onRead={show} isStarted={isUpdate} file={chosenFile} />
+          <ChooseDocument onRead={show} isSignedIn={user !== null} isStarted={isUpdate} file={chosenFile} />
         )}
       </main>
     </div>

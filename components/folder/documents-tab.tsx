@@ -6,11 +6,12 @@ import { useRouter } from "next/navigation"
 import { ArrowRight } from "lucide-react"
 import { CertificateDialog } from "@/components/documents/certificate-dialog"
 import { DocumentStatus } from "@/components/documents/document-status"
+import { OpenFiles } from "@/components/documents/open-files"
 import { Button } from "@/components/ui/button"
 import type { NeededDocument } from "@/lib/dashboard-items"
-import { addDocument } from "@/lib/documents"
 import { getDefaultTaxYear } from "@/lib/fiscal/tax-year"
 import { buildImportUrl, buildResumeUrl, type FolderTab } from "@/lib/resume-url"
+import { useDocuments } from "@/lib/use-documents"
 import type { ChangeAnswers, WizardAnswers } from "@/lib/wizard/answers"
 
 interface DocumentsTabProps {
@@ -24,6 +25,9 @@ interface DocumentsTabProps {
 /** The papers this declaration needs. The files themselves are kept on the page Documents. */
 export function DocumentsTab({ answers, documents, simulationId, onChangeAnswers, onOpenTab }: DocumentsTabProps) {
   const router = useRouter()
+  const files = useDocuments()
+  const { importedYear, keptDocuments } = answers
+  const importUrl = buildImportUrl(simulationId, "folderDocuments")
   const [isReaderOpen, setIsReaderOpen] = useState(false)
   return (
     <div className="space-y-8">
@@ -33,12 +37,18 @@ export function DocumentsTab({ answers, documents, simulationId, onChangeAnswers
             Votre déclaration MyMinfin
           </h2>
           <p className="mt-1 text-sm text-foreground">
-            Importez le PDF pré-rempli : vos réponses se remplissent toutes seules.
+            {importedYear
+              ? "Magifin en a repris les montants."
+              : "Importez le PDF pré-rempli : vos réponses se remplissent toutes seules."}
           </p>
         </div>
-        <Button asChild>
-          <Link href={buildImportUrl(simulationId, "folder")}>Importer le PDF</Link>
-        </Button>
+        <div className="flex flex-wrap items-center gap-3">
+          {importedYear && <DocumentStatus state="return" label={`Déclaration ${importedYear} ajoutée`} />}
+          <OpenFiles ids={keptDocuments.taxReturn ?? []} documents={files.documents} />
+          <Button variant={importedYear ? "outline" : "default"} size={importedYear ? "sm" : "default"} asChild>
+            <Link href={importUrl}>{importedYear ? "Remplacer le PDF" : "Importer le PDF"}</Link>
+          </Button>
+        </div>
       </section>
 
       <section>
@@ -65,6 +75,7 @@ export function DocumentsTab({ answers, documents, simulationId, onChangeAnswers
                 </span>
                 <span className="flex flex-wrap items-center gap-3">
                   <DocumentStatus state={doc.state} />
+                  <OpenFiles ids={doc.fileIds} documents={files.documents} />
                   {doc.isReadable && doc.state !== "certificate" && (
                     <Button
                       variant="outline"
@@ -103,11 +114,11 @@ export function DocumentsTab({ answers, documents, simulationId, onChangeAnswers
           answers={answers}
           taxYear={answers.taxYear ?? getDefaultTaxYear()}
           simulationId={simulationId}
-          importUrl={buildImportUrl(simulationId, "folder")}
+          importUrl={importUrl}
           onClose={() => setIsReaderOpen(false)}
           onApply={onChangeAnswers}
           onOpenStep={(stepId) => router.push(buildResumeUrl(stepId, simulationId))}
-          onKeep={async (...file) => void (await addDocument(...file))}
+          files={files}
         />
       )}
     </div>

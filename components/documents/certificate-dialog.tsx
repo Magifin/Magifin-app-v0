@@ -4,18 +4,19 @@ import { useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { AlertCircle, CheckCircle2, ExternalLink, Loader2, ShieldCheck } from "lucide-react"
+import { KeepCopy, useKeepCopy } from "@/components/documents/keep-copy"
 import { PdfDropzone } from "@/components/documents/pdf-dropzone"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { AmountInput } from "@/components/wizard/amount-input"
 import { formatAmount } from "@/lib/amount"
-import type { DocumentCategory } from "@/lib/documents"
 import { MYMINFIN_URL } from "@/lib/myminfin"
 import { getIncompleteItems } from "@/lib/optimisations"
 import { requestJson } from "@/lib/request-json"
 import { buildFolderUrl } from "@/lib/resume-url"
 import { handOverTaxReturn } from "@/lib/tax-form/hand-over"
 import { readCertificateFile, TaxReturnError } from "@/lib/tax-form/read-pdf"
+import type { UserDocuments } from "@/lib/use-documents"
 import { isCouple, type ChangeAnswers, type WizardAnswers } from "@/lib/wizard/answers"
 import {
   addCertificate,
@@ -23,6 +24,7 @@ import {
   currentAmount,
   defaultMode,
   isAlreadyCounted,
+  linkCopy,
   newAmount,
   type Certificate,
   type CertificateAmount,
@@ -90,8 +92,8 @@ interface CertificateDialogProps {
   /** Adds the checked amounts. Fails with a message that can be shown. */
   onApply: ChangeAnswers
   onOpenStep: (stepId: string) => void
-  /** Keeps a copy of the file in the user's documents. Missing for a visitor. */
-  onKeep?: (file: File, category: DocumentCategory, year: number | null) => Promise<void>
+  /** Where a copy can be kept. Missing for a visitor. */
+  files?: UserDocuments
 }
 
 /**
@@ -107,9 +109,10 @@ export function CertificateDialog({
   onClose,
   onApply,
   onOpenStep,
-  onKeep,
+  files,
 }: CertificateDialogProps) {
   const router = useRouter()
+  const copy = useKeepCopy(files)
   const [file, setFile] = useState<File | null>(null)
   /** Amounts that were not found, or not read with certainty */
   const [toComplete, setToComplete] = useState<Set<string>>(new Set())
@@ -156,33 +159,31 @@ export function CertificateDialog({
       setToComplete(new Set(read.amounts.filter((amount) => amount.value === null).map((amount) => amount.id)))
       setIsScan(isImage)
       setFile(chosen)
-      setIsKept(false)
       setOwner(couple ? null : "you")
       setChosenMode(null)
     }, "Ce document n'a pas pu être lu.")
 
   const automaticMode = certificate && owner ? defaultMode(answers, owner, certificate) : null
-  const mode = automaticMode ?? chosenMode
+  const isCounted = certificate !== null && owner !== null && isAlreadyCounted(answers, owner, certificate)
+  const mode = automaticMode ?? chosenMode ?? (isCounted ? "replace" : null)
 
   const save = () =>
     run(async () => {
-      if (!certificate) return
+      if (!certificate || !file) return
       if (!owner) throw new Error("Choisissez d'abord à qui est cette fiche.")
       if (!mode) throw new Error("Choisissez d'abord : remplacer le montant de votre simulation, ou l'ajouter.")
       if (certificate.amounts.every((amount) => amount.value === null)) {
         throw new Error("Indiquez au moins un montant. Vous le trouvez sur votre document.")
       }
-      await onApply((current) => addCertificate(current, certificate.amounts, owner, mode))
+      const category = certificate.mainId === "pensionSavings" ? "advantages" : "income"
+      const copyId = await copy.keep(file, category, certificate.year ?? incomeYear)
+      await onApply((current) => {
+        const next = addCertificate(current, certificate.amounts, owner, mode)
+        return copyId ? linkCopy(next, certificate, copyId, mode) : next
+      })
+      setIsKept(copyId !== null)
       setIsSaved(true)
     }, "Les montants n'ont pas pu être enregistrés.")
-
-  const keep = () =>
-    run(async () => {
-      if (!file || !certificate || !onKeep) return
-      const category = certificate.mainId === "pensionSavings" ? "advantages" : "income"
-      await onKeep(file, category, certificate.year ?? incomeYear)
-      setIsKept(true)
-    }, "La copie n'a pas été gardée.")
 
   const setAmount = (id: string, value: number | null) =>
     setCertificate(
@@ -260,19 +261,11 @@ export function CertificateDialog({
                 L&apos;administration peut demander ce document pendant 7 ans.
               </DialogDescription>
             </DialogHeader>
-            {isKept ? (
+            {isKept && (
               <p role="status" className="text-sm text-foreground">
-                La copie est dans « Mes fichiers ».
+                La copie est dans vos documents. Vous pouvez l&apos;ouvrir quand vous voulez.
               </p>
-            ) : (
-              onKeep && (
-                <Button variant="outline" onClick={keep} disabled={isBusy} className="justify-self-start">
-                  {isBusy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Garder une copie dans mes fichiers
-                </Button>
-              )
             )}
-            {failure}
             {incomplete.length > 0 && (
               <div>
                 <p className="text-sm font-medium text-foreground">Encore à compléter dans le questionnaire :</p>
@@ -328,6 +321,7 @@ export function CertificateDialog({
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
               La lecture se fait sur votre appareil. Seuls les montants, les cases cochées, le type de document et
               l&apos;année sont envoyés à Magifin.
+              {files && " Vous choisissez ensuite si Magifin garde une copie."}
             </p>
             <p className="text-sm text-muted-foreground">
               Vos fiches sont aussi sur{" "}
@@ -386,7 +380,7 @@ export function CertificateDialog({
             )}
             {owner && automaticMode === null && (
               <>
-                {isAlreadyCounted(answers, owner, certificate) && (
+                {isCounted && (
                   <Warning>Cette fiche semble déjà comptée dans votre simulation.</Warning>
                 )}
                 <Choice
@@ -395,7 +389,7 @@ export function CertificateDialog({
                     { value: "replace", label: "Le remplacer" },
                     { value: "add", label: "Ajouter, c'est une fiche de plus" },
                   ]}
-                  value={chosenMode}
+                  value={mode}
                   onChange={setChosenMode}
                 />
               </>
@@ -427,7 +421,7 @@ export function CertificateDialog({
               </button>
             </p>
 
-            {mode === "replace" && certificate.amounts.some((amount) => amount.id === "taxWithheld" && amount.value !== null) && (
+            {automaticMode === null && mode === "replace" && certificate.amounts.some((amount) => amount.id === "taxWithheld" && amount.value !== null) && (
               <p className="text-xs text-muted-foreground">
                 Vous avez aussi une autre fiche, par exemple de pension ou de chômage ? Ajoutez ici son précompte
                 professionnel : il se trouve dans le même total.
@@ -439,6 +433,7 @@ export function CertificateDialog({
                 {certificate.notRead.map((value) => `${formatAmount(value)} €`).join(", ")}.
               </Warning>
             )}
+            <KeepCopy copy={copy} text="Dans votre espace privé, pour la rouvrir quand vous voulez." />
             {failure}
             <DialogFooter>
               <Button variant="ghost" onClick={() => setCertificate(null)} disabled={isBusy}>

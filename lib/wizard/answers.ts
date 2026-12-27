@@ -1,4 +1,4 @@
-import type { PersonDetails } from "@/lib/wizard/person-fields"
+import type { PersonDetails, PersonFieldId } from "@/lib/wizard/person-fields"
 
 // The answers and the order of the questions. No browser code here: the server uses it too.
 
@@ -99,6 +99,8 @@ export interface WizardAnswers {
   documentSteps: string[]
   /** Income or saving of each tax certificate that Magifin read, such as "salary" */
   readCertificates: string[]
+  /** Files in the user's documents, by what they are: the tax return, or the income or saving of a certificate */
+  keptDocuments: Partial<Record<"taxReturn" | PersonFieldId, string[]>>
 }
 
 /** Married or legal cohabitants */
@@ -270,6 +272,7 @@ export const defaultAnswers: WizardAnswers = {
   importedSteps: [],
   documentSteps: [],
   readCertificates: [],
+  keptDocuments: {},
 }
 
 /** Simulations saved before a question existed do not have its answer */

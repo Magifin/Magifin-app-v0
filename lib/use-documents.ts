@@ -4,12 +4,15 @@ import { useEffect, useState } from "react"
 import { addDocument, deleteDocument, listDocuments, type DocumentCategory } from "@/lib/documents"
 import type { StoredDocument } from "@/lib/supabase/types"
 
-/** The files that the signed-in user keeps in Magifin */
-export function useDocuments() {
+export type UserDocuments = ReturnType<typeof useDocuments>
+
+/** The files that the signed-in user keeps in Magifin. A visitor has none. */
+export function useDocuments(isSignedIn = true) {
   const [documents, setDocuments] = useState<StoredDocument[] | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
+    if (!isSignedIn) return
     let active = true
     listDocuments()
       .then((loaded) => active && setDocuments(loaded))
@@ -17,7 +20,7 @@ export function useDocuments() {
     return () => {
       active = false
     }
-  }, [])
+  }, [isSignedIn])
 
   return {
     /** Null until they are loaded */
@@ -26,6 +29,7 @@ export function useDocuments() {
     add: async (file: File, category: DocumentCategory, year: number | null) => {
       const added = await addDocument(file, category, year)
       setDocuments((current) => [added, ...(current ?? [])])
+      return added
     },
     remove: async (document: StoredDocument) => {
       await deleteDocument(document)

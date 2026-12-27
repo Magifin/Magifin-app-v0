@@ -5,8 +5,8 @@ import { FileUp } from "lucide-react"
 import { CertificateDialog } from "@/components/documents/certificate-dialog"
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/lib/auth-context"
-import { addDocument } from "@/lib/documents"
 import { buildImportUrl } from "@/lib/resume-url"
+import { useDocuments } from "@/lib/use-documents"
 import { wizardStore, type WizardAnswers } from "@/lib/wizard-store"
 
 /** The questions whose amounts are on a certificate that Magifin can read */
@@ -27,6 +27,7 @@ export interface AddDocumentProps {
 /** Fills in the amounts of this question from a document, instead of typing them */
 export function AddDocument({ stepId, answers, taxYear, simulationId }: AddDocumentProps) {
   const { user } = useAuth()
+  const files = useDocuments(user !== null)
   const [isOpen, setIsOpen] = useState(false)
   const { name, button } = CERTIFICATES[stepId]
   return (
@@ -56,7 +57,7 @@ export function AddDocument({ stepId, answers, taxYear, simulationId }: AddDocum
             setIsOpen(false)
             wizardStore.goToStep(id)
           }}
-          onKeep={user ? async (...file) => void (await addDocument(...file)) : undefined}
+          files={user ? files : undefined}
         />
       )}
     </>

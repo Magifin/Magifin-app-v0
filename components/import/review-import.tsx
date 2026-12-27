@@ -3,11 +3,13 @@
 import { useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { AlertCircle, ArrowRight, Check } from "lucide-react"
+import { KeepCopy, useKeepCopy } from "@/components/documents/keep-copy"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { AmountInput } from "@/components/wizard/amount-input"
 import { formatAmount } from "@/lib/amount"
 import { getAvailableTaxYears } from "@/lib/fiscal/tax-year"
+import type { UserDocuments } from "@/lib/use-documents"
 import { cn } from "@/lib/utils"
 import { wizardStore } from "@/lib/wizard-store"
 import {
@@ -25,11 +27,17 @@ interface ReviewImportProps {
   imported: ImportedAnswers
   /** The simulation this document completes. Null to start a new one. */
   started: StartedSimulation | null
+  file: File
+  /** Where a copy can be kept. Missing for a visitor. */
+  files?: UserDocuments
   onRestart: () => void
 }
 
-export function ReviewImport({ imported, started, onRestart }: ReviewImportProps) {
+export function ReviewImport({ imported, started, file, files, onRestart }: ReviewImportProps) {
   const router = useRouter()
+  const copy = useKeepCopy(files)
+  const [isSaving, setIsSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   // An older return can prepare a newer one, never the other way around
   const years = getAvailableTaxYears().filter((year) => imported.filingYear === null || year >= imported.filingYear)
   const startedYear = years.find((year) => year === started?.answers.taxYear)
@@ -68,13 +76,25 @@ export function ReviewImport({ imported, started, onRestart }: ReviewImportProps
     setLines((all) => all.map((line) => (line === changed ? { ...line, current, isToConfirm: false } : line)))
   const confirmAll = () => setLines((all) => all.map((line) => ({ ...line, isToConfirm: false })))
 
-  const confirm = () => {
+  const confirm = async () => {
     if (toConfirm > 0) {
       setIsIncomplete(true)
       amountsRef.current?.querySelector("[data-to-confirm]")?.scrollIntoView({ behavior: "smooth", block: "center" })
       return
     }
-    const { answers, openSteps: open } = confirmImport(imported, taxYear, lines, changed, target)
+    setError(null)
+    setIsSaving(true)
+    let copyId: string | null
+    try {
+      copyId = await copy.keep(file, "official", (imported.filingYear ?? taxYear) - 1)
+    } catch (e) {
+      setError((e as Error).message)
+      setIsSaving(false)
+      return
+    }
+    const { answers: confirmed, openSteps: open } = confirmImport(imported, taxYear, lines, changed, target)
+    // The copy of an earlier document no longer shows where the amounts come from
+    const answers = { ...confirmed, keptDocuments: { ...confirmed.keptDocuments, taxReturn: copyId ? [copyId] : [] } }
     if (target) {
       wizardStore.updateFrom(answers, open[0])
       router.push(open.length ? "/wizard" : "/results")
@@ -327,11 +347,25 @@ export function ReviewImport({ imported, started, onRestart }: ReviewImportProps
         </p>
       )}
 
+      {copy.isPossible && (
+        <div className="mt-6">
+          <KeepCopy
+            copy={copy}
+            text="Dans votre espace privé, pour la rouvrir quand vous voulez. Le PDF contient votre nom et votre numéro national."
+          />
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="mt-4 text-sm font-medium text-destructive">
+          {error}
+        </p>
+      )}
+
       <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
-        <Button variant="ghost" onClick={onRestart}>
+        <Button variant="ghost" onClick={onRestart} disabled={isSaving}>
           Choisir un autre document
         </Button>
-        <Button onClick={confirm}>
+        <Button onClick={confirm} disabled={isSaving}>
           {isSameYear ? "Oui, c'est correct" : "Continuer"}
           <ArrowRight className="ml-2 h-4 w-4" />
         </Button>

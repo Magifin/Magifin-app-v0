@@ -17,7 +17,7 @@ import {
   type DocumentCategory,
 } from "@/lib/documents"
 import type { StoredDocument } from "@/lib/supabase/types"
-import type { useDocuments } from "@/lib/use-documents"
+import type { UserDocuments } from "@/lib/use-documents"
 
 const YEARS_KEPT = 8
 const SELECT = "h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
@@ -31,7 +31,7 @@ const Failure = ({ message }: { message: string }) => (
 interface AddDialogProps {
   /** Year of the income in the current simulation */
   incomeYear: number
-  onAdd: (file: File, category: DocumentCategory, year: number | null) => Promise<void>
+  onAdd: (file: File, category: DocumentCategory, year: number | null) => Promise<unknown>
   onClose: () => void
 }
 
@@ -176,7 +176,7 @@ function DeleteDialog({ document, onDelete, onClose }: DeleteDialogProps) {
 }
 
 interface MyFilesProps {
-  files: ReturnType<typeof useDocuments>
+  files: UserDocuments
   /** Null until they are known */
   unlockedYears: number[] | null
   /** The declaration someone is working on */

@@ -20,6 +20,8 @@ export interface NeededDocument {
   /** True when the amount of this document is already in the answers */
   filledIn: boolean
   state: DocumentState
+  /** Copies in the user's documents */
+  fileIds: string[]
   stepId: string
 }
 
@@ -33,7 +35,7 @@ export function getNeededDocuments(saved: WizardAnswers): NeededDocument[] {
   // Someone who is only paid by their own company has no accounts of their own
   const hasAccounts = active && (has("businessProfit", "professionIncome") || !has("directorPay", "helperPaid"))
 
-  const documents: (Omit<NeededDocument, "state"> | false)[] = [
+  const documents: (Omit<NeededDocument, "state" | "fileIds"> | false)[] = [
     (answers.status === "Salarie" || (answers.alsoSalary === "Oui" && has("salary"))) && {
       id: "salary",
       group: "income",
@@ -200,13 +202,19 @@ export function getNeededDocuments(saved: WizardAnswers): NeededDocument[] {
     },
   ]
   const needed = documents.filter((document) => document !== false)
+  const certificateId = (id: string) => (id === "director" ? "directorPay" : id)
   const stateOf = ({ id, filledIn, stepId }: (typeof needed)[number]): DocumentState => {
     if (!filledIn) return "missing"
-    if (answers.readCertificates.includes(id === "director" ? "directorPay" : id)) return "certificate"
+    if (answers.readCertificates.includes(certificateId(id))) return "certificate"
     if (!answers.documentSteps.includes(stepId)) return "typed"
     return needed.filter((other) => other.stepId === stepId && other.filledIn).length > 1 ? "filled" : "return"
   }
-  return needed.map((document) => ({ ...document, state: stateOf(document) }))
+  const files: Record<string, string[] | undefined> = answers.keptDocuments
+  return needed.map((document) => ({
+    ...document,
+    state: stateOf(document),
+    fileIds: files[certificateId(document.id)] ?? [],
+  }))
 }
 
 export interface Proof {

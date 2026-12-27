@@ -26,7 +26,7 @@ const OFFERS = [
       "Un exemple complet, avec son montant",
       "Autant de simulations que vous voulez",
       "La lecture de votre déclaration MyMinfin et de vos fiches fiscales",
-      `${FREE_DOCUMENTS} fichiers gardés dans votre espace`,
+      `${FREE_DOCUMENTS} fichiers gardés : votre déclaration et ${FREE_DOCUMENTS - 1} autres`,
     ],
   },
   {

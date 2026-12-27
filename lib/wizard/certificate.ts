@@ -47,12 +47,20 @@ export function currentAmount(answers: WizardAnswers, owner: CertificateOwner, i
 
 /**
  * Null when the person has to say whether the certificate replaces what is there or comes on top of
- * it. Without an amount of its own yet, it always comes on top: the tax withheld may already hold
- * the part of another certificate.
+ * it. Without the income itself, an amount such as the tax withheld is a leftover of this certificate,
+ * unless it belongs to another income: then the certificate comes on top.
  */
-export function defaultMode(answers: WizardAnswers, owner: CertificateOwner, certificate: Certificate): CertificateMode | null {
-  const current = currentAmount(answers, owner, certificate.mainId) ?? 0
-  return current > 0 ? null : "add"
+export function defaultMode(
+  answers: WizardAnswers,
+  owner: CertificateOwner,
+  { mainId, amounts }: Certificate,
+): CertificateMode | null {
+  const has = (id: PersonFieldId) => (currentAmount(answers, owner, id) ?? 0) > 0
+  if (has(mainId)) return null
+  if (!amounts.some(({ id }) => has(id))) return "add"
+  const hasOtherIncome = CERTIFICATE_IDS.some((id) => id !== mainId && id !== "pensionSavings" && has(id))
+  if (!hasOtherIncome) return "replace"
+  return answers.readCertificates.includes(mainId) ? null : "add"
 }
 
 /** The certificate was probably added before */
@@ -104,4 +112,16 @@ export function addCertificate(
   next.noIncome = false
   next.readCertificates = CERTIFICATE_IDS.filter((id) => has(id) || answers.readCertificates.includes(id))
   return next
+}
+
+/** Links a kept copy to the certificate it holds. The certificate of a partner stays linked too. */
+export function linkCopy(
+  answers: WizardAnswers,
+  { mainId }: Certificate,
+  documentId: string,
+  mode: CertificateMode,
+): WizardAnswers {
+  const before = mode === "replace" && !isCouple(answers) ? [] : (answers.keptDocuments[mainId] ?? [])
+  const files = [...before.filter((id) => id !== documentId), documentId]
+  return { ...answers, keptDocuments: { ...answers.keptDocuments, [mainId]: files } }
 }
