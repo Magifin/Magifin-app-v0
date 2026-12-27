@@ -26,6 +26,15 @@ describe("saving a simulation", () => {
     })
   })
 
+  it("leaves a visitor's PDF alone when another open tab hears that they signed in", async () => {
+    const eraseWaitingFiles = vi.fn(async () => {})
+    vi.doMock("@/lib/waiting-files", () => ({ eraseWaitingFiles }))
+    const { store } = await load() // This tab knows nothing of the PDF added in the other one
+    store.setUser("someone")
+    expect(eraseWaitingFiles).toHaveBeenCalledExactlyOnceWith([])
+    vi.doUnmock("@/lib/waiting-files")
+  })
+
   it("sends the version the changes start from, and then continues from the new one", async () => {
     const { store, saveDraft } = await load()
     store.editSimulation({ id: "s1", savedAt: "v1", answers: { annualGrossIncome: 1 } })
@@ -108,7 +117,7 @@ describe("saving a simulation", () => {
     vi.doMock("@/lib/waiting-files", () => ({
       listWaitingFiles: async () => waiting,
       removeWaitingFile: async (id: string) => void removed.push(id),
-      tidyWaitingFiles: async () => {},
+      eraseWaitingFiles: async () => {},
     }))
     const addDocument = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue({ id: "waiting-1" })
     vi.doMock("@/lib/documents", () => ({ addDocument, findSameDocument: () => undefined, listDocuments: async () => [] }))

@@ -3,7 +3,7 @@ import { formatCents, formatMoney } from "@/lib/formatMoney"
 import type { SavingItem } from "@/lib/optimisations"
 
 /** The same colour for the same group on every page */
-export const ADVANTAGE_COLORS = { counted: "bg-primary", now: "bg-amber-400", later: "bg-later" }
+export const ADVANTAGE_COLORS = { counted: "bg-primary", now: "bg-possible", later: "bg-possible" }
 
 /** Already in the result, still possible for this declaration, and to do for the next one */
 export type AdvantageKind = "counted" | "now" | "later"
@@ -16,15 +16,21 @@ export interface AdvantageGroup {
   /** The names of the advantages this person may see */
   titles: string[]
   amount: number
-  /** The amount in words. Empty when there is nothing in the group. */
+  /** The amount or the share as text. Empty when there is nothing to show. */
   value: string
+  /** What the value is a share of */
+  unit?: string
+  /** The most that is possible, and not a sum that is certain */
+  isMaximum?: boolean
 }
 
 const countText = (n: number) => `${n} avantage${n > 1 ? "s" : ""}`
-const possible = (max: number, rate = 0) => {
-  if (max >= 1) return `jusqu'à ${formatMoney(Math.floor(max))}`
+function possible(max: number, rate = 0): Pick<AdvantageGroup, "value" | "unit" | "isMaximum"> {
+  if (max >= 1) return { value: formatMoney(Math.floor(max)), isMaximum: true }
   const percent = Math.floor(rate * 100)
-  return percent > 0 ? `jusqu'à ${percent}\u00A0% de vos dépenses` : "selon vos dépenses"
+  return percent > 0
+    ? { value: `${percent}\u00A0%`, unit: "de vos dépenses", isMaximum: true }
+    : { value: "", unit: "selon vos dépenses" }
 }
 
 /**
@@ -57,7 +63,7 @@ export function getAdvantageGroups(
       text: `${countText(now.count)} à vérifier pour votre déclaration ${taxYear}`,
       titles: nowTitles,
       amount: now.max,
-      value: now.count > 0 ? possible(now.max, now.rate) : "",
+      ...possible(now.max, now.rate),
     },
     later: {
       label: `Optimiser votre déclaration ${later.filingYear}`,
@@ -65,7 +71,7 @@ export function getAdvantageGroups(
       text: `${countText(laterCount)} à préparer avant le 31 décembre ${later.payBefore}`,
       titles: laterTitles,
       amount: later.max,
-      value: laterCount > 0 ? possible(later.max) : "",
+      ...possible(later.max),
     },
   }
 }

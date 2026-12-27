@@ -7,7 +7,7 @@ export function AdvantageOverview({ summary, taxYear }: { summary: AdvantageSumm
   const { fromDocuments, fromAnswers, now, later } = summary
   const parts = [
     { label: "Lu dans vos documents", value: fromDocuments, color: ADVANTAGE_COLORS.counted },
-    { label: "Ajouté par vos réponses", value: fromAnswers, color: "bg-chart-4" },
+    { label: "Ajouté par vos réponses", value: fromAnswers, color: "bg-possible" },
     { label: `Encore possible pour ${taxYear}, maximum`, value: Math.floor(now.max), color: ADVANTAGE_COLORS.now },
     {
       label: `À préparer pour ${later.filingYear}, maximum`,

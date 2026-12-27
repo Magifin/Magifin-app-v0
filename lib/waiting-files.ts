@@ -69,12 +69,15 @@ export async function removeWaitingFile(id: string): Promise<void> {
   await run("readwrite", (store) => store.delete(id))
 }
 
-/** Erases what no longer belongs to the open simulation, and everything older than a day */
-export async function tidyWaitingFiles(usedIds: string[]): Promise<void> {
-  const ids = (await run("readonly", (store) => store.getAllKeys())) ?? []
-  if (!ids.length) return
+/**
+ * Erases these files, and everything older than a day. Only a tab that knows a file may erase it: other tabs share
+ * the same storage, and get the news of a sign-in too.
+ */
+export async function eraseWaitingFiles(ids: string[]): Promise<void> {
+  const stored = (await run("readonly", (store) => store.getAllKeys())) ?? []
+  if (!stored.length) return
   const recent = (await listWaitingFiles()).map(({ id }) => id)
-  for (const id of ids.map(String)) {
-    if (!usedIds.includes(id) || !recent.includes(id)) await removeWaitingFile(id)
+  for (const id of stored.map(String)) {
+    if (ids.includes(id) || !recent.includes(id)) await removeWaitingFile(id)
   }
 }

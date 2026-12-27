@@ -26,7 +26,7 @@ export function PensionExample({ example }: { example: Example }) {
   return (
     <section className="rounded-2xl border border-border bg-card p-6 shadow-sm">
       <div className="flex items-start gap-4">
-        <IconCircle icon={PiggyBank} tone="later" />
+        <IconCircle icon={PiggyBank} tone="possible" />
         <div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <h2 className="font-[family-name:var(--font-heading)] text-lg font-bold text-card-foreground">
@@ -72,7 +72,8 @@ export function PensionExample({ example }: { example: Example }) {
 
       <div aria-live="polite" className="mt-6">
         <p className="font-[family-name:var(--font-heading)] text-xl font-bold text-balance text-card-foreground">
-          {formatMoney(paid)} {isTopUp ? "de plus" : "épargnés"}, <span className="text-accent">{formatMoney(gain)} d&apos;impôt en moins</span>
+          {formatMoney(paid)} {isTopUp ? "de plus" : "épargnés"}
+          {people > 1 && " à deux"}, <span className="text-accent">{formatMoney(gain)} d&apos;impôt en moins</span>
         </p>
         <div aria-hidden="true" className="mt-4 flex h-4 gap-1">
           {parts.map(({ label, value, bar }) => (

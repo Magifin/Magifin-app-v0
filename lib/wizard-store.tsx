@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react"
 import type { FolderTab } from "@/lib/resume-url"
-import { tidyWaitingFiles } from "@/lib/waiting-files"
+import { eraseWaitingFiles } from "@/lib/waiting-files"
 import { defaultAnswers, getAvailableSteps, withDefaultAnswers, type WizardAnswers } from "@/lib/wizard/answers"
 
 export * from "@/lib/wizard/answers"
@@ -119,7 +119,7 @@ function createWizardStore() {
     currentUser = userId
     hydrate()
     const belongsToOther = state.ownerId !== null && state.ownerId !== userId
-    void tidyWaitingFiles(belongsToOther ? [] : keptIds(state.answers))
+    void eraseWaitingFiles(belongsToOther ? keptIds(state.answers) : [])
     if (belongsToOther) state = { ...defaultState, ownerId: userId }
     else if (state.ownerId !== userId) state = { ...state, ownerId: userId }
     else if (userId !== null) return
@@ -179,7 +179,6 @@ function createWizardStore() {
   const resetWizard = () => {
     state = { ...defaultState, ownerId: currentUser ?? null }
     isHydrated = false // Reset hydration flag when explicitly resetting
-    void tidyWaitingFiles([])
     persist()
     emit()
   }

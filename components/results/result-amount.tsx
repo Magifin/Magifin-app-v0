@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { CircleAlert, Plus } from "lucide-react"
+import { ArrowRight, CircleAlert, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import type { WizardMapping } from "@/lib/fiscal/belgium/household/from-wizard"
 import { isProvisionalTaxYear } from "@/lib/fiscal/tax-year"
@@ -9,6 +9,7 @@ import { formatCents } from "@/lib/formatMoney"
 import { getIncompleteItems, getMissingParts } from "@/lib/optimisations"
 import { buildResumeUrl } from "@/lib/resume-url"
 import type { WizardAnswers } from "@/lib/wizard-store"
+import { getSkippedSteps } from "@/lib/wizard/open-questions"
 import { cn } from "@/lib/utils"
 
 interface ResultAmountProps {
@@ -16,6 +17,8 @@ interface ResultAmountProps {
   result: TaxResult
   mapping: WizardMapping | null
   simulationId?: string
+  /** The questions that were opened, for a draft that is not saved yet */
+  completedStepIds?: string[]
   /** How many advantages of this declaration still have to be checked */
   toCheck: number
   /** The top of the first result: with the situation of the household, as the title of the page */
@@ -29,10 +32,13 @@ function labelOf(balance: number, isWithheldMissing: boolean) {
 }
 
 /** The outcome, always with what is still missing in it */
-export function ResultAmount({ answers, result, mapping, simulationId, toCheck, isHero }: ResultAmountProps) {
+export function ResultAmount({ answers, result, mapping, simulationId, completedStepIds, toCheck, isHero }: ResultAmountProps) {
   const { taxYear } = answers
   const balance = result.refundOrBalance
   const incomplete = getIncompleteItems(answers)
+  const skipped = getSkippedSteps(answers, completedStepIds).filter(
+    ({ id }) => !incomplete.some((item) => item.stepId === id),
+  )
   const missingParts = getMissingParts(result)
   const isWithheldMissing = incomplete.some((item) => item.id === "tax_withheld")
   const isApproximate = mapping?.status === "ready" && mapping.approximate
@@ -103,6 +109,29 @@ export function ResultAmount({ answers, result, mapping, simulationId, toCheck, 
         <p className="mt-3 text-sm text-muted-foreground">
           Estimation basée sur vos réponses. Le montant réel peut varier.
         </p>
+      )}
+
+      {skipped.length > 0 && (
+        <div className="mt-6">
+          <h3 className="font-semibold text-foreground">
+            {skipped.length === 1 ? "Une question passée" : `${skipped.length} questions passées`}
+          </h3>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {skipped.length === 1 ? "Votre réponse peut" : "Vos réponses peuvent"} encore changer ce résultat.
+          </p>
+          <ul className="mt-3 flex flex-wrap gap-2">
+            {skipped.map((step) => (
+              <li key={step.id}>
+                <Button variant="outline" size="sm" asChild>
+                  <Link href={buildResumeUrl(step.id, simulationId)}>
+                    {step.shortTitle}
+                    <ArrowRight className="h-4 w-4" aria-hidden />
+                  </Link>
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
 
       {isApproximate && (

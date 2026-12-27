@@ -1,4 +1,4 @@
-import { AdvantageIcon } from "@/components/results/advantage-section"
+import { AdvantageIcon, AdvantageValue } from "@/components/results/advantage-section"
 import { ADVANTAGE_COLORS, type AdvantageGroup, type AdvantageKind } from "@/lib/advantage-groups"
 import { cn } from "@/lib/utils"
 
@@ -15,13 +15,14 @@ export const AdvantageRow = ({ kind, group, text, longest }: AdvantageRowProps) 
   <>
     <AdvantageIcon kind={kind} className="h-10 w-10" />
     <span className="min-w-0 flex-1">
-      <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+      <span className="flex items-baseline justify-between gap-x-4">
         <span className="text-sm font-semibold text-card-foreground">{group.label}</span>
-        <span className="font-[family-name:var(--font-heading)] font-bold whitespace-nowrap text-card-foreground">
-          {group.value}
-        </span>
+        <AdvantageValue group={{ ...group, unit: undefined }} />
       </span>
-      <span className="mt-0.5 block text-xs text-muted-foreground">{text}</span>
+      <span className="mt-0.5 flex items-baseline justify-between gap-x-4 text-xs text-muted-foreground">
+        {text}
+        {group.unit && <span className="shrink-0">{group.unit}</span>}
+      </span>
       {group.amount >= 1 && (
         <span aria-hidden="true" className="mt-2 block h-2 rounded-full bg-muted">
           <span

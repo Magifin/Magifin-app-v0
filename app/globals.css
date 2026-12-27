@@ -25,9 +25,8 @@
   --border: oklch(0.90 0.01 155);
   --input: oklch(0.90 0.01 155);
   --ring: oklch(0.45 0.08 160);
-  /* What to prepare for next year */
-  --later: oklch(0.69 0.125 128);
-  --later-foreground: oklch(0.42 0.085 132);
+  /* The lighter greens of the menu: what can still be gained, now and next year */
+  --possible: oklch(0.6 0.11 158);
   --chart-1: oklch(0.55 0.12 165);
   --chart-2: oklch(0.50 0.08 250);
   --chart-3: oklch(0.40 0.06 160);
@@ -70,8 +69,7 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-later: var(--later);
-  --color-later-foreground: var(--later-foreground);
+  --color-possible: var(--possible);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
