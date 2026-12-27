@@ -81,6 +81,20 @@ describe("the next step of a declaration", () => {
     expect(next(ready, { isChecked: true, copied })).toMatchObject({ position: 3, label: "Ouvrir MyMinfin" })
   })
 
+  it("is finished once the declaration is sent, until an answer changes", () => {
+    const sent = { isChecked: true, isSent: true }
+    expect(next(ready, sent)).toMatchObject({ position: DECLARATION_STEPS.length, canBeSent: true })
+    expect(next(ready, sent)?.statuses.at(-1)).toBe("Envoyée")
+    expect(next(ready, { ...sent, isChecked: false })).toMatchObject({ position: 1, label: "Vérifier mes réponses" })
+  })
+
+  it("can only be ticked as sent after the answers were checked, with a list of lines or without one", () => {
+    expect(next(ready)?.canBeSent).toBeUndefined()
+    expect(next(locked, { isChecked: true })?.canBeSent).toBeUndefined()
+    expect(next(ready, { isChecked: true })?.canBeSent).toBe(true)
+    expect(next({ status: "unavailable" }, { isChecked: true })?.canBeSent).toBe(true)
+  })
+
   it("does not offer to unlock a year without a list of lines", () =>
     expect(next({ status: "unavailable" }, { isChecked: true })).toMatchObject({ label: "Voir mes résultats" }))
 

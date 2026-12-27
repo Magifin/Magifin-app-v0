@@ -1,8 +1,8 @@
 import Link from "next/link"
 import { SpaceCard } from "@/components/dashboard/space-card"
 import { Button } from "@/components/ui/button"
+import { getAdvantageGroups } from "@/lib/advantage-groups"
 import type { TaxReport } from "@/lib/fiscal/belgium/report-types"
-import { formatCents, formatMoney } from "@/lib/formatMoney"
 import { PRICES, buildOffersUrl } from "@/lib/offers"
 import type { SavingItem } from "@/lib/optimisations"
 import { buildFolderUrl } from "@/lib/resume-url"
@@ -16,8 +16,6 @@ interface MyAdvantagesProps {
   report: TaxReport | null
 }
 
-const count = (n: number) => `${n} avantage${n > 1 ? "s" : ""}`
-
 /** What the advantages bring already, and what is still possible, as bars on one scale */
 export function MyAdvantages({ simulationId, taxYear, savings, report }: MyAdvantagesProps) {
   const url = buildFolderUrl(simulationId, "avantages")
@@ -29,35 +27,12 @@ export function MyAdvantages({ simulationId, taxYear, savings, report }: MyAdvan
     )
   }
 
-  const { now, later } = report.summary
-  const total = savings.reduce((sum, { amount }) => sum + amount, 0)
+  const { counted, now, later } = getAdvantageGroups(report, savings, taxYear)
   const isLocked = report.level !== "paid" && now.count + later.count > 0
-  const possible = (max: number) => (max >= 1 ? `jusqu'à ${formatMoney(Math.floor(max))}` : "selon vos dépenses")
   const bars = [
-    {
-      label: "Déjà comptés",
-      text: savings.map(({ title }) => title).join(", "),
-      count: savings.length,
-      amount: total,
-      value: formatCents(total),
-      color: "bg-primary",
-    },
-    {
-      label: "Encore possibles",
-      text: `${count(now.count)} pour votre déclaration ${taxYear}`,
-      count: now.count,
-      amount: now.max,
-      value: possible(now.max),
-      color: "bg-accent/35",
-    },
-    {
-      label: `Possibles avant le 31 décembre ${later.payBefore}`,
-      text: `${count(later.count)} pour votre déclaration ${later.filingYear}`,
-      count: later.count,
-      amount: later.max,
-      value: possible(later.max),
-      color: "bg-accent/35",
-    },
+    { ...counted, text: savings.map(({ title }) => title).join(", "), color: "bg-primary" },
+    { ...now, color: "bg-accent/35" },
+    { ...later, color: "bg-accent/35" },
   ].filter((bar) => bar.count > 0)
   const longest = Math.max(...bars.map((bar) => bar.amount), 1)
 

@@ -9,7 +9,7 @@ import { EditAnswers } from "@/components/results/edit-answers"
 import { PartnerButton } from "@/components/results/partner-button"
 import { ResultAmount } from "@/components/results/result-amount"
 import { SaveConflict } from "@/components/results/save-conflict"
-import { Tag } from "@/components/results/tag"
+import { PartnerTag } from "@/components/results/tag"
 import { BalanceAmount, KeyNumbers } from "@/components/results/tax-breakdown"
 import { AccountButtons, VisitorTeaser } from "@/components/results/visitor-teaser"
 import { Button } from "@/components/ui/button"
@@ -203,7 +203,7 @@ export function ResultsContent() {
               <h2 className="font-[family-name:var(--font-heading)] font-bold text-card-foreground">
                 Certaines assurances réduisent aussi votre impôt
               </h2>
-              <Tag tone="partner">Partenaire</Tag>
+              <PartnerTag />
             </div>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
               L&apos;épargne pension, par exemple. Assurances Maron, partenaire de Magifin, vous présente les produits.

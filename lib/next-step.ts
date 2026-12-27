@@ -1,4 +1,4 @@
-import { countLines, type FilingProgress } from "@/lib/filing-progress"
+import { countLines, isDeclarationSent, type FilingProgress } from "@/lib/filing-progress"
 import type { WizardMapping } from "@/lib/fiscal/belgium/household/from-wizard"
 import type { TaxReport } from "@/lib/fiscal/belgium/report-types"
 import { MYMINFIN_URL } from "@/lib/myminfin"
@@ -16,12 +16,14 @@ export interface NextStep {
   href: string
   /** What each of the four steps says below its name */
   statuses: string[]
+  /** The last step can be ticked: only this person knows that the declaration was sent */
+  canBeSent?: boolean
 }
 
 export const DECLARATION_STEPS = [
   "Répondre aux questions",
   "Vérifier mes réponses",
-  "Recopier les montants",
+  "Finaliser ma déclaration",
   "Envoyer dans MyMinfin",
 ]
 
@@ -81,6 +83,15 @@ export function getNextStep({ id, taxYear, answers, mapping, report, progress }:
       statuses: ["Terminé", "À faire maintenant", copying, LAST],
     }
   }
+  if (isDeclarationSent(progress)) {
+    return {
+      position: DECLARATION_STEPS.length,
+      text: "Votre déclaration est envoyée. Gardez vos documents, au cas où l'administration les demande.",
+      ...results,
+      statuses: ["Terminé", "Terminé", "Terminé", "Envoyée"],
+      canBeSent: true,
+    }
+  }
   const before = ["Terminé", "Terminé", copying]
   if (isUnavailable) {
     return {
@@ -88,6 +99,7 @@ export function getNextStep({ id, taxYear, answers, mapping, report, progress }:
       text: `Vos réponses sont prêtes. La liste des lignes à recopier n'existe pas encore pour la déclaration ${taxYear}.`,
       ...results,
       statuses: [...before, LAST],
+      canBeSent: true,
     }
   }
   if (guide.status === "locked") {
@@ -107,6 +119,7 @@ export function getNextStep({ id, taxYear, answers, mapping, report, progress }:
       label: "Finaliser ma déclaration",
       href: buildFolderUrl(id, "remplir"),
       statuses: [...before, LAST],
+      canBeSent: true,
     }
   }
   return {
@@ -115,5 +128,6 @@ export function getNextStep({ id, taxYear, answers, mapping, report, progress }:
     label: "Ouvrir MyMinfin",
     href: MYMINFIN_URL,
     statuses: [...before, "À faire maintenant"],
+    canBeSent: true,
   }
 }

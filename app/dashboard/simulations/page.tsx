@@ -29,6 +29,7 @@ import { buildResumeUrl, buildSimulationsUrl } from "@/lib/resume-url"
 import { loadCurrentSimulation } from "@/lib/use-current-simulation"
 import { cn } from "@/lib/utils"
 import { UnsavedSimulationBanner } from "@/components/unsaved-simulation-banner"
+import { BackLink } from "@/components/dashboard/back-link"
 import { DashboardHeader } from "@/components/dashboard/header"
 import {
   DeleteSimulationDialog,
@@ -210,6 +211,7 @@ function SimulationList() {
     <div>
       <UnsavedSimulationBanner />
 
+      <BackLink />
       <DashboardHeader
         title="Mes simulations"
         description="Retrouvez et gérez toutes vos simulations fiscales."

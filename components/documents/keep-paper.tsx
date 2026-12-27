@@ -92,7 +92,7 @@ export function KeepPaper({ variant = "default", ...props }: KeepPaperProps) {
   if (paper.isReadable || !isWithoutFile(paper.fileIds, files)) return null
   return (
     <>
-      <Button variant={variant} size="sm" onClick={() => setIsOpen(true)} aria-label={`Ajouter : ${paper.name}`}>
+      <Button variant={variant} size="sm" className="min-w-24" onClick={() => setIsOpen(true)} aria-label={`Ajouter : ${paper.name}`}>
         Ajouter
       </Button>
       {isOpen && <KeepPaperDialog {...props} onClose={() => setIsOpen(false)} />}

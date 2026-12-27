@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/lib/auth-context"
+import { BackLink } from "@/components/dashboard/back-link"
 import { DashboardHeader } from "@/components/dashboard/header"
 
 export default function ProfilPage() {
@@ -102,6 +103,7 @@ export default function ProfilPage() {
 
   return (
     <div>
+      <BackLink />
       <DashboardHeader
         title="Profil"
         description="Gérez vos informations personnelles."

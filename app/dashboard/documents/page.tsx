@@ -3,13 +3,14 @@
 import { useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { ArrowLeft, ClipboardList, FileSearch, FileText, FileUp, Folder, Landmark, ShieldCheck } from "lucide-react"
+import { ClipboardList, FileSearch, FileText, FileUp, Folder, Landmark, ShieldCheck } from "lucide-react"
 import { AdvantageHints } from "@/components/documents/advantage-hints"
 import { CertificateDialog } from "@/components/documents/certificate-dialog"
 import { DocumentStatus } from "@/components/documents/document-status"
 import { KeepPaper } from "@/components/documents/keep-paper"
 import { OpenFiles, PaperName, isWithoutFile, stateWithFile } from "@/components/documents/open-files"
 import { MyFiles } from "@/components/documents/my-files"
+import { BackLink } from "@/components/dashboard/back-link"
 import { DashboardHeader } from "@/components/dashboard/header"
 import { Button } from "@/components/ui/button"
 import { changeSimulation } from "@/lib/change-simulation"
@@ -157,14 +158,10 @@ export default function DocumentsPage() {
 
   return (
     <div>
-      {simulation && (
-        <Link
-          href={buildFolderUrl(simulation.id, "documents")}
-          className="mb-4 inline-flex max-w-full items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <ArrowLeft className="h-4 w-4 shrink-0" />
-          <span className="truncate">Retour à « {simulation.name} »</span>
-        </Link>
+      {simulation ? (
+        <BackLink href={buildFolderUrl(simulation.id, "documents")}>{`Retour à « ${simulation.name} »`}</BackLink>
+      ) : (
+        <BackLink />
       )}
       <DashboardHeader
         title="Documents"
@@ -259,7 +256,7 @@ export default function DocumentsPage() {
                   }
                 />
                 <Button variant="outline" size="sm" asChild>
-                  <Link href={buildFolderUrl(simulation.id, "remplir")}>Remplir ma déclaration</Link>
+                  <Link href={buildFolderUrl(simulation.id, "remplir")}>Finaliser ma déclaration</Link>
                 </Button>
               </Row>
             )}

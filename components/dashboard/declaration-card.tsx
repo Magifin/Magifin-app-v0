@@ -7,8 +7,15 @@ import { DECLARATION_STEPS, type NextStep } from "@/lib/next-step"
 import { buildFolderUrl, buildResumeUrl } from "@/lib/resume-url"
 import { cn } from "@/lib/utils"
 
+interface DeclarationStepsProps {
+  position: number
+  statuses: string[]
+  /** Ticks the last step. Without it, there is no box to tick. */
+  onSent?: (isSent: boolean) => void
+}
+
 /** The way from the first question to MyMinfin, with the step this declaration is at */
-export function DeclarationSteps({ position, statuses }: { position: number; statuses: string[] }) {
+export function DeclarationSteps({ position, statuses, onSent }: DeclarationStepsProps) {
   return (
     <ol className="mt-7 grid sm:grid-cols-4 sm:gap-3">
       {DECLARATION_STEPS.map((label, i) => {
@@ -33,6 +40,17 @@ export function DeclarationSteps({ position, statuses }: { position: number; sta
               {label}
             </p>
             <p className="mt-0.5 text-xs text-muted-foreground">{statuses[i]}</p>
+            {onSent && i === DECLARATION_STEPS.length - 1 && (
+              <label className="mt-1 flex min-h-9 cursor-pointer items-center gap-2 text-sm font-semibold text-primary">
+                <input
+                  type="checkbox"
+                  checked={isDone}
+                  onChange={(event) => onSent(event.target.checked)}
+                  className="h-5 w-5 shrink-0 accent-primary"
+                />
+                C&apos;est envoyé
+              </label>
+            )}
           </li>
         )
       })}
@@ -48,10 +66,11 @@ interface DeclarationCardProps {
   balance: number | undefined
   next: NextStep | null
   error: string | null
+  onSent: (isSent: boolean) => void
 }
 
 /** The declaration someone is working on: the amount, the next step, and the two other ways in */
-export function DeclarationCard({ id, name, taxYear, balance, next, error }: DeclarationCardProps) {
+export function DeclarationCard({ id, name, taxYear, balance, next, error, onSent }: DeclarationCardProps) {
   const resultsUrl = buildFolderUrl(id)
   const editUrl = buildResumeUrl(undefined, id)
   const isExternal = next?.href.startsWith("https://")
@@ -114,7 +133,13 @@ export function DeclarationCard({ id, name, taxYear, balance, next, error }: Dec
           </div>
         </div>
       </div>
-      {next && <DeclarationSteps position={next.position} statuses={next.statuses} />}
+      {next && (
+        <DeclarationSteps
+          position={next.position}
+          statuses={next.statuses}
+          onSent={next.canBeSent ? onSent : undefined}
+        />
+      )}
     </section>
   )
 }

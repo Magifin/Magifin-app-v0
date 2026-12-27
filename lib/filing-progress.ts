@@ -16,9 +16,14 @@ export interface FilingProgress {
   oldest: "you" | "partner"
   /** The lines already copied, see `lineKey` */
   copied: string[]
+  /** This person says that the declaration was sent in MyMinfin, see `isDeclarationSent` */
+  isSent?: boolean
 }
 
 export const NO_PROGRESS: FilingProgress = { isChecked: false, hasForeignAccounts: null, oldest: "you", copied: [] }
+
+/** Changed answers have to be checked again, and then sent again too */
+export const isDeclarationSent = ({ isChecked, isSent }: FilingProgress) => isChecked && Boolean(isSent)
 
 /** More lines than the form has */
 const MAX_COPIED = 300
@@ -27,13 +32,14 @@ const MAX_KEY_LENGTH = 120
 /** Progress received from a browser. Null when it is not valid. */
 export function readFilingProgress(value: unknown): FilingProgress | null {
   if (typeof value !== "object" || value === null) return null
-  const { isChecked, hasForeignAccounts, oldest, copied } = value as Record<string, unknown>
+  const { isChecked, hasForeignAccounts, oldest, copied, isSent = false } = value as Record<string, unknown>
   if (typeof isChecked !== "boolean") return null
+  if (typeof isSent !== "boolean") return null
   if (hasForeignAccounts !== null && typeof hasForeignAccounts !== "boolean") return null
   if (oldest !== "you" && oldest !== "partner") return null
   if (!Array.isArray(copied) || copied.length > MAX_COPIED) return null
   if (!copied.every((key) => typeof key === "string" && key.length <= MAX_KEY_LENGTH)) return null
-  return { isChecked, hasForeignAccounts, oldest, copied: [...new Set<string>(copied)] }
+  return { isChecked, hasForeignAccounts, oldest, copied: [...new Set<string>(copied)], isSent }
 }
 
 /** The amounts are part of the key: a line that changes afterwards has to be copied again */

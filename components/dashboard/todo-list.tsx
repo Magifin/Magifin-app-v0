@@ -2,7 +2,7 @@ import Link from "next/link"
 import { CheckCircle2, CircleAlert } from "lucide-react"
 import { SpaceCard, SpaceRow } from "@/components/dashboard/space-card"
 import { PartnerButton } from "@/components/results/partner-button"
-import { Tag } from "@/components/results/tag"
+import { PartnerTag } from "@/components/results/tag"
 import { Button } from "@/components/ui/button"
 import type { FilingProgress } from "@/lib/filing-progress"
 import type { IncompleteItem } from "@/lib/optimisations"
@@ -81,7 +81,7 @@ export function TodoList({
             title={
               <span className="flex flex-wrap items-center gap-2">
                 Épargne pension {pension.payBefore}
-                <Tag tone="partner">Partenaire</Tag>
+                <PartnerTag />
               </span>
             }
             status={`Un versement avant le 31 décembre ${pension.payBefore} compte pour votre déclaration ${pension.filingYear}.`}

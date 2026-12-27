@@ -167,9 +167,11 @@ describe("how far someone is", () => {
 
   it("only accepts valid progress", () => {
     const valid = at({ isChecked: true, hasForeignAccounts: false, copied: ["a", "b"] })
-    expect(readFilingProgress(valid)).toEqual(valid)
-    expect(readFilingProgress({ ...valid, extra: 1 })).toEqual(valid)
-    for (const wrong of [null, "x", {}, { ...valid, oldest: "x" }, { ...valid, copied: [1] }, { ...valid, copied: ["a".repeat(121)] }, { ...valid, copied: Array(301).fill("a") }]) {
+    // Progress saved before the last step could be ticked
+    expect(readFilingProgress(valid)).toEqual({ ...valid, isSent: false })
+    expect(readFilingProgress({ ...valid, isSent: true })).toEqual({ ...valid, isSent: true })
+    expect(readFilingProgress({ ...valid, isSent: false, extra: 1 })).toEqual({ ...valid, isSent: false })
+    for (const wrong of [null, "x", {}, { ...valid, oldest: "x" }, { ...valid, isSent: "x" }, { ...valid, copied: [1] }, { ...valid, copied: ["a".repeat(121)] }, { ...valid, copied: Array(301).fill("a") }]) {
       expect(readFilingProgress(wrong)).toBeNull()
     }
   })

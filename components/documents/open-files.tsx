@@ -45,9 +45,9 @@ export function PaperName({ ids, files, children }: CopiesProps & { children: st
 export function OpenFiles({ ids, files }: CopiesProps) {
   const copies = getCopies(ids, files) ?? []
   return copies.map((copy, index) => (
-    <Button key={copy.id} variant="outline" size="sm" asChild>
+    <Button key={copy.id} variant="outline" size="sm" className="min-w-24" asChild>
       <a {...fileLink(copy)} aria-label={`Ouvrir ${copy.name}`}>
-        <ExternalLink className="mr-2 h-4 w-4" />
+        <ExternalLink className="h-4 w-4" />
         {copies.length > 1 ? `Ouvrir ${index + 1}` : "Ouvrir"}
       </a>
     </Button>

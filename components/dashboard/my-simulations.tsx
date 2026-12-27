@@ -74,7 +74,7 @@ export function MySimulations({ unlockedYears }: { unlockedYears: number[] }) {
               }
             >
               {list && (
-                <Button variant="outline" size="sm" asChild>
+                <Button variant="outline" size="sm" className="min-w-28" asChild>
                   {!latest ? (
                     <Link href={buildNewUrl(year)} aria-label={`Commencer la déclaration ${year}`}>
                       Commencer

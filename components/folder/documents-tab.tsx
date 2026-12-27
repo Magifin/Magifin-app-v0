@@ -140,7 +140,7 @@ export function DocumentsTab({ answers, documents, simulationId, onChangeAnswers
             <Link href="/dashboard/documents">Voir tous mes documents</Link>
           </Button>
           <Button onClick={() => onOpenTab("remplir")}>
-            Remplir ma déclaration
+            Finaliser ma déclaration
             <ArrowRight className="ml-2 h-4 w-4" />
           </Button>
         </div>

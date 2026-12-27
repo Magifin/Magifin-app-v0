@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs"
 import { describe, expect, it } from "vitest"
+import { getAdvantageGroups } from "@/lib/advantage-groups"
 import { paymentYearFor } from "@/lib/fiscal/belgium/household/calculate"
 import { computeHouseholdTax } from "@/lib/fiscal/belgium/household/compute"
 import { mapWizardAnswers } from "@/lib/fiscal/belgium/household/from-wizard"
@@ -83,6 +84,15 @@ describe("what each access level receives", () => {
     expect(hiddenCount).toBe(0)
     expect(opportunities.every((o) => o.details)).toBe(true)
     expect(guide.status).toBe("ready")
+  })
+
+  it("counts the same advantages for a free and a paid account", () => {
+    const [free, paid] = (["free", "paid"] as const).map((level) =>
+      getAdvantageGroups(answerFor(level, family).report, [], 2026),
+    )
+    expect(free).toEqual(paid)
+    const { opportunities } = answerFor("paid", family).report
+    expect(paid.now.count + paid.later.count).toBe(opportunities.length)
   })
 
   it("everyone sees the same refund and the same totals", () => {

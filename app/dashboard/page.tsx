@@ -77,6 +77,7 @@ function CurrentDeclaration({ simulation, tax, files, onAddDocument, onChange }:
         balance={result?.refundOrBalance}
         next={getNextStep({ id, taxYear, answers, mapping, report, progress })}
         error={tax.error}
+        onSent={(isSent) => change({ isSent })}
       />
       {error && (
         <p role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive">

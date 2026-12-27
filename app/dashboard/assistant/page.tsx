@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import { Send, Sparkles } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { BackLink } from "@/components/dashboard/back-link"
 import { DashboardHeader } from "@/components/dashboard/header"
 
 interface Message {
@@ -51,6 +52,9 @@ export default function AssistantPage() {
 
   return (
     <div className="flex h-[calc(100dvh-10rem)] min-h-[32rem] flex-col lg:h-[calc(100dvh-4rem)]">
+      <div>
+        <BackLink />
+      </div>
       <DashboardHeader
         title="Assistant IA"
         description="Posez vos questions fiscales à Magi."

@@ -14,6 +14,7 @@ import { OpportunityList } from "@/components/results/opportunity-list"
 import { OptimisationSections } from "@/components/results/optimisation-sections"
 import type { Simulation } from "@/lib/supabase/types"
 import { UnsavedSimulationBanner } from "@/components/unsaved-simulation-banner"
+import { BackLink } from "@/components/dashboard/back-link"
 import { DashboardHeader } from "@/components/dashboard/header"
 
 function OptimisationContent() {
@@ -87,13 +88,9 @@ function OptimisationContent() {
   return (
     <div>
       {/* Back navigation - preserve simulationId if present */}
-      <Link
-        href={effectiveSimulationId ? buildFolderUrl(effectiveSimulationId) : "/results"}
-        className="mb-6 inline-flex items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-      >
-        <ArrowLeft className="h-4 w-4" />
+      <BackLink href={effectiveSimulationId ? buildFolderUrl(effectiveSimulationId) : "/results"}>
         Voir mes résultats
-      </Link>
+      </BackLink>
 
       <DashboardHeader
         title="Optimisation fiscale"
