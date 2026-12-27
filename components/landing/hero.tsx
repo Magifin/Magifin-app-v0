@@ -2,6 +2,7 @@ import Link from "next/link"
 import { ArrowRight, Check, FileUp } from "lucide-react"
 import { ExampleResult } from "@/components/landing/example-result"
 import { Button } from "@/components/ui/button"
+import { COVERED_PEOPLE, COVERED_PLACES } from "@/lib/coverage"
 
 const PROMISES = ["Résultat gratuit", "Sans créer de compte", "Sans carte bancaire"]
 
@@ -42,7 +43,7 @@ export function Hero() {
             ))}
           </ul>
           <p className="mt-4 text-sm text-muted-foreground">
-            Pour les habitants de la Wallonie. Les autres régions suivront.
+            Pour les {COVERED_PEOPLE} qui habitent {COVERED_PLACES}. Les autres suivront.
           </p>
         </div>
 

@@ -3,6 +3,7 @@
 import { cn } from "@/lib/utils"
 import { MapPin } from "lucide-react"
 import { MagiHint } from "@/components/wizard/magi-hint"
+import { COVERED_PLACES, REGIONS } from "@/lib/coverage"
 import type { Region } from "@/lib/wizard-store"
 
 interface StepRegionProps {
@@ -69,9 +70,10 @@ export function StepRegion({ value, onChange }: StepRegionProps) {
         ))}
       </div>
 
-      {value !== null && value !== "Wallonie" && (
+      {value !== null && !REGIONS[value].isCovered && (
         <p className="mt-6 rounded-xl border border-border bg-muted/40 p-4 text-sm text-foreground">
-          Magifin commence par la Wallonie. Le calcul pour votre région n&apos;est pas encore disponible.
+          Magifin calcule pour les personnes qui habitent {COVERED_PLACES}. Le calcul pour votre région n&apos;est pas encore
+          disponible.
         </p>
       )}
     </div>

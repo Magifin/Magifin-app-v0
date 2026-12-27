@@ -3,6 +3,7 @@ import { Inter, DM_Sans } from 'next/font/google'
 import { SafeAnalytics } from '@/components/safe-analytics'
 import { WizardProvider } from '@/lib/wizard-store'
 import { AuthProvider } from '@/lib/auth-context'
+import { COVERED_PLACES } from '@/lib/coverage'
 import './globals.css'
 
 const inter = Inter({
@@ -18,7 +19,7 @@ const dmSans = DM_Sans({
 export const metadata: Metadata = {
   title: 'Magifin | Estimez votre impôt et vérifiez votre déclaration',
   description:
-    "Estimez gratuitement votre impôt en Wallonie, sans créer de compte, et vérifiez votre déclaration avant de l'envoyer.",
+    `Estimez gratuitement votre impôt ${COVERED_PLACES}, sans créer de compte, et vérifiez votre déclaration avant de l'envoyer.`,
   generator: 'v0.app',
   icons: {
     icon: [

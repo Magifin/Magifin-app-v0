@@ -1,4 +1,6 @@
+import { COVERED_PEOPLE, COVERED_PLACES, NOT_COVERED_YET } from "@/lib/coverage"
 import { FREE_DOCUMENTS } from "@/lib/documents"
+import { LATEST_OFFICIAL_TAX_YEAR, PROVISIONAL_TAX_YEARS } from "@/lib/fiscal/tax-year"
 import { PRICES } from "@/lib/offers"
 
 export interface Question {
@@ -26,7 +28,7 @@ const WHO_SENDS: Question = {
 const IS_GUARANTEED: Question = {
   question: "Le résultat est-il garanti ?",
   answer:
-    "Non, c'est une estimation basée sur vos réponses. Le montant définitif est celui de votre avertissement-extrait de rôle.",
+    "Aucune simulation ne peut garantir un montant. Magifin calcule votre impôt avec les règles fiscales officielles, à partir de vos réponses. Ensuite, c'est toujours le SPF Finances qui vérifie votre déclaration et fixe le montant définitif, dans votre avertissement-extrait de rôle.",
 }
 
 /** The questions on the home page */
@@ -56,7 +58,7 @@ export const FAQ: { title: string; items: Question[] }[] = [
       {
         question: "À qui s'adresse Magifin ?",
         answer:
-          "Aux personnes qui habitent en Wallonie : salariés, indépendants, pensionnés et étudiants, seuls ou en couple. Le calcul pour Bruxelles et la Flandre n'est pas encore disponible.",
+          `Aux personnes qui habitent ${COVERED_PLACES} : ${COVERED_PEOPLE}, seuls ou en couple. ${NOT_COVERED_YET}`.trim(),
       },
       {
         question: "De quoi ai-je besoin ?",
@@ -82,18 +84,18 @@ export const FAQ: { title: string; items: Question[] }[] = [
       {
         question: "Pourquoi mon résultat est-il différent de celui de MyMinfin ?",
         answer:
-          "Le plus souvent, un montant manque ou n'est pas le même des deux côtés. Comparez vos réponses avec votre déclaration, ligne par ligne. Certaines situations rares ne sont pas encore prévues dans Magifin.",
+          "Magifin et MyMinfin suivent les mêmes règles officielles. Le plus souvent, un montant manque d'un côté ou n'est pas le même. Comparez vos réponses avec votre déclaration, ligne par ligne. Quelques situations rares ne sont pas encore prévues dans Magifin.",
       },
       {
-        question: "Déclaration 2026 : de quels revenus s'agit-il ?",
+        question: `Déclaration ${LATEST_OFFICIAL_TAX_YEAR} : de quels revenus s'agit-il ?`,
         answer:
-          "Des revenus de 2025. En Belgique, la déclaration d'une année porte toujours sur les revenus de l'année d'avant.",
+          `Des revenus de ${LATEST_OFFICIAL_TAX_YEAR - 1}. En Belgique, la déclaration d'une année porte toujours sur les revenus de l'année d'avant.`,
       },
-      {
-        question: "Puis-je déjà préparer la déclaration 2027 ?",
+      ...PROVISIONAL_TAX_YEARS.map((year) => ({
+        question: `Puis-je déjà préparer la déclaration ${year} ?`,
         answer:
           "Oui, pour avoir une première idée. Le résultat est provisoire, car toutes les règles ne sont pas encore officielles.",
-      },
+      })),
     ],
   },
   {

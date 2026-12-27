@@ -82,7 +82,7 @@ export function Footer() {
         </div>
 
         <div className="mt-12 border-t border-border/50 pt-8 text-center text-sm text-muted-foreground">
-          {"© 2026 Magifin. Tous droits réservés."}
+          © {new Date().getFullYear()} Magifin. Tous droits réservés.
         </div>
       </div>
     </footer>
