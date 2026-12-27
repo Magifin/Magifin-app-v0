@@ -12,6 +12,7 @@ import type { NeededDocument } from "@/lib/dashboard-items"
 import { getDefaultTaxYear } from "@/lib/fiscal/tax-year"
 import { buildImportUrl, buildResumeUrl, type FolderTab } from "@/lib/resume-url"
 import { useDocuments, type UserDocuments } from "@/lib/use-documents"
+import { cn } from "@/lib/utils"
 import type { ChangeAnswers, WizardAnswers } from "@/lib/wizard/answers"
 
 interface DocumentsTabProps {
@@ -75,21 +76,21 @@ export function DocumentsTab({ answers, documents, simulationId, onChangeAnswers
       )}
 
       <section>
-        <h2 className="font-[family-name:var(--font-heading)] text-lg font-bold text-foreground">
-          {importedYear ? "Vos documents" : "Fiches et attestations à réunir"}
+        <h2
+          className={cn(
+            importedYear
+              ? "sr-only"
+              : "mb-3 font-[family-name:var(--font-heading)] text-lg font-bold text-foreground",
+          )}
+        >
+          {importedYear ? "Documents de cette déclaration" : "Fiches et attestations à réunir"}
         </h2>
-        {hasRows && (
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            Gardez ces papiers : ils prouvent les montants de votre déclaration. Vous voyez aussi d&apos;où vient
-            chaque montant.
-          </p>
-        )}
         {!hasRows ? (
-          <p className="mt-2 text-sm text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             Aucun document n&apos;est nécessaire selon vos réponses.
           </p>
         ) : (
-          <ul className="mt-3 divide-y divide-border border-y border-border">
+          <ul className={cn("divide-y divide-border border-b border-border", !importedYear && "border-t")}>
             {importedYear && (
               <PaperRow ids={taxReturnIds} files={files} name="Déclaration MyMinfin" text={`Déclaration ${importedYear}`}>
                 <DocumentStatus
