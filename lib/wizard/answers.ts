@@ -153,6 +153,9 @@ export function needsLoanAmount(answers: WizardAnswers): boolean {
   )
 }
 
+/** Saves a change of the answers. Fails with a message that can be shown. */
+export type ChangeAnswers = (change: (answers: WizardAnswers) => WizardAnswers) => Promise<void>
+
 export type MortgageInsuranceCategory = "solde_restant_du" | "other" | null
 
 // === Step definitions ===

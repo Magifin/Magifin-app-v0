@@ -13,9 +13,12 @@ export const DOCUMENT_CATEGORIES: { value: DocumentCategory; label: string }[] =
   { value: "other", label: "Autres documents" },
 ]
 
-/** The storage refuses anything else too: scripts/006_user_database.sql and 007 */
+/** The storage refuses anything else too: scripts 006, 007 and 009 */
 const MAX_SIZE = 10 * 1024 * 1024
-export const MAX_DOCUMENTS = 100
+const MAX_DOCUMENTS = 100
+export const FREE_DOCUMENTS = 2
+/** How many files an account can keep. One unlocked declaration is enough for the higher number. */
+export const maxDocuments = (unlockedYears: number[]) => (unlockedYears.length > 0 ? MAX_DOCUMENTS : FREE_DOCUMENTS)
 const FILE_TYPES: Record<string, string> = {
   pdf: "application/pdf",
   jpg: "image/jpeg",

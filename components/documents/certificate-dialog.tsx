@@ -3,22 +3,22 @@
 import { useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { AlertCircle, CheckCircle2, ExternalLink, Loader2, ShieldCheck } from "lucide-react"
+import { AlertCircle, CheckCircle2, ExternalLink, FileCheck2, Loader2, ShieldCheck } from "lucide-react"
 import { PdfDropzone } from "@/components/documents/pdf-dropzone"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { AmountInput } from "@/components/wizard/amount-input"
 import { formatAmount } from "@/lib/amount"
 import type { DocumentCategory } from "@/lib/documents"
+import { PRICES, buildOffersUrl } from "@/lib/offers"
 import { MYMINFIN_URL } from "@/lib/myminfin"
 import { getIncompleteItems } from "@/lib/optimisations"
 import { requestJson } from "@/lib/request-json"
-import { buildFolderUrl, buildImportUrl, buildResumeUrl } from "@/lib/resume-url"
-import type { Simulation } from "@/lib/supabase/types"
+import { buildFolderUrl } from "@/lib/resume-url"
 import { handOverTaxReturn } from "@/lib/tax-form/hand-over"
 import { readCertificateFile, TaxReturnError } from "@/lib/tax-form/read-pdf"
-import { wizardStore } from "@/lib/wizard-store"
-import { isCouple, withDefaultAnswers } from "@/lib/wizard/answers"
+import { useUnlockedYears } from "@/lib/use-unlocked-years"
+import { isCouple, type ChangeAnswers, type WizardAnswers } from "@/lib/wizard/answers"
 import {
   addCertificate,
   certificateStep,
@@ -80,18 +80,46 @@ const Warning = ({ children }: { children: React.ReactNode }) => (
 )
 
 interface CertificateDialogProps {
-  simulation: Simulation
+  answers: WizardAnswers
+  taxYear: number
+  /** Missing for a draft that was never saved */
+  simulationId?: string
+  /** Where a tax return continues */
+  importUrl: string
+  /** Inside the questionnaire, the person continues there instead of going to the results */
+  isInQuestionnaire?: boolean
   onClose: () => void
-  onSaved: (simulation: Simulation) => void
+  /** Adds the checked amounts. Fails with a message that can be shown. */
+  onApply: ChangeAnswers
+  onOpenStep: (stepId: string) => void
   /** Keeps a copy of the file in the user's documents */
   onKeep: (file: File, category: DocumentCategory, year: number | null) => Promise<void>
+}
+
+/** What the server says about a certificate without an unlocked declaration */
+interface LockedCertificate {
+  isLocked: true
+  name: string
+  /** What the certificate is about */
+  mainId: Certificate["mainId"]
+  year: number | null
 }
 
 /**
  * Reads one tax certificate, shows its amounts, and adds them to the simulation after a check.
  * A tax return continues on its own page, which has more to check.
  */
-export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: CertificateDialogProps) {
+export function CertificateDialog({
+  answers,
+  taxYear,
+  simulationId,
+  importUrl,
+  isInQuestionnaire = false,
+  onClose,
+  onApply,
+  onOpenStep,
+  onKeep,
+}: CertificateDialogProps) {
   const router = useRouter()
   const [file, setFile] = useState<File | null>(null)
   /** Amounts that were not found, or not read with certainty */
@@ -100,14 +128,16 @@ export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: Cert
   const [isLeaving, setIsLeaving] = useState(false)
   const [isKept, setIsKept] = useState(false)
   const [certificate, setCertificate] = useState<Certificate | null>(null)
+  const [locked, setLocked] = useState<LockedCertificate | null>(null)
   const [owner, setOwner] = useState<CertificateOwner | null>(null)
   const [chosenMode, setChosenMode] = useState<CertificateMode | null>(null)
   const [isBusy, setIsBusy] = useState(false)
   const [isSaved, setIsSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const answers = withDefaultAnswers(simulation.wizard_answers)
-  const incomeYear = simulation.tax_year - 1
+  const unlockedYears = useUnlockedYears()
+  const isFree = unlockedYears !== null && !unlockedYears.includes(taxYear)
+  const incomeYear = taxYear - 1
   const couple = isCouple(answers)
 
   const run = async (action: () => Promise<void>, fallback: string) => {
@@ -131,11 +161,15 @@ export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: Cert
       if (!reading) {
         setIsLeaving(true)
         handOverTaxReturn(chosen)
-        router.push(buildImportUrl(simulation.id, "documents"))
+        router.push(importUrl)
         return
       }
       const { content, isScan: isImage } = reading
-      const read = await requestJson<Certificate>("/api/certificate", "POST", content)
+      const read = await requestJson<Certificate | LockedCertificate>("/api/certificate", "POST", {
+        ...content,
+        filingYear: taxYear,
+      })
+      if ("isLocked" in read) return setLocked(read)
       setCertificate(read)
       setToComplete(new Set(read.amounts.filter((amount) => amount.value === null).map((amount) => amount.id)))
       setIsScan(isImage)
@@ -156,18 +190,8 @@ export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: Cert
       if (certificate.amounts.every((amount) => amount.value === null)) {
         throw new Error("Indiquez au moins un montant. Vous le trouvez sur votre document.")
       }
-      const { simulation: saved } = await requestJson<{ simulation: Simulation }>("/api/simulations/save", "POST", {
-        simulation_id: simulation.id,
-        saved_at: simulation.updated_at,
-        wizard_answers: { ...addCertificate(answers, certificate.amounts, owner, mode), taxYear: simulation.tax_year },
-      })
-      // The same simulation can be open in the questionnaire: it continues from the new version
-      wizardStore.hydrate()
-      if (wizardStore.getSnapshot().editingSimulationId === saved.id && !wizardStore.hasUnsavedChanges()) {
-        wizardStore.editSimulation({ id: saved.id, savedAt: saved.updated_at, answers: saved.wizard_answers })
-      }
+      await onApply((current) => addCertificate(current, certificate.amounts, owner, mode))
       setIsSaved(true)
-      onSaved(saved)
     }, "Les montants n'ont pas pu être enregistrés.")
 
   const keep = () =>
@@ -231,7 +255,7 @@ export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: Cert
     )
   }
 
-  const incomplete = isSaved ? getIncompleteItems(simulation.wizard_answers) : []
+  const incomplete = isSaved && !isInQuestionnaire ? getIncompleteItems(answers) : []
 
   const failure = error && (
     <p role="alert" className="text-sm text-destructive">
@@ -250,7 +274,8 @@ export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: Cert
                 Montants ajoutés
               </DialogTitle>
               <DialogDescription>
-                Votre simulation est recalculée. L&apos;administration peut demander ce document pendant 7 ans.
+                {isInQuestionnaire ? "Ils sont dans vos réponses." : "Votre simulation est recalculée."}{" "}
+                L&apos;administration peut demander ce document pendant 7 ans.
               </DialogDescription>
             </DialogHeader>
             {isKept ? (
@@ -270,9 +295,9 @@ export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: Cert
                 <ul className="mt-2 space-y-1">
                   {incomplete.map((item) => (
                     <li key={item.id}>
-                      <Link href={buildResumeUrl(item.stepId, simulation.id)} className={LINK}>
+                      <button type="button" onClick={() => onOpenStep(item.stepId)} className={LINK}>
                         {item.label}
-                      </Link>
+                      </button>
                     </li>
                   ))}
                 </ul>
@@ -288,8 +313,45 @@ export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: Cert
               >
                 Ajouter une autre fiche
               </Button>
+              {isInQuestionnaire || !simulationId ? (
+                <Button onClick={onClose}>Continuer</Button>
+              ) : (
+                <Button asChild>
+                  <Link href={buildFolderUrl(simulationId)}>Voir mes résultats</Link>
+                </Button>
+              )}
+            </DialogFooter>
+          </>
+        ) : locked ? (
+          <>
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <FileCheck2 className="h-5 w-5 text-accent" />
+                Votre document est reconnu
+              </DialogTitle>
+              <DialogDescription className="text-foreground">
+                {locked.name}
+                {locked.year ? `, revenus de ${locked.year}` : ""}.
+              </DialogDescription>
+            </DialogHeader>
+            <p className="text-sm leading-relaxed text-foreground">
+              Avec votre déclaration {taxYear} débloquée, Magifin remplit les montants de vos fiches à votre place. Vous
+              pouvez aussi les recopier vous-même, gratuitement.
+            </p>
+            <DialogFooter>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  onClose()
+                  onOpenStep(certificateStep(locked.mainId))
+                }}
+              >
+                Recopier les montants moi-même
+              </Button>
               <Button asChild>
-                <Link href={buildFolderUrl(simulation.id)}>Voir mes résultats</Link>
+                <Link href={buildOffersUrl({ simulationId, tab: "documents", taxYear, offer: "declaration" })}>
+                  Débloquer pour {PRICES.declaration}&nbsp;€
+                </Link>
               </Button>
             </DialogFooter>
           </>
@@ -302,13 +364,19 @@ export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: Cert
                 (281.11), mutuelle (281.12), chômage (281.13), indemnités, dirigeant (281.20) ou épargne pension (281.60).
               </DialogDescription>
             </DialogHeader>
+            {isFree && (
+              <p className="text-sm text-foreground">
+                Votre déclaration MyMinfin est lue gratuitement. La lecture des fiches est comprise avec la déclaration{" "}
+                {taxYear} débloquée.
+              </p>
+            )}
             <PdfDropzone label="Votre déclaration ou votre fiche annuelle" isReading={isBusy || isLeaving} onFile={read} withPhotos />
             {failure}
             {error && (
               <p className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
-                <Link href={buildResumeUrl("revenu", simulation.id)} className={LINK}>
+                <button type="button" onClick={() => onOpenStep("revenu")} className={LINK}>
                   Indiquer les montants moi-même
-                </Link>
+                </button>
               </p>
             )}
             <p className="flex items-start gap-2 text-sm text-muted-foreground">
@@ -342,8 +410,7 @@ export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: Cert
 
             {certificate.year !== null && certificate.year !== incomeYear && (
               <Warning>
-                Cette fiche concerne {certificate.year}. Votre simulation « {simulation.name} » concerne les revenus de{" "}
-                {incomeYear}.
+                Cette fiche concerne {certificate.year}. Votre déclaration {taxYear} concerne les revenus de {incomeYear}.
               </Warning>
             )}
             {certificate.year === null && (
@@ -406,9 +473,13 @@ export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: Cert
             )}
             <p className="text-xs text-muted-foreground">
               Un autre montant sur votre fiche ?{" "}
-              <Link href={buildResumeUrl(certificateStep(certificate), simulation.id)} className={cn(LINK, "text-xs")}>
+              <button
+                type="button"
+                onClick={() => onOpenStep(certificateStep(certificate.mainId))}
+                className={cn(LINK, "text-xs")}
+              >
                 Ouvrir le questionnaire
-              </Link>
+              </button>
             </p>
 
             {mode === "replace" && certificate.amounts.some((amount) => amount.id === "taxWithheld" && amount.value !== null) && (

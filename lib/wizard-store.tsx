@@ -139,6 +139,13 @@ function createWizardStore() {
     emit()
   }
 
+  /** Several answers at once, for example from a document that was read and checked */
+  const changeAnswers = (change: (answers: WizardAnswers) => WizardAnswers) => {
+    state = { ...state, answers: change(state.answers), resultSeen: false }
+    persist()
+    emit()
+  }
+
   const goToStep = (stepId: string) => {
     state = { ...state, currentStepId: stepId }
     persist()
@@ -286,6 +293,7 @@ function createWizardStore() {
     editSimulation,
     followSaved,
     setAnswer,
+    changeAnswers,
     goToStep,
     markStepComplete,
     setCompletedStepIds,

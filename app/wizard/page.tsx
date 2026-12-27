@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { WizardProgress } from "@/components/wizard/wizard-progress"
 import { AccountDropdown } from "@/components/account-dropdown"
 import { ShowInMenu } from "@/components/dashboard/show-in-menu"
+import { AddDocumentLink } from "@/components/documents/add-document-link"
 import { ImportCard, ImportLink } from "@/components/import/import-card"
 import { SaveConflict } from "@/components/results/save-conflict"
 import { SaveSimulationDialog } from "@/components/results/save-simulation-dialog"
@@ -561,7 +562,19 @@ function WizardContent() {
           </p>
         )}
         <div className="flex-1">
-          {currentStepId !== "taxYear" && <ImportLink href={buildImportUrl()} />}
+          {currentStepId !== "taxYear" && (
+            <div className="mb-8 divide-y divide-accent/30 overflow-hidden rounded-xl border border-accent/40 bg-accent/5">
+              <ImportLink href={buildImportUrl()} />
+              {authUser && answers.taxYear !== null && (
+                <AddDocumentLink
+                  stepId={currentStepId}
+                  answers={answers}
+                  taxYear={answers.taxYear}
+                  simulationId={editingSimulationId ?? undefined}
+                />
+              )}
+            </div>
+          )}
           {renderStep()}
         </div>
 

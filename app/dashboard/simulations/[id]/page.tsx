@@ -15,10 +15,10 @@ import { Button } from "@/components/ui/button"
 import { EditAnswers } from "@/components/results/edit-answers"
 import { FolderTabs } from "@/components/folder/folder-tabs"
 import { formatMoney } from "@/lib/formatMoney"
-import { applyAmounts, type EditAmount } from "@/lib/answer-edit"
+import { changeSimulation } from "@/lib/change-simulation"
 import { mapWizardAnswers } from "@/lib/fiscal/belgium/household/from-wizard"
 import { setOpenSimulation } from "@/lib/open-simulation"
-import { LAST_VIEWED_KEY, withDefaultAnswers, wizardStore } from "@/lib/wizard-store"
+import { LAST_VIEWED_KEY, withDefaultAnswers, type ChangeAnswers } from "@/lib/wizard-store"
 import { buildResumeUrl } from "@/lib/resume-url"
 import { useAuth } from "@/lib/auth-context"
 import { cn } from "@/lib/utils"
@@ -30,7 +30,7 @@ import {
   DeleteSimulationDialog,
   RenameSimulationDialog,
 } from "@/components/dashboard/simulation-dialogs"
-import { RequestError, requestJson } from "@/lib/request-json"
+import { requestJson } from "@/lib/request-json"
 
 export default function SimulationDetailPage({
   params,
@@ -110,20 +110,9 @@ export default function SimulationDetailPage({
     }
   }
 
-  const editAmount: EditAmount = async (amountId, boxes) => {
+  const changeAnswers: ChangeAnswers = async (change) => {
     if (!simulation) return
-    let saved: Simulation
-    try {
-      ;({ simulation: saved } = await requestJson<{ simulation: Simulation }>("/api/simulations/save", "POST", {
-        simulation_id: id,
-        saved_at: simulation.updated_at,
-        wizard_answers: applyAmounts(withDefaultAnswers(simulation.wizard_answers), amountId, boxes),
-      }))
-    } catch (e) {
-      const isConflict = e instanceof RequestError && e.status === 409
-      throw isConflict ? new Error(`${e.message} Rechargez la page.`) : e
-    }
-    wizardStore.followSaved({ id, savedAt: saved.updated_at, answers: saved.wizard_answers })
+    const saved = await changeSimulation(simulation, change)
     setChangedHere(saved.wizard_answers)
     setSimulation(saved)
   }
@@ -250,7 +239,7 @@ export default function SimulationDetailPage({
           result={shown.result}
           report={shownReport}
           mapping={isUpdating ? mapWizardAnswers(shown.answers) : mapping}
-          onEditAmount={editAmount}
+          onChangeAnswers={changeAnswers}
         />
       ) : (
         <section className="rounded-2xl bg-card p-6 shadow-sm sm:p-10">

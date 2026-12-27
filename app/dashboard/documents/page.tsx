@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { ClipboardList, FileSearch, FileText, FileUp, Folder, Landmark, ShieldCheck } from "lucide-react"
 import { AdvantageHints } from "@/components/documents/advantage-hints"
 import { CertificateDialog } from "@/components/documents/certificate-dialog"
@@ -9,12 +10,15 @@ import { DocumentStatus } from "@/components/documents/document-status"
 import { MyFiles } from "@/components/documents/my-files"
 import { DashboardHeader } from "@/components/dashboard/header"
 import { Button } from "@/components/ui/button"
+import { changeSimulation } from "@/lib/change-simulation"
 import { getNeededDocuments, getProofs, type NeededDocument } from "@/lib/dashboard-items"
 import { getDefaultTaxYear } from "@/lib/fiscal/tax-year"
 import { formatDeclarationYear } from "@/lib/format-declaration-year"
 import { buildFolderUrl, buildImportUrl, buildResumeUrl } from "@/lib/resume-url"
 import { useCurrentSimulation } from "@/lib/use-current-simulation"
 import { useDocuments } from "@/lib/use-documents"
+import { useUnlockedYears } from "@/lib/use-unlocked-years"
+import { withDefaultAnswers } from "@/lib/wizard/answers"
 
 /** Useful for everyone, whatever the answers */
 const OFFICIAL_DOCUMENTS = [
@@ -72,6 +76,8 @@ const Row = ({ icon: Icon, name, text, children }: RowProps) => (
 export default function DocumentsPage() {
   const { simulation, loading, failed, update } = useCurrentSimulation()
   const files = useDocuments()
+  const unlockedYears = useUnlockedYears()
+  const router = useRouter()
   const [isReaderOpen, setIsReaderOpen] = useState(false)
   const documents = simulation ? getNeededDocuments(simulation.wizard_answers) : []
   const proofs = simulation ? getProofs(simulation.wizard_answers) : []
@@ -233,14 +239,23 @@ export default function DocumentsPage() {
       )}
 
       {!loading && (
-        <MyFiles files={files} incomeYear={simulation ? simulation.tax_year - 1 : getDefaultTaxYear() - 1} />
+        <MyFiles
+          files={files}
+          unlockedYears={unlockedYears}
+          taxYear={simulation?.tax_year ?? getDefaultTaxYear()}
+          simulationId={simulation?.id}
+        />
       )}
 
       {simulation && isReaderOpen && (
         <CertificateDialog
-          simulation={simulation}
+          answers={withDefaultAnswers(simulation.wizard_answers)}
+          taxYear={simulation.tax_year}
+          simulationId={simulation.id}
+          importUrl={buildImportUrl(simulation.id, "documents")}
           onClose={() => setIsReaderOpen(false)}
-          onSaved={update}
+          onApply={async (change) => update(await changeSimulation(simulation, change))}
+          onOpenStep={(stepId) => router.push(buildResumeUrl(stepId, simulation.id))}
           onKeep={files.add}
         />
       )}

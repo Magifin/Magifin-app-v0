@@ -1,18 +1,30 @@
+"use client"
+
+import { useState } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { ArrowRight } from "lucide-react"
+import { CertificateDialog } from "@/components/documents/certificate-dialog"
 import { DocumentStatus } from "@/components/documents/document-status"
 import { Button } from "@/components/ui/button"
 import type { NeededDocument } from "@/lib/dashboard-items"
+import { addDocument } from "@/lib/documents"
+import { getDefaultTaxYear } from "@/lib/fiscal/tax-year"
 import { buildImportUrl, buildResumeUrl, type FolderTab } from "@/lib/resume-url"
+import type { ChangeAnswers, WizardAnswers } from "@/lib/wizard/answers"
 
 interface DocumentsTabProps {
+  answers: WizardAnswers
   documents: NeededDocument[]
   simulationId: string
+  onChangeAnswers: ChangeAnswers
   onOpenTab: (tab: FolderTab) => void
 }
 
 /** The papers this declaration needs. The files themselves are kept on the page Documents. */
-export function DocumentsTab({ documents, simulationId, onOpenTab }: DocumentsTabProps) {
+export function DocumentsTab({ answers, documents, simulationId, onChangeAnswers, onOpenTab }: DocumentsTabProps) {
+  const router = useRouter()
+  const [isReaderOpen, setIsReaderOpen] = useState(false)
   return (
     <div className="space-y-8">
       <section className="flex flex-col items-start gap-4 rounded-2xl bg-accent/10 p-6 sm:flex-row sm:items-center sm:justify-between">
@@ -53,10 +65,20 @@ export function DocumentsTab({ documents, simulationId, onOpenTab }: DocumentsTa
                 </span>
                 <span className="flex flex-wrap items-center gap-3">
                   <DocumentStatus state={doc.state} />
+                  {doc.isReadable && doc.state !== "certificate" && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setIsReaderOpen(true)}
+                      aria-label={`Ajouter la fiche : ${doc.name}`}
+                    >
+                      Ajouter la fiche
+                    </Button>
+                  )}
                   {doc.state === "missing" && (
                     <Button variant="outline" size="sm" asChild>
-                      <Link href={buildResumeUrl(doc.stepId, simulationId)} aria-label={`Ajouter : ${doc.name}`}>
-                        Ajouter
+                      <Link href={buildResumeUrl(doc.stepId, simulationId)} aria-label={`Saisir le montant : ${doc.name}`}>
+                        Saisir le montant
                       </Link>
                     </Button>
                   )}
@@ -67,7 +89,7 @@ export function DocumentsTab({ documents, simulationId, onOpenTab }: DocumentsTa
         )}
         <div className="mt-5 flex flex-wrap justify-between gap-3">
           <Button variant="outline" asChild>
-            <Link href="/dashboard/documents">Ajouter une fiche ou un fichier</Link>
+            <Link href="/dashboard/documents">Voir tous mes documents</Link>
           </Button>
           <Button onClick={() => onOpenTab("remplir")}>
             Remplir ma déclaration
@@ -75,6 +97,19 @@ export function DocumentsTab({ documents, simulationId, onOpenTab }: DocumentsTa
           </Button>
         </div>
       </section>
+
+      {isReaderOpen && (
+        <CertificateDialog
+          answers={answers}
+          taxYear={answers.taxYear ?? getDefaultTaxYear()}
+          simulationId={simulationId}
+          importUrl={buildImportUrl(simulationId, "folder")}
+          onClose={() => setIsReaderOpen(false)}
+          onApply={onChangeAnswers}
+          onOpenStep={(stepId) => router.push(buildResumeUrl(stepId, simulationId))}
+          onKeep={async (...file) => void (await addDocument(...file))}
+        />
+      )}
     </div>
   )
 }
