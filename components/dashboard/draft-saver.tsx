@@ -3,7 +3,7 @@
 import { Fragment, createContext, useContext, useEffect, useState, type ReactNode } from "react"
 import { useAuth } from "@/lib/auth-context"
 import { isFinishedNewDraft, saveDraft } from "@/lib/save-draft"
-import { wizardStore } from "@/lib/wizard-store"
+import { isHiddenTab, wizardStore } from "@/lib/wizard-store"
 
 const SavingContext = createContext(false)
 
@@ -13,6 +13,7 @@ export const useIsSavingDraft = () => useContext(SavingContext)
 /**
  * Saves a simulation that was finished before signing in, whichever dashboard page opens first.
  * The page is then loaded again, so it shows this simulation. After a failure the banner stays.
+ * Only the tab on screen saves: several open tabs would each make their own copy.
  */
 export function DraftSaver({ children }: { children: ReactNode }) {
   const { user } = useAuth()
@@ -21,20 +22,27 @@ export function DraftSaver({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!user) return
-    wizardStore.hydrate()
-    if (!isFinishedNewDraft()) return
     let active = true
-    setSaving(true)
-    saveDraft()
-      .then((id) => {
-        if (active) setSavedId(id)
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (active) setSaving(false)
-      })
+    const save = () => {
+      if (isHiddenTab()) return
+      document.removeEventListener("visibilitychange", save)
+      wizardStore.hydrate()
+      if (!isFinishedNewDraft()) return
+      setSaving(true)
+      saveDraft()
+        .then((id) => {
+          if (active) setSavedId(id)
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (active) setSaving(false)
+        })
+    }
+    document.addEventListener("visibilitychange", save)
+    save()
     return () => {
       active = false
+      document.removeEventListener("visibilitychange", save)
     }
   }, [user])
 

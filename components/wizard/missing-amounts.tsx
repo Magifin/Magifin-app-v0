@@ -1,0 +1,47 @@
+"use client"
+
+import { createContext, useContext, type ReactNode } from "react"
+import { CircleAlert } from "lucide-react"
+import { amountOfIncompleteItem, type AmountId } from "@/lib/answer-edit"
+import { getIncompleteItems } from "@/lib/optimisations"
+import type { WizardAnswers } from "@/lib/wizard-store"
+
+export type Person = "you" | "partner"
+interface MissingAmount {
+  id: AmountId
+  /** Whose amount it is. Undefined: of anyone in the household. */
+  people?: Person[]
+}
+
+const MissingContext = createContext<MissingAmount[]>([])
+
+/** Shows, inside one question, which amounts the calculation still waits for. They clear as soon as they are filled in. */
+export function MissingAmounts({ answers, isShown, children }: { answers: WizardAnswers; isShown: boolean; children: ReactNode }) {
+  const missing = isShown
+    ? getIncompleteItems(answers).flatMap(({ id, missingFor }) => {
+        const amount = amountOfIncompleteItem(answers, id)
+        return amount ? [{ id: amount, people: missingFor }] : []
+      })
+    : []
+  return <MissingContext.Provider value={missing}>{children}</MissingContext.Provider>
+}
+
+export function useIsMissing() {
+  const missing = useContext(MissingContext)
+  return (id: AmountId, person?: Person) =>
+    missing.some((amount) => amount.id === id && (!person || !amount.people || amount.people.includes(person)))
+}
+
+/** The name of an amount, in orange with an icon while it is missing */
+export function AmountName({ id, children }: { id: AmountId; children: ReactNode }) {
+  if (!useIsMissing()(id)) return <>{children}</>
+  return (
+    <span className="inline-flex items-center gap-1.5 text-amber-800">
+      <CircleAlert className="h-4 w-4 shrink-0 text-amber-600" aria-hidden />
+      <span>
+        {children}
+        <span className="font-normal">, à compléter</span>
+      </span>
+    </span>
+  )
+}

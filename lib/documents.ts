@@ -56,7 +56,28 @@ export async function listDocuments(): Promise<StoredDocument[]> {
   return data as StoredDocument[]
 }
 
-export async function addDocument(file: File, category: DocumentCategory, year: number | null): Promise<StoredDocument> {
+/** The copy of this file that is already kept, so that it is not kept twice */
+export const findSameDocument = (
+  documents: StoredDocument[],
+  file: File,
+  category: DocumentCategory,
+  year: number | null,
+) =>
+  documents.find(
+    (other) =>
+      other.name === file.name.slice(-200) &&
+      other.size === file.size &&
+      other.category === category &&
+      other.tax_year === year,
+  )
+
+/** With an `id`, answers that already point to this document keep working */
+export async function addDocument(
+  file: File,
+  category: DocumentCategory,
+  year: number | null,
+  id?: string,
+): Promise<StoredDocument> {
   const problem = getFileProblem(file)
   if (problem) throw new Error(problem)
   const failure = new Error("Le fichier n'a pas été ajouté. Veuillez réessayer.")
@@ -80,7 +101,7 @@ export async function addDocument(file: File, category: DocumentCategory, year: 
 
   const { data, error } = await supabase
     .from("documents")
-    .insert({ category, tax_year: year, name: file.name.slice(-200), path, mime_type: mimeType, size: file.size })
+    .insert({ ...(id && { id }), category, tax_year: year, name: file.name.slice(-200), path, mime_type: mimeType, size: file.size })
     .select()
     .single()
   if (error) {

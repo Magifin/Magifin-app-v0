@@ -8,6 +8,8 @@ interface WizardProgressProps {
   steps: WizardStep[]
   currentStepId: string
   completedStepIds: string[]
+  /** Every question can be opened, because there is a result already */
+  isFree: boolean
   onStepClick: (stepId: string) => void
 }
 
@@ -15,17 +17,14 @@ export function WizardProgress({
   steps,
   currentStepId,
   completedStepIds,
+  isFree,
   onStepClick,
 }: WizardProgressProps) {
   const currentIndex = steps.findIndex((s) => s.id === currentStepId)
   const progress = ((currentIndex + 1) / steps.length) * 100
 
-  const isStepClickable = (stepId: string): boolean => {
-    // Can click completed steps or current step
-    if (completedStepIds.includes(stepId)) return true
-    if (stepId === currentStepId) return true
-    return false
-  }
+  const isStepClickable = (stepId: string) =>
+    isFree || completedStepIds.includes(stepId) || stepId === currentStepId
 
   return (
     <div className="mx-auto mt-5 w-full max-w-6xl px-4 sm:px-6">

@@ -35,7 +35,7 @@ const STEPS = [
 
 interface ChooseDocumentProps {
   onRead: (imported: ImportedAnswers, file: File) => void
-  /** A visitor can't keep a copy */
+  /** The copy of a visitor waits in this browser until there is an account */
   isSignedIn: boolean
   /** The document completes a simulation that already has answers */
   isStarted: boolean
@@ -122,7 +122,9 @@ export function ChooseDocument({ onRead, isSignedIn, isStarted, file }: ChooseDo
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
         La lecture se fait sur votre appareil. Seuls les montants et les cases cochées sont envoyés à Magifin, sans
         votre nom ni votre numéro national.
-        {isSignedIn && " Une fois les montants confirmés, le PDF est gardé dans votre espace privé."}
+        {isSignedIn
+          ? " Une fois les montants confirmés, le PDF est gardé dans votre espace privé."
+          : " Le PDF reste sur cet appareil. Si vous créez un compte dans les 24 heures, il rejoint votre espace privé."}
       </p>
 
       {!isStarted && (

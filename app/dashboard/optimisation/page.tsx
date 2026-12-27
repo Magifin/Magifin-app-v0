@@ -136,7 +136,7 @@ function OptimisationContent() {
               Pas encore compris dans ce calcul : {missingParts.join(" ; ")}.
             </p>
           )}
-          {report && <AdvantageOverview summary={report.summary} />}
+          {report && <AdvantageOverview summary={report.summary} taxYear={activeAnswers?.taxYear ?? 0} />}
           {report && activeAnswers && (
             <OpportunityList
               report={report}

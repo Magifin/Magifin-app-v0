@@ -234,7 +234,7 @@ export default function DocumentsPage() {
               <div className="flex flex-wrap gap-2">
                 <OpenFiles ids={taxReturnIds} files={files} />
                 <Button variant={isTaxReturnHere ? "outline" : "default"} size="sm" asChild>
-                  <Link href={simulation ? buildImportUrl(simulation.id, "documents") : "/import"}>
+                  <Link href={simulation ? buildImportUrl(simulation.id, "documents") : "/import?from=documents"}>
                     {isTaxReturnHere ? "Remplacer le PDF" : "Ajouter le PDF"}
                   </Link>
                 </Button>

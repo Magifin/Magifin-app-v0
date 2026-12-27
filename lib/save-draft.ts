@@ -1,4 +1,5 @@
 import { generateDefaultSimulationName } from "@/lib/generateDefaultSimulationName"
+import { moveWaitingFiles } from "@/lib/move-waiting-files"
 import { RequestError, requestJson } from "@/lib/request-json"
 import { wizardStore } from "@/lib/wizard-store"
 
@@ -8,6 +9,7 @@ export class SaveConflictError extends Error {}
 let running: Promise<string> | null = null
 
 async function send(name?: string): Promise<string> {
+  await moveWaitingFiles()
   const draft = wizardStore.getSnapshot()
   const { answers, editingSimulationId, savedAt } = draft
   let simulation: { id: string; updated_at: string }

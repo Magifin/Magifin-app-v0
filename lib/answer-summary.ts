@@ -57,6 +57,19 @@ function valueOf(field: PersonField, amount: number): string {
   return field.unit === "titres" ? formatAmount(amount) : euros(amount)
 }
 
+/** The household in a few words, to show whose result it is */
+export function describeSituation(answers: WizardAnswers): string[] {
+  const { taxYear, status, householdSituation, housingStatus } = answers
+  const children = hasChildren(answers) ? answers.children + answers.sharedChildren : 0
+  return [
+    taxYear && `Déclaration ${taxYear}`,
+    status && STATUS[status],
+    householdSituation && HOUSEHOLD[householdSituation],
+    children > 0 && `${children} enfant${children > 1 ? "s" : ""}`,
+    housingStatus && HOUSING[housingStatus],
+  ].filter((text) => typeof text === "string")
+}
+
 /**
  * Everything the calculation starts from, in the order of the questions. Someone who added a tax
  * return sees here which other amounts came with it. Answers that no longer count are left out.

@@ -3,7 +3,7 @@ import { hasChildren, receivedDividends, type WizardAnswers } from "@/lib/wizard
 import { computeHouseholdTax } from "./household/compute"
 import type { RuleBook } from "./household/rule-book"
 import type { HouseholdInput, PersonInput } from "./household/types"
-import type { Opportunity, OpportunityDetails } from "./report-types"
+import type { Opportunity, OpportunityDetails, PensionExample } from "./report-types"
 
 /*
  * Server only: these texts and amounts are what people pay for, so they must not be in the browser code.
@@ -15,6 +15,10 @@ export interface FullOpportunity extends Opportunity {
   details: OpportunityDetails
   /** Most it can bring. Null when the law sets no maximum in euros for this household. */
   max: number | null
+  /** Without a maximum: which part of the expense comes back */
+  rate?: number
+  /** Only for pension savings */
+  example?: Pick<PensionExample, "people" | "isTopUp" | "options">
 }
 
 export interface PaymentYear {
@@ -67,6 +71,7 @@ function toDeclare(answers: WizardAnswers, input: HouseholdInput, rule: RuleBook
         title: "Dons à des associations",
         when: "now",
         max: null,
+        rate: gain / 100,
         details: {
           gain: `${euros(gain)} pour 100 € de dons`,
           why: `Vos dons réduisent votre impôt dès ${rule("donation_min")} € par association et par an. Les petits dons mensuels comptent aussi.`,
@@ -87,6 +92,7 @@ function toDeclare(answers: WizardAnswers, input: HouseholdInput, rule: RuleBook
         title: "Garderie, stages et camps de vos enfants",
         when: "now",
         max: null,
+        rate: gain / (days * rule("childcare_day_max")),
         details: {
           gain: `Jusqu'à ${euros(gain)} pour ${days} jours de garde`,
           why: `La crèche n'est pas la seule à compter : la garderie de l'école, les stages et les camps aussi, si l'organisme est agréé. Maximum ${euros(rule("childcare_day_max"))} par jour et par enfant de moins de 14 ans.`,
@@ -130,6 +136,7 @@ function toDeclare(answers: WizardAnswers, input: HouseholdInput, rule: RuleBook
         title: "Isolation de votre toit",
         when: "now",
         max: null,
+        rate: gain / invoice,
         details: {
           gain: `${euros(gain)} pour une facture de ${euros(invoice)}`,
           why: `${Math.round(rule("roof_insulation_rate") * 100)} % de la facture, avec un maximum de ${euros(rule("roof_insulation_max"))} par habitation. Le logement doit être occupé depuis au moins 5 ans.`,
@@ -141,6 +148,17 @@ function toDeclare(answers: WizardAnswers, input: HouseholdInput, rule: RuleBook
     }
   }
   return found
+}
+
+/** What it brings to save a part, or everything that counts */
+function pensionOptions(input: HouseholdInput, rule: RuleBook, max: number): PensionExample["options"] {
+  const saved = ({ people }: HouseholdInput) => people.reduce((total, p) => total + (p.pensionSavings ?? 0), 0)
+  return [...[300, 600, 900].filter((amount) => amount < max), max]
+    .map((perPerson) => {
+      const { filled, gain } = fillUp(input, rule, "pensionSavings", perPerson)
+      return { perPerson, paid: saved(filled) - saved(input), gain }
+    })
+    .filter(({ gain }) => gain >= 1)
 }
 
 /** Advantages that need a payment before the end of the year */
@@ -164,6 +182,7 @@ function toPay(answers: WizardAnswers, input: HouseholdInput, year: PaymentYear)
         title: used ? "Épargne pension à compléter" : "Épargne pension",
         when: "later",
         max: pension.gain,
+        example: { people: pension.people, isTopUp: used, options: pensionOptions(household, rule, max) },
         isPartner: true,
         details: {
           gain: `Jusqu'à ${euros(pension.gain)} par an`,

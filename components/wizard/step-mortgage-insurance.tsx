@@ -5,6 +5,7 @@ import { ShieldCheck, XCircle, ExternalLink, Check } from "lucide-react"
 import { MagiHint } from "@/components/wizard/magi-hint"
 import { Label } from "@/components/ui/label"
 import { AmountInput } from "@/components/wizard/amount-input"
+import { AmountName, useIsMissing } from "@/components/wizard/missing-amounts"
 import { Checkbox } from "@/components/ui/checkbox"
 import type { YesNo, MortgageInsuranceCategory } from "@/lib/wizard-store"
 import { track } from "@/lib/track"
@@ -33,6 +34,7 @@ export function StepMortgageInsurance({
   onAnnualPremiumChange,
   onLinkedToLoanChange,
 }: StepMortgageInsuranceProps) {
+  const isMissing = useIsMissing()
   const handleChange = (newValue: YesNo) => {
     onChange(newValue)
     if (newValue === "Non") {
@@ -189,12 +191,13 @@ export function StepMortgageInsurance({
                   htmlFor="annualPremium"
                   className="mb-2 block text-sm font-medium text-foreground"
                 >
-                  {"Montant annuel payé"}
+                  <AmountName id="mortgageInsuranceAnnualPremium">Montant annuel payé</AmountName>
                 </Label>
                 <AmountInput
                   id="annualPremium"
                   value={annualPremium}
                   onChange={(v) => onAnnualPremiumChange(v ?? null)}
+                  isMissing={isMissing("mortgageInsuranceAnnualPremium")}
                 />
               </div>
 

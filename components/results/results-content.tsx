@@ -4,23 +4,29 @@ import { useCallback, useEffect, useState, type ReactNode } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { ArrowRight, Edit3 } from "lucide-react"
-import { AdvantageOverview } from "@/components/results/advantage-overview"
-import { EditAnswers } from "@/components/results/edit-answers"
+import { AnswerList } from "@/components/results/answer-list"
+import { AnswerLinks, EditAnswers } from "@/components/results/edit-answers"
 import { PartnerButton } from "@/components/results/partner-button"
+import { PensionExample } from "@/components/results/pension-example"
 import { ResultAmount } from "@/components/results/result-amount"
 import { SaveConflict } from "@/components/results/save-conflict"
 import { PartnerTag } from "@/components/results/tag"
-import { BalanceAmount, KeyNumbers } from "@/components/results/tax-breakdown"
-import { AccountButtons, VisitorTeaser } from "@/components/results/visitor-teaser"
+import { BalanceAmount, TaxPicture } from "@/components/results/tax-breakdown"
+import {
+  LockedAdvantages,
+  NextStages,
+  VisitorAdvantages,
+} from "@/components/results/visitor-advantages"
 import { Button } from "@/components/ui/button"
 import { Fold } from "@/components/ui/fold"
 import { useAuth } from "@/lib/auth-context"
+import { describeSituation } from "@/lib/answer-summary"
 import type { WizardMapping } from "@/lib/fiscal/belgium/household/from-wizard"
-import { LOGIN_URL, SIGN_UP_URL } from "@/lib/offers"
+import { LOGIN_URL } from "@/lib/offers"
 import { buildFolderUrl, buildResumeUrl } from "@/lib/resume-url"
 import { SaveConflictError, saveDraft } from "@/lib/save-draft"
-import { track } from "@/lib/track"
 import { useTaxResult } from "@/lib/use-tax-result"
+import { getFirstOpenStepId } from "@/lib/wizard/open-questions"
 import { LAST_VIEWED_KEY, getLastCompletedStepId, useWizard, wizardStore } from "@/lib/wizard-store"
 
 const Loading = ({ text }: { text: string }) => (
@@ -33,7 +39,7 @@ const Loading = ({ text }: { text: string }) => (
 function Header({ isVisitor, editUrl }: { isVisitor: boolean; editUrl: string }) {
   return (
     <header className="border-b border-border/50 px-4 py-4 sm:px-6">
-      <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-x-4 gap-y-3">
+      <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <Link href="/" className="flex items-center gap-2 transition-opacity hover:opacity-80">
           <span className="font-[family-name:var(--font-heading)] text-lg font-bold tracking-tight text-foreground">
             Magifin
@@ -168,49 +174,70 @@ export function ResultsContent() {
   } else if (linkedId || isSignedIn || authLoading || !result || !report) {
     content = <Loading text={isSignedIn || linkedId ? "Votre dossier s'ouvre..." : "Calcul en cours..."} />
   } else {
+    const { pensionExample } = report
     content = (
       <>
-        <div className="mb-14 flex flex-col items-center">
-          <ResultAmount answers={answers} result={result} mapping={mapping} isHero />
-          <Button size="lg" className="mt-8 h-12 px-8 text-base" asChild onClick={() => track("click_create_space")}>
-            <Link href={SIGN_UP_URL}>
-              Créer mon espace Magifin
-              <ArrowRight className="ml-2 h-4 w-4" />
-            </Link>
-          </Button>
-          <p className="mt-2 text-xs text-muted-foreground">Gratuit · Sans engagement · 5 minutes</p>
+        {/* One line across the page, however many details there are */}
+        <p className="text-sm text-muted-foreground">
+          <span className="sr-only">Votre situation : </span>
+          {describeSituation(answers).join(" · ")}
+        </p>
+        <div className="grid items-start gap-8 pb-4 lg:grid-cols-2 lg:gap-12">
+          <ResultAmount
+            answers={answers}
+            result={result}
+            mapping={mapping}
+            completedStepIds={completedStepIds}
+            toCheck={report.summary.now.count}
+            isHero
+          />
+          <VisitorAdvantages report={report} taxYear={taxYear} />
         </div>
-        <AdvantageOverview summary={report.summary} />
-        <VisitorTeaser summary={report.summary} taxYear={taxYear} />
-        <EditAnswers answers={answers} />
-        <section className="rounded-2xl border border-border bg-card px-6 shadow-sm">
+        {pensionExample && (
+          <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
+            <PensionExample example={pensionExample} />
+            <LockedAdvantages report={report} taxYear={taxYear} />
+          </div>
+        )}
+        <NextStages report={report} taxYear={taxYear} />
+        <section className="divide-y divide-border rounded-2xl border border-border bg-card px-6 shadow-sm">
           <Fold
-            title="Voir le calcul de mon impôt"
+            title="Le calcul de votre impôt"
             aside={<BalanceAmount balance={result.refundOrBalance} />}
+            defaultOpen
           >
             <div className="space-y-5 pb-6">
-              <KeyNumbers result={result} summary={report.summary} />
+              <TaxPicture result={result} summary={report.summary} />
               <p className="text-sm text-muted-foreground">
                 Le détail, étape par étape, est dans votre compte gratuit.
               </p>
-              <AccountButtons label="Voir le détail" />
+            </div>
+          </Fold>
+          <Fold title="Voir toutes les réponses utilisées">
+            <AnswerList answers={answers} />
+          </Fold>
+          <Fold title="Modifier mes réponses">
+            <div className="pb-6">
+              <AnswerLinks answers={answers} />
             </div>
           </Fold>
         </section>
-        <section className="flex flex-col items-start gap-4 rounded-2xl border border-border bg-card p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-          <div className="max-w-md">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <h2 className="font-[family-name:var(--font-heading)] font-bold text-card-foreground">
-                Certaines assurances réduisent aussi votre impôt
-              </h2>
-              <PartnerTag />
+        {!pensionExample && (
+          <section className="flex flex-col items-start gap-4 rounded-2xl border border-border bg-card p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+            <div className="max-w-md">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <h2 className="font-[family-name:var(--font-heading)] font-bold text-card-foreground">
+                  Certaines assurances réduisent aussi votre impôt
+                </h2>
+                <PartnerTag />
+              </div>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                Assurances Maron, partenaire de Magifin, vous présente les produits.
+              </p>
             </div>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              L&apos;épargne pension, par exemple. Assurances Maron, partenaire de Magifin, vous présente les produits.
-            </p>
-          </div>
-          <PartnerButton source="first_result" />
-        </section>
+            <PartnerButton source="first_result" />
+          </section>
+        )}
       </>
     )
   }
@@ -221,10 +248,14 @@ export function ResultsContent() {
       {!user && (
         <Header
           isVisitor={!authLoading}
-          editUrl={buildResumeUrl(getLastCompletedStepId(completedStepIds, answers) ?? undefined)}
+          editUrl={buildResumeUrl(
+            getFirstOpenStepId(answers, completedStepIds) ??
+              getLastCompletedStepId(completedStepIds, answers) ??
+              undefined,
+          )}
         />
       )}
-      <main className="mx-auto w-full max-w-4xl flex-1 space-y-6 px-6 py-12 sm:py-16">
+      <main className="mx-auto w-full max-w-5xl flex-1 space-y-6 px-4 py-10 sm:px-6 sm:py-14">
         {content}
         {(error || isUnfinished) && !linkedId && !isEmpty && <EditAnswers answers={answers} />}
         <p className="mx-auto max-w-lg pt-6 text-center text-xs leading-relaxed text-muted-foreground">

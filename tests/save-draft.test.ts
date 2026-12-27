@@ -26,6 +26,34 @@ describe("saving a simulation", () => {
     })
   })
 
+  it("leaves a visitor's PDF alone when another open tab hears that they signed in", async () => {
+    const eraseWaitingFiles = vi.fn(async () => {})
+    vi.doMock("@/lib/waiting-files", () => ({ eraseWaitingFiles }))
+    const { store } = await load() // This tab knows nothing of the PDF added in the other one
+    store.setUser("someone")
+    expect(eraseWaitingFiles).toHaveBeenCalledExactlyOnceWith([])
+    vi.doUnmock("@/lib/waiting-files")
+  })
+
+  it("lets a forgotten tab take over the draft of the tab on screen, instead of saving its own", async () => {
+    const tab = { visibilityState: "visible" }
+    vi.stubGlobal("document", tab)
+    const { store } = await load()
+    store.setUser(null)
+    store.setAnswer("annualGrossIncome", 1)
+
+    // Another tab writes a newer draft, and signs in
+    const newer = { ...store.getSnapshot(), answers: { ...store.getSnapshot().answers, annualGrossIncome: 2 } }
+    localStorage.setItem("magifin_wizard_v1", JSON.stringify(newer))
+    tab.visibilityState = "hidden"
+    store.setUser("someone")
+    expect(store.hasUnsavedChanges()).toBe(false)
+
+    tab.visibilityState = "visible"
+    store.hydrate()
+    expect(store.getSnapshot().answers.annualGrossIncome).toBe(2)
+  })
+
   it("sends the version the changes start from, and then continues from the new one", async () => {
     const { store, saveDraft } = await load()
     store.editSimulation({ id: "s1", savedAt: "v1", answers: { annualGrossIncome: 1 } })
@@ -99,5 +127,37 @@ describe("saving a simulation", () => {
     server.mockImplementationOnce(answer)
     await expect(saveDraft()).rejects.toThrow(message)
     expect(store.hasUnsavedChanges()).toBe(true)
+  })
+
+  it("moves the documents of a visitor to the account, also when the first time fails", async () => {
+    const file = new File(["%PDF"], "declaration.pdf")
+    const waiting = [{ id: "waiting-1", file, category: "official", year: 2025, addedAt: Date.now() }]
+    const removed: string[] = []
+    vi.doMock("@/lib/waiting-files", () => ({
+      listWaitingFiles: async () => waiting,
+      removeWaitingFile: async (id: string) => void removed.push(id),
+      eraseWaitingFiles: async () => {},
+    }))
+    const addDocument = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue({ id: "waiting-1" })
+    vi.doMock("@/lib/documents", () => ({ addDocument, findSameDocument: () => undefined, listDocuments: async () => [] }))
+    const { store, saveDraft } = await load()
+    store.changeAnswers((answers) => ({ ...answers, keptDocuments: { taxReturn: ["waiting-1"] } }))
+    store.markResultSeen()
+    server.mockResolvedValueOnce(saved("s1", "v1"))
+
+    // The answers are saved even when the document can't be, and it stays for the next time
+    await saveDraft()
+    expect(removed).toEqual([])
+    expect(sent(0).wizard_answers.keptDocuments).toEqual({ taxReturn: ["waiting-1"] })
+
+    // It gets the id that the saved answers already have
+    const { moveWaitingFiles } = await import("@/lib/move-waiting-files")
+    await moveWaitingFiles()
+    expect(addDocument).toHaveBeenLastCalledWith(file, "official", 2025, "waiting-1")
+    expect(server).toHaveBeenCalledTimes(1)
+    expect(removed).toEqual(["waiting-1"])
+    expect(store.getSnapshot().resultSeen).toBe(true)
+    vi.doUnmock("@/lib/waiting-files")
+    vi.doUnmock("@/lib/documents")
   })
 })

@@ -15,6 +15,8 @@ interface AmountInputProps {
   /** Whole numbers only, for days or vouchers */
   integer?: boolean
   max?: number
+  /** The calculation still waits for this amount */
+  isMissing?: boolean
   placeholder?: string
   id?: string
   "aria-label"?: string
@@ -30,6 +32,7 @@ export function AmountInput({
   unitClassName,
   integer = false,
   max,
+  isMissing = false,
   ...props
 }: AmountInputProps) {
   const [text, setText] = useState(() => show(value))
@@ -63,7 +66,8 @@ export function AmountInput({
           onBlur={() => {
             if (!invalid) setText(show(read(text)))
           }}
-          className="w-40"
+          data-missing={isMissing || undefined}
+          className={cn("w-40", isMissing && "border-amber-500 bg-card")}
         />
         <span className={cn("text-sm text-muted-foreground", unitClassName)}>{unit}</span>
       </div>

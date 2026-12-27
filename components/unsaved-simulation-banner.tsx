@@ -48,7 +48,7 @@ export function UnsavedSimulationBanner() {
   const isFinished = getAvailableSteps(state.answers).every((step) => state.completedStepIds.includes(step.id))
   const mapping = isFinished ? mapWizardAnswers(state.answers) : null
   const missing = mapping?.status === "incomplete" ? mapping.message : null
-  const resumeHref = state.resultSeen || missing ? "/results" : buildResumeUrl()
+  const resumeHref = state.resultOpened || missing ? "/results" : buildResumeUrl()
 
   return (
     <div className="mb-6 flex flex-col gap-3 rounded-lg border border-accent/20 bg-accent/5 p-4 sm:flex-row sm:items-center sm:justify-between">

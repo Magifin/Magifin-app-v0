@@ -4,15 +4,27 @@ import { useEffect, useRef, type ReactNode } from "react"
 import { CalendarClock, Check, Search } from "lucide-react"
 import { IconCircle } from "@/components/ui/icon-circle"
 import type { AdvantageGroup, AdvantageKind } from "@/lib/advantage-groups"
+import { cn } from "@/lib/utils"
 
 const ICONS = {
   counted: { icon: Check, tone: "done" },
-  now: { icon: Search, tone: "todo" },
-  later: { icon: CalendarClock, tone: "later" },
+  now: { icon: Search, tone: "possible" },
+  later: { icon: CalendarClock, tone: "possible" },
 } as const
 
 export const AdvantageIcon = ({ kind, className }: { kind: AdvantageKind; className?: string }) => (
   <IconCircle {...ICONS[kind]} className={className} />
+)
+
+/** What the group is worth. The words around the number are small, so that the numbers stand under each other. */
+export const AdvantageValue = ({ group, className }: { group: AdvantageGroup; className?: string }) => (
+  <span className="shrink-0 text-right">
+    {group.isMaximum && <span className="text-xs text-muted-foreground">jusqu&apos;à </span>}
+    <span className={cn("font-[family-name:var(--font-heading)] font-bold whitespace-nowrap text-card-foreground", className)}>
+      {group.value}
+    </span>
+    {group.unit && <span className="block text-xs text-muted-foreground">{group.unit}</span>}
+  </span>
 )
 
 /** Where the group is on the page, for a link that opens it directly */
@@ -43,9 +55,7 @@ export function AdvantageSection({ kind, group, children }: AdvantageSectionProp
             </h2>
             <p className="text-sm text-muted-foreground">{group.text}</p>
           </div>
-          <span className="font-[family-name:var(--font-heading)] text-lg font-bold whitespace-nowrap text-card-foreground">
-            {group.value}
-          </span>
+          <AdvantageValue group={group} className="text-lg" />
         </div>
       </div>
       <div className="border-t border-border">{children}</div>

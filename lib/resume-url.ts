@@ -28,7 +28,7 @@ export function buildFolderUrl(simulationId: string, tab?: FolderTab): string {
   return `/dashboard/simulations/${encodeURIComponent(simulationId)}${tab ? `?tab=${tab}` : ""}`
 }
 
-const IMPORT_ORIGINS = ["dashboard", "documents", "folder", "folderDocuments"] as const
+const IMPORT_ORIGINS = ["dashboard", "documents", "folder", "folderDocuments", "wizard", "results"] as const
 /** The page that opened the import, to go back to. Without it, that is the questionnaire. */
 export type ImportOrigin = (typeof IMPORT_ORIGINS)[number]
 export const readImportOrigin = (value: unknown) => IMPORT_ORIGINS.find((origin) => origin === value)
