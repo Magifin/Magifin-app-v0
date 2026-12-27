@@ -58,5 +58,7 @@ export function useTaxResult(answers: WizardAnswers | null) {
     report: isCurrent ? (state.answer?.report ?? null) : null,
     error: isCurrent ? state.error : null,
     loading: isReady && !isCurrent,
+    /** The last answers of this person that were calculated, with their own result */
+    latest: state.answers && state.answer && state.userId === userId ? { answers: state.answers, ...state.answer } : null,
   }
 }

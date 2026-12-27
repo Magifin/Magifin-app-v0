@@ -8,6 +8,7 @@ import { FilingTab } from "@/components/folder/filing-tab"
 import { SummaryTab } from "@/components/folder/summary-tab"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { getNeededDocuments } from "@/lib/dashboard-items"
+import type { EditAmount } from "@/lib/answer-edit"
 import type { FilingProgress } from "@/lib/filing-progress"
 import type { WizardMapping } from "@/lib/fiscal/belgium/household/from-wizard"
 import type { TaxReport } from "@/lib/fiscal/belgium/report-types"
@@ -31,10 +32,19 @@ interface FolderTabsProps {
   result: TaxResult
   report: TaxReport
   mapping: WizardMapping | null
+  onEditAmount: EditAmount
 }
 
 /** Everything about one declaration. The open tab is in the address, so it survives a reload. */
-export function FolderTabs({ simulationId, savedProgress, answers, result, report, mapping }: FolderTabsProps) {
+export function FolderTabs({
+  simulationId,
+  savedProgress,
+  answers,
+  result,
+  report,
+  mapping,
+  onEditAmount,
+}: FolderTabsProps) {
   const tab = readFolderTab(useSearchParams().get("tab")) ?? "resume"
   const openTab = (id: FolderTab) => {
     window.history.replaceState(null, "", buildFolderUrl(simulationId, id))
@@ -53,7 +63,7 @@ export function FolderTabs({ simulationId, savedProgress, answers, result, repor
     ),
     avantages: <AdvantagesTab {...{ answers, result, report, simulationId }} />,
     documents: <DocumentsTab documents={documents} simulationId={simulationId} onOpenTab={openTab} />,
-    remplir: <FilingTab {...{ answers, result, report, simulationId, filing }} />,
+    remplir: <FilingTab {...{ answers, result, report, simulationId, filing, onEditAmount }} />,
     calcul: <CalculationTab answers={answers} result={result} report={report} />,
   }
 

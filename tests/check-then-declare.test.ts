@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { amountEdit, applyAmounts, type AmountId } from "@/lib/answer-edit"
 import { reviewAnswers } from "@/lib/answer-review"
 import { listAnswers } from "@/lib/answer-summary"
 import {
@@ -85,6 +86,45 @@ describe("reading the answers again", () => {
 
   it("comes back to the same page after a change", () => {
     expect(buildResumeUrl("pension", "sim", "remplir")).toBe("/wizard?step=pension&simulationId=sim&retour=remplir")
+  })
+})
+
+describe("changing an amount on the page", () => {
+  const change = (answers: WizardAnswers, id: AmountId, ...values: (number | undefined)[]) =>
+    applyAmounts(answers, id, amountEdit(answers, id)!.boxes.map((box, i) => ({ ...box, value: values[i] })))
+
+  it("stores it where the questionnaire keeps it", () => {
+    expect(change(wizard(), "taxWithheld", 12_100)).toEqual(wizard({ taxesAlreadyPaid: 12_100 }))
+    expect(change(wizard(), "donations", 300)).toEqual(wizard({ donations: 300 }))
+    const changed = change(couple, "pensionSavings", 500, 950)
+    expect(changed.pensionSavingAmount).toBe(500)
+    expect(changed.partner).toEqual({ ...couple.partner, pensionSavings: 950 })
+  })
+
+  it("shows the same amounts as the line", () => {
+    expect(amountEdit(couple, "salary")?.boxes).toEqual([
+      { person: "you", value: 45_000 },
+      { person: "partner", value: 30_000 },
+    ])
+    expect(amountEdit(wizard(), "salary")?.boxes).toHaveLength(1)
+  })
+
+  it("can empty an amount, which is then missing again", () => {
+    const withDays = wizard({ children: 1, childcare: "Oui", childcareCost: 1_500, childcareDays: 190 })
+    const row = rowsOf(change(withDays, "childcareDays", undefined)).find(({ name }) => name === "Jours de garde")
+    expect(row).toMatchObject({ state: "missing", edit: { id: "childcareDays" } })
+  })
+
+  it("no longer says it was read in a document", () => {
+    const read = wizard({ documentSteps: ["revenu", "expenses"] })
+    expect(change(read, "salary", 46_000).documentSteps).toEqual(["expenses"])
+  })
+
+  it("leaves choices to the questionnaire", () => {
+    for (const row of rowsOf(couple)) {
+      if (["Situation", "Statut", "Région", "Commune"].includes(row.name)) expect(row.edit).toBeNull()
+    }
+    expect(amountEdit(couple, "publicServant")).toBeNull()
   })
 })
 

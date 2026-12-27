@@ -1,6 +1,8 @@
+import { amountEdit, amountOfIncompleteItem, type AmountEdit } from "@/lib/answer-edit"
 import { listAnswers, type AnswerLine } from "@/lib/answer-summary"
 import { getIncompleteItems } from "@/lib/optimisations"
 import { getAvailableSteps, isCouple, receivedDividends, type WizardAnswers } from "@/lib/wizard/answers"
+import { firstPerson, isWithheldAboveSalary } from "@/lib/wizard/people"
 
 export interface ReviewRow {
   stepId: string
@@ -12,6 +14,10 @@ export interface ReviewRow {
   /** "none": answered with no. "missing": the amount is still needed. */
   state: "filled" | "none" | "missing"
   isFromDocument: boolean
+  /** The boxes to change it on the page. Null: only in the questionnaire. */
+  edit: AmountEdit | null
+  /** Why a missing amount matters, or what looks wrong */
+  note?: string
 }
 
 export interface ReviewTopic {
@@ -53,11 +59,22 @@ const NO_ANSWERS: { stepId: string; name: string; value: string; isNo: (a: Wizar
 
 const FROM_DOCUMENT = "Lu dans vos documents"
 
-function toRows(lines: AnswerLine[], couple: boolean): ReviewRow[] {
+function toRows(lines: AnswerLine[], answers: WizardAnswers): ReviewRow[] {
+  const people = isCouple(answers) ? [firstPerson(answers), answers.partner] : [firstPerson(answers)]
   const rows: ReviewRow[] = []
-  for (const { stepId, name, person, value, isFromDocument } of lines) {
-    const base = { stepId, name, isFromDocument, state: "filled" as const }
-    if (!couple || !person) {
+  for (const { stepId, name, person, value, isFromDocument, amountId } of lines) {
+    const base = {
+      stepId,
+      name,
+      isFromDocument,
+      state: "filled" as const,
+      edit: amountId ? amountEdit(answers, amountId) : null,
+      ...(amountId === "taxWithheld" &&
+        people.some(isWithheldAboveSalary) && {
+          note: "L'impôt retenu est plus élevé que le salaire. Vérifiez ces deux montants.",
+        }),
+    }
+    if (people.length === 1 || !person) {
       rows.push({ ...base, value })
       continue
     }
@@ -71,21 +88,26 @@ function toRows(lines: AnswerLine[], couple: boolean): ReviewRow[] {
 /** Everything someone declares, by topic, to read again before filling in the official form */
 export function reviewAnswers(answers: WizardAnswers, municipality?: string): ReviewTopic[] {
   const steps = getAvailableSteps(answers).map(({ id }) => id)
-  const filled = toRows(listAnswers(answers, municipality), isCouple(answers))
+  const filled = toRows(listAnswers(answers, municipality), answers)
   const missing = getIncompleteItems(answers).map(
-    ({ stepId, label }): ReviewRow => ({
-      stepId,
-      name: label,
-      value: "À compléter",
-      state: "missing",
-      isFromDocument: false,
-    }),
+    ({ id, stepId, label, reason }): ReviewRow => {
+      const amountId = amountOfIncompleteItem(answers, id)
+      return {
+        stepId,
+        name: amountId === "childcareDays" ? "Jours de garde" : label,
+        value: "À compléter",
+        state: "missing",
+        isFromDocument: false,
+        edit: amountId && amountEdit(answers, amountId),
+        note: reason,
+      }
+    },
   )
   const rowsOf = (stepId: string): ReviewRow[] => {
     const known = [...filled, ...missing].filter((row) => row.stepId === stepId)
     const none = NO_ANSWERS.filter(
       (item) => item.stepId === stepId && item.isNo(answers) && (item.value === "Non" || known.length === 0),
-    ).map(({ name, value }): ReviewRow => ({ stepId, name, value, state: "none", isFromDocument: false }))
+    ).map(({ name, value }): ReviewRow => ({ stepId, name, value, state: "none", isFromDocument: false, edit: null }))
     return [...known, ...none]
   }
   return TOPICS.map(({ title, stepIds }) => {

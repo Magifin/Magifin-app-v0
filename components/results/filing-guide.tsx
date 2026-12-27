@@ -91,31 +91,36 @@ interface LineProps {
   isDone: boolean
   onToggle: () => void
   label: string
+  /** What a tick means for this line */
+  doneLabel: string
   notes?: (string | undefined)[]
   /** The amounts, or a link to the page */
   children?: ReactNode
 }
 
-function Line({ isDone, onToggle, label, notes = [], children }: LineProps) {
+function Line({ isDone, onToggle, label, doneLabel, notes = [], children }: LineProps) {
   return (
-    <li
-      className={cn(
-        "flex flex-wrap items-center justify-end gap-x-4 border-b border-border py-2 transition-opacity",
-        isDone && "opacity-60 print:opacity-100",
-      )}
-    >
-      <label className="flex min-h-11 min-w-0 flex-[1_1_16rem] cursor-pointer items-center gap-4">
-        <input type="checkbox" checked={isDone} onChange={onToggle} className="h-6 w-6 shrink-0 accent-primary" />
-        <span>
-          <span className="block font-medium text-card-foreground">{label}</span>
-          {notes.filter(Boolean).map((note) => (
-            <span key={note} className="block text-xs text-muted-foreground">
-              {note}
-            </span>
-          ))}
-        </span>
+    <li className="flex flex-wrap items-center gap-x-4 border-b border-border py-2 sm:flex-nowrap sm:gap-x-6">
+      <div className={cn("min-w-0 flex-1 transition-opacity", isDone && "opacity-60 print:opacity-100")}>
+        <p className="font-medium text-card-foreground">{label}</p>
+        {notes.filter(Boolean).map((note) => (
+          <p key={note} className="text-xs text-muted-foreground">
+            {note}
+          </p>
+        ))}
+      </div>
+      {/* On a phone, the amounts get their own line */}
+      {children && <div className="order-3 flex w-full justify-end sm:order-none sm:w-auto">{children}</div>}
+      <label className="flex min-h-11 shrink-0 cursor-pointer items-center gap-2 text-sm font-semibold text-primary sm:w-28">
+        <input
+          type="checkbox"
+          checked={isDone}
+          onChange={onToggle}
+          aria-label={`${doneLabel} : ${label}`}
+          className="h-5 w-5 shrink-0 accent-primary"
+        />
+        {doneLabel}
       </label>
-      {children}
     </li>
   )
 }
@@ -146,10 +151,14 @@ export function FilingGuide({ guide, progress, onChange }: FilingGuideProps) {
           <h2 className="font-[family-name:var(--font-heading)] text-2xl font-bold text-card-foreground">
             Recopiez dans MyMinfin
           </h2>
-          <p className="mt-2 leading-relaxed text-muted-foreground">
-            Ouvrez votre déclaration {filingYear} dans Tax-on-web. Cherchez le cadre et le code, copiez le montant, puis
-            cochez la ligne ici. Les pages sont celles du document préparatoire officiel. Si un montant est déjà
-            prérempli, comparez-le avec votre fiche.
+          <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-foreground marker:font-semibold marker:text-primary">
+            <li>Ouvrez votre déclaration {filingYear} dans MyMinfin (Tax-on-web).</li>
+            <li>Ici, cliquez sur un montant pour le copier. Dans MyMinfin, collez-le à côté du même code.</li>
+            <li>Revenez ici et cochez « Recopié ». Passez à la ligne suivante.</li>
+          </ol>
+          <p className="mt-3 text-sm text-muted-foreground">
+            Si un montant est déjà prérempli, comparez-le avec le vôtre. Les pages sont celles du document préparatoire
+            officiel.
           </p>
         </div>
         <div className="flex flex-col gap-2 print:hidden">
@@ -176,6 +185,10 @@ export function FilingGuide({ guide, progress, onChange }: FilingGuideProps) {
             style={{ width: `${total ? (done / total) * 100 : 0}%` }}
           />
         </div>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Les coches vous montrent où vous en êtes, même si vous revenez demain. Elles ne changent pas vos montants et
+          n&apos;envoient rien.
+        </p>
       </div>
 
       {isCouple && (
@@ -214,6 +227,7 @@ export function FilingGuide({ guide, progress, onChange }: FilingGuideProps) {
                 key={line.leftCode}
                 {...lineProps(lineKey(line))}
                 label={line.label}
+                doneLabel="Recopié"
                 notes={[`Rubrique ${line.rubric}`, line.note]}
               >
                 <span className={cn("grid shrink-0 gap-4", line.rightCode ? "grid-cols-[7rem_7rem]" : "grid-cols-[7rem]")}>
@@ -229,7 +243,7 @@ export function FilingGuide({ guide, progress, onChange }: FilingGuideProps) {
       {manual.length > 0 && (
         <Section title="À compléter vous-même">
           {manual.map((item) => (
-            <Line key={item.id} {...lineProps(manualKey(item))} label={item.text}>
+            <Line key={item.id} {...lineProps(manualKey(item))} label={item.text} doneLabel="Complété">
               {item.part && item.page && <FormPageLink filingYear={filingYear} part={item.part} page={item.page} />}
             </Line>
           ))}

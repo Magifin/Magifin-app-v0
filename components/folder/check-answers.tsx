@@ -1,9 +1,11 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState, type FormEvent } from "react"
 import Link from "next/link"
-import { ArrowRight, CircleAlert, Pencil } from "lucide-react"
+import { ArrowRight, CircleAlert, Loader2, Pencil } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { AmountInput } from "@/components/wizard/amount-input"
+import type { AmountEdit, EditAmount } from "@/lib/answer-edit"
 import { reviewAnswers, type ReviewRow } from "@/lib/answer-review"
 import { formatCents } from "@/lib/formatMoney"
 import { buildResumeUrl } from "@/lib/resume-url"
@@ -35,8 +37,123 @@ const PersonValue = ({ value }: { value: string | null | undefined }) => (
   </span>
 )
 
-function Row({ row, showSource, editUrl }: { row: ReviewRow; showSource: boolean; editUrl: string }) {
+interface AmountFormProps {
+  name: string
+  edit: AmountEdit
+  onSave: EditAmount
+  onClose: () => void
+}
+
+/** Changes the amounts of one line, for one or two people. Stays open until the new result is there. */
+function AmountForm({ name, edit, onSave, onClose }: AmountFormProps) {
+  const [boxes, setBoxes] = useState(edit.boxes)
+  const [isSaving, setIsSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const form = useRef<HTMLFormElement>(null)
+  useEffect(() => form.current?.querySelector("input")?.select(), [])
+
+  const save = async (event: FormEvent) => {
+    event.preventDefault()
+    if (isSaving || form.current?.querySelector("[aria-invalid=true]")) return
+    if (boxes.every(({ value }, i) => (value ?? 0) === (edit.boxes[i].value ?? 0))) return onClose()
+    setIsSaving(true)
+    setError(null)
+    try {
+      await onSave(edit.id, boxes)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Le montant n'a pas pu être enregistré. Réessayez.")
+      setIsSaving(false)
+    }
+  }
+
+  return (
+    <form
+      ref={form}
+      onSubmit={(event) => void save(event)}
+      onKeyDown={(event) => event.key === "Escape" && !isSaving && onClose()}
+      className="py-3"
+    >
+      <fieldset disabled={isSaving} className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <legend className="sr-only">Modifier : {name}</legend>
+        <div className="max-w-sm self-center">
+          <p className="font-medium text-foreground">{name}</p>
+          {edit.help && <p className="mt-0.5 text-sm text-muted-foreground">{edit.help}</p>}
+        </div>
+        <div className="flex flex-wrap gap-x-5 gap-y-3">
+          {boxes.map(({ person, value }, i) => (
+            <label key={person ?? "household"} className="block">
+              {boxes.length > 1 && (
+                <span className="mb-1 block text-sm font-semibold text-muted-foreground">
+                  {person === "partner" ? "Partenaire" : "Vous"}
+                </span>
+              )}
+              <AmountInput
+                aria-label={boxes.length > 1 ? `${name}, ${person === "partner" ? "partenaire" : "vous"}` : name}
+                value={value}
+                unit={edit.unit}
+                integer={edit.unit !== "€" && edit.unit !== "%"}
+                max={edit.unit === "%" ? 100 : undefined}
+                onChange={(next) => setBoxes((all) => all.map((box, j) => (j === i ? { ...box, value: next } : box)))}
+              />
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      {error && (
+        <p role="alert" className="mt-3 text-sm font-medium text-destructive">
+          {error}
+        </p>
+      )}
+      <div className="mt-3 flex justify-end gap-2">
+        <Button type="button" variant="ghost" className="h-11" disabled={isSaving} onClick={onClose}>
+          Annuler
+        </Button>
+        <Button type="submit" className="h-11" disabled={isSaving}>
+          {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />}
+          {isSaving ? "Calcul en cours…" : "Enregistrer"}
+        </Button>
+      </div>
+    </form>
+  )
+}
+
+interface RowProps {
+  row: ReviewRow
+  showSource: boolean
+  /** The question itself, for answers that can change which questions are asked */
+  editUrl: string
+  /** Shown under the line that was just changed */
+  savedText: string | null
+  onEditAmount: EditAmount
+}
+
+function Row({ row, showSource, editUrl, savedText, onEditAmount }: RowProps) {
+  const [isEditing, setIsEditing] = useState(false)
+  const pencil = useRef<HTMLButtonElement>(null)
   const isPersonal = row.value === undefined
+  // Back to where the keyboard was
+  const wasEditing = useRef(false)
+  useEffect(() => {
+    if (wasEditing.current && !isEditing) pencil.current?.focus()
+    wasEditing.current = isEditing
+  }, [isEditing])
+  // The new amounts and their result arrive together
+  const amounts = JSON.stringify(row.edit?.boxes)
+  const [shownAmounts, setShownAmounts] = useState(amounts)
+  if (amounts !== shownAmounts) {
+    setShownAmounts(amounts)
+    setIsEditing(false)
+  }
+
+  if (isEditing && row.edit) {
+    return (
+      <li className="border-b border-border">
+        <AmountForm name={row.name} edit={row.edit} onSave={onEditAmount} onClose={() => setIsEditing(false)} />
+      </li>
+    )
+  }
+  const pencilClass =
+    "flex h-11 w-11 items-center justify-center rounded-full text-primary transition-colors hover:bg-accent/15"
   return (
     <li
       className={cn(
@@ -67,14 +184,33 @@ function Row({ row, showSource, editUrl }: { row: ReviewRow; showSource: boolean
           {row.value}
         </span>
       )}
-      <Link
-        href={editUrl}
-        aria-label={`Modifier : ${row.name}`}
-        title="Modifier"
-        className="flex h-11 w-11 items-center justify-center rounded-full text-primary transition-colors hover:bg-accent/15"
-      >
-        <Pencil className="h-4 w-4" aria-hidden />
-      </Link>
+      {row.edit ? (
+        <button
+          ref={pencil}
+          type="button"
+          aria-label={`Modifier : ${row.name}`}
+          title="Modifier ici"
+          onClick={() => setIsEditing(true)}
+          className={pencilClass}
+        >
+          <Pencil className="h-4 w-4" aria-hidden />
+        </button>
+      ) : (
+        <Link
+          href={editUrl}
+          aria-label={`Modifier dans le questionnaire : ${row.name}`}
+          title="Modifier dans le questionnaire"
+          className={pencilClass}
+        >
+          <Pencil className="h-4 w-4" aria-hidden />
+        </Link>
+      )}
+      {row.note && <p className="col-span-full pb-2 text-sm text-amber-800">{row.note}</p>}
+      {savedText && (
+        <p role="status" className="col-span-full pb-2 text-sm font-semibold text-primary">
+          {savedText}
+        </p>
+      )}
     </li>
   )
 }
@@ -87,6 +223,7 @@ interface CheckAnswersProps {
   /** Someone wanted to continue without answering the last question */
   isQuestionOpen: boolean
   onForeignAccounts: (value: boolean | null) => void
+  onEditAmount: EditAmount
   onConfirm: () => void
 }
 
@@ -98,9 +235,12 @@ export function CheckAnswers({
   hasForeignAccounts,
   isQuestionOpen,
   onForeignAccounts,
+  onEditAmount,
   onConfirm,
 }: CheckAnswersProps) {
   const topics = reviewAnswers(answers, useMunicipalityName(answers))
+  const [savedRow, setSavedRow] = useState<string | null>(null)
+  const balanceLabel = balance < 0 ? "montant estimé à payer" : "remboursement estimé"
   const headingClass = "font-[family-name:var(--font-heading)] text-lg font-bold text-foreground"
   return (
     <div>
@@ -108,8 +248,8 @@ export function CheckAnswers({
         Relisez votre déclaration
       </h2>
       <p className="mt-2 max-w-xl text-muted-foreground">
-        Voici tout ce que vous avez indiqué, au même endroit. Corrigez ce qui n&apos;est pas juste avant de remplir
-        MyMinfin.
+        Voici tout ce que vous avez indiqué, au même endroit. Un montant n&apos;est pas juste ? Cliquez sur le
+        crayon pour le changer ici. Votre questionnaire et votre résultat suivent.
       </p>
 
       {topics.map(({ title, source, hasColumns, rows }) => (
@@ -125,14 +265,22 @@ export function CheckAnswers({
             </div>
           )}
           <ul>
-            {rows.map((row) => (
-              <Row
-                key={`${row.stepId} ${row.name} ${row.state}`}
-                row={row}
-                showSource={source === null}
-                editUrl={buildResumeUrl(row.stepId, simulationId, "remplir")}
-              />
-            ))}
+            {rows.map((row) => {
+              const key = `${row.stepId} ${row.name}`
+              return (
+                <Row
+                  key={`${key} ${row.state}`}
+                  row={row}
+                  showSource={source === null}
+                  editUrl={buildResumeUrl(row.stepId, simulationId, "remplir")}
+                  savedText={savedRow === key ? `Enregistré. Nouveau ${balanceLabel} : ${formatCents(balance)}` : null}
+                  onEditAmount={async (id, boxes) => {
+                    await onEditAmount(id, boxes)
+                    setSavedRow(key)
+                  }}
+                />
+              )
+            })}
           </ul>
         </section>
       ))}
@@ -189,7 +337,7 @@ export function CheckAnswers({
       <section className="mt-10 flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
         <div>
           <p className="text-muted-foreground">
-            Avec ces réponses, {balance < 0 ? "montant estimé à payer" : "remboursement estimé"}
+            Avec ces réponses, {balanceLabel}
           </p>
           <p
             className={cn(

@@ -222,6 +222,13 @@ function createWizardStore() {
     emit()
   }
 
+  /** The open simulation was changed on its own page. Changes that are not saved yet stay as they are. */
+  const followSaved = (saved: { id: string; savedAt: string; answers: Partial<WizardAnswers> }) => {
+    hydrate()
+    if (state.editingSimulationId !== saved.id || hasUnsavedChanges()) return
+    editSimulation(saved, state.currentStepId, state.returnTab)
+  }
+
   /** The next save creates a new simulation instead of changing the one that was opened */
   const detachFromSaved = () => {
     state = { ...state, editingSimulationId: null, lastSavedAnswers: null, savedAt: null }
@@ -277,6 +284,7 @@ function createWizardStore() {
     startFrom,
     updateFrom,
     editSimulation,
+    followSaved,
     setAnswer,
     goToStep,
     markStepComplete,

@@ -15,8 +15,10 @@ import { Button } from "@/components/ui/button"
 import { EditAnswers } from "@/components/results/edit-answers"
 import { FolderTabs } from "@/components/folder/folder-tabs"
 import { formatMoney } from "@/lib/formatMoney"
+import { applyAmounts, type EditAmount } from "@/lib/answer-edit"
+import { mapWizardAnswers } from "@/lib/fiscal/belgium/household/from-wizard"
 import { setOpenSimulation } from "@/lib/open-simulation"
-import { LAST_VIEWED_KEY, withDefaultAnswers } from "@/lib/wizard-store"
+import { LAST_VIEWED_KEY, withDefaultAnswers, wizardStore } from "@/lib/wizard-store"
 import { buildResumeUrl } from "@/lib/resume-url"
 import { useAuth } from "@/lib/auth-context"
 import { cn } from "@/lib/utils"
@@ -28,7 +30,7 @@ import {
   DeleteSimulationDialog,
   RenameSimulationDialog,
 } from "@/components/dashboard/simulation-dialogs"
-import { requestJson } from "@/lib/request-json"
+import { RequestError, requestJson } from "@/lib/request-json"
 
 export default function SimulationDetailPage({
   params,
@@ -47,6 +49,7 @@ export default function SimulationDetailPage({
     mapping,
     loading: isComputingTax,
     error: taxError,
+    latest,
   } = useTaxResult(simulation?.wizard_answers ?? null)
   const answers = useMemo(() => withDefaultAnswers(simulation?.wizard_answers ?? {}), [simulation])
   const [isEditing, setIsEditing] = useState(false)
@@ -55,6 +58,8 @@ export default function SimulationDetailPage({
   const [duplicateError, setDuplicateError] = useState<string | null>(null)
   const [isRenaming, setIsRenaming] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
+  /** The answers that were just changed on this page */
+  const [changedHere, setChangedHere] = useState<Simulation["wizard_answers"] | null>(null)
 
   const name = simulation?.name
   const taxYear = simulation?.tax_year
@@ -105,6 +110,24 @@ export default function SimulationDetailPage({
     }
   }
 
+  const editAmount: EditAmount = async (amountId, boxes) => {
+    if (!simulation) return
+    let saved: Simulation
+    try {
+      ;({ simulation: saved } = await requestJson<{ simulation: Simulation }>("/api/simulations/save", "POST", {
+        simulation_id: id,
+        saved_at: simulation.updated_at,
+        wizard_answers: applyAmounts(withDefaultAnswers(simulation.wizard_answers), amountId, boxes),
+      }))
+    } catch (e) {
+      const isConflict = e instanceof RequestError && e.status === 409
+      throw isConflict ? new Error(`${e.message} Rechargez la page.`) : e
+    }
+    wizardStore.followSaved({ id, savedAt: saved.updated_at, answers: saved.wizard_answers })
+    setChangedHere(saved.wizard_answers)
+    setSimulation(saved)
+  }
+
   const formatDate = (dateStr: string) => {
     return new Intl.DateTimeFormat("fr-BE", {
       day: "numeric",
@@ -129,7 +152,13 @@ export default function SimulationDetailPage({
     )
   }
 
-  if (isLoading || isComputingTax) {
+  // After a change on this page, the earlier answers and their result stay until the new result is there
+  const isUpdating = isComputingTax && !!latest && changedHere === simulation?.wizard_answers
+  const shown = isUpdating
+    ? { answers: withDefaultAnswers(latest.answers), result: latest.result, report: latest.report }
+    : { answers, result: liveResult, report }
+
+  if (isLoading || (isComputingTax && !isUpdating)) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
         <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
@@ -164,9 +193,10 @@ export default function SimulationDetailPage({
     )
   }
 
-  const isPaid = report?.level === "paid"
+  const { report: shownReport } = shown
+  const isPaid = shownReport?.level === "paid"
   // Paid for another declaration, not for this one
-  const isOtherYear = !isPaid && !!report?.unlockedYears?.length
+  const isOtherYear = !isPaid && !!shownReport?.unlockedYears?.length
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -179,7 +209,7 @@ export default function SimulationDetailPage({
             <h1 className="font-[family-name:var(--font-heading)] text-2xl font-bold break-words text-foreground sm:text-3xl">
               {simulation.name}
             </h1>
-            {report && (
+            {shownReport && (
               <span
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold text-foreground",
@@ -212,14 +242,15 @@ export default function SimulationDetailPage({
         </div>
       )}
 
-      {liveResult && report ? (
+      {shown.result && shownReport ? (
         <FolderTabs
           simulationId={id}
           savedProgress={simulation.wizard_answers.filing}
-          answers={answers}
-          result={liveResult}
-          report={report}
-          mapping={mapping}
+          answers={shown.answers}
+          result={shown.result}
+          report={shownReport}
+          mapping={isUpdating ? mapWizardAnswers(shown.answers) : mapping}
+          onEditAmount={editAmount}
         />
       ) : (
         <section className="rounded-2xl bg-card p-6 shadow-sm sm:p-10">
