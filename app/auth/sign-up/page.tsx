@@ -219,6 +219,22 @@ function SignUpForm() {
             {isSubmitting ? "Création en cours..." : "Créer mon compte"}
             {!isSubmitting && <ArrowRight className="ml-2 h-4 w-4" />}
           </Button>
+          {/* In a new tab, so that what is already typed stays */}
+          <p className="mt-4 text-center text-xs leading-relaxed text-muted-foreground">
+            En créant un compte, vous acceptez les{" "}
+            <Link href="/conditions" target="_blank" className="font-medium text-foreground underline underline-offset-2">
+              conditions d&apos;utilisation
+            </Link>
+            . La{" "}
+            <Link
+              href="/confidentialite"
+              target="_blank"
+              className="font-medium text-foreground underline underline-offset-2"
+            >
+              politique de confidentialité
+            </Link>{" "}
+            explique ce que deviennent vos données.
+          </p>
         </form>
 
         <div className="mt-8 text-center">

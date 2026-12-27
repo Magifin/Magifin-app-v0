@@ -2,6 +2,7 @@
 
 import { Counter } from "@/components/wizard/counter"
 import { StepHeading } from "@/components/wizard/step-heading"
+import { HealthNote } from "@/components/wizard/health-note"
 import type { WizardAnswers } from "@/lib/wizard-store"
 
 type CountKey =
@@ -84,6 +85,11 @@ export function StepChildren({ answers, onChange }: StepChildrenProps) {
           onChange={(v) => onChange("otherDependants", v)}
         />
       </div>
+      {answers.children + answers.sharedChildren > 0 && (
+        <div className="mt-4">
+          <HealthNote />
+        </div>
+      )}
     </div>
   )
 }

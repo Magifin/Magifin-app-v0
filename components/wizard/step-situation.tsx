@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils"
 import { User, Users, Heart, UserPlus } from "lucide-react"
 import { MagiHint } from "@/components/wizard/magi-hint"
 import { Checkbox } from "@/components/ui/checkbox"
+import { HealthNote } from "@/components/wizard/health-note"
 import { hasLegalPartner, isCouple, type HouseholdSituation, type WizardAnswers } from "@/lib/wizard-store"
 
 interface StepSituationProps {
@@ -131,6 +132,7 @@ export function StepSituation({ answers, onChange, onAnswer }: StepSituationProp
               <span className="text-sm text-foreground">{detail.label}</span>
             </label>
           ))}
+          <HealthNote />
           {hasLegalPartner(answers) && (
             <p className="text-sm text-muted-foreground">
               {answers.marriedThisYear
