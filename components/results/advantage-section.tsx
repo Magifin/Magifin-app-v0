@@ -1,25 +1,19 @@
 "use client"
 
 import { useEffect, useRef, type ReactNode } from "react"
-import { CalendarClock, Check, Search, type LucideIcon } from "lucide-react"
+import { CalendarClock, Check, Search } from "lucide-react"
+import { IconCircle } from "@/components/ui/icon-circle"
 import type { AdvantageGroup, AdvantageKind } from "@/lib/advantage-groups"
-import { cn } from "@/lib/utils"
 
-/** Green for what is done, orange for what is to check, grey for what can wait */
-const KINDS: Record<AdvantageKind, { Icon: LucideIcon; color: string }> = {
-  counted: { Icon: Check, color: "bg-accent/15 text-primary" },
-  now: { Icon: Search, color: "bg-amber-500/15 text-amber-800" },
-  later: { Icon: CalendarClock, color: "bg-muted text-foreground" },
-}
+const ICONS = {
+  counted: { icon: Check, tone: "done" },
+  now: { icon: Search, tone: "todo" },
+  later: { icon: CalendarClock, tone: "later" },
+} as const
 
-export function AdvantageIcon({ kind, className }: { kind: AdvantageKind; className?: string }) {
-  const { Icon, color } = KINDS[kind]
-  return (
-    <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-full", color, className)}>
-      <Icon className="h-5 w-5" aria-hidden />
-    </span>
-  )
-}
+export const AdvantageIcon = ({ kind, className }: { kind: AdvantageKind; className?: string }) => (
+  <IconCircle {...ICONS[kind]} className={className} />
+)
 
 /** Where the group is on the page, for a link that opens it directly */
 export const advantageAnchor = (kind: AdvantageKind) => `avantages-${kind}`

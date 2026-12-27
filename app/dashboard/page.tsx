@@ -9,7 +9,7 @@ import { DashboardHeader } from "@/components/dashboard/header"
 import { MyAdvantages } from "@/components/dashboard/my-advantages"
 import { MyDocuments } from "@/components/dashboard/my-documents"
 import { MySimulations } from "@/components/dashboard/my-simulations"
-import { TodoList } from "@/components/dashboard/todo-list"
+import { NextActions } from "@/components/dashboard/next-actions"
 import { CertificateDialog } from "@/components/documents/certificate-dialog"
 import { Button } from "@/components/ui/button"
 import { UnsavedSimulationBanner } from "@/components/unsaved-simulation-banner"
@@ -88,18 +88,18 @@ function CurrentDeclaration({ simulation, tax, files, onAddDocument, onChange }:
         </p>
       )}
       <div className="grid gap-6 xl:grid-cols-2">
-        <TodoList
-          simulationId={id}
-          missing={getIncompleteItems(answers)}
-          hasForeignAccounts={progress.hasForeignAccounts}
-          onForeignAccounts={(hasForeignAccounts) => change({ hasForeignAccounts })}
-          pension={canSavePension && report ? report.summary.later : null}
-        />
         <MyAdvantages
           simulationId={id}
           taxYear={taxYear}
           savings={getSavings(result)}
           report={result && report}
+        />
+        <NextActions
+          simulationId={id}
+          missing={getIncompleteItems(answers)}
+          hasForeignAccounts={progress.hasForeignAccounts}
+          onForeignAccounts={(hasForeignAccounts) => change({ hasForeignAccounts })}
+          pension={canSavePension && report ? report.summary.later : null}
         />
         <MyDocuments
           simulationId={id}

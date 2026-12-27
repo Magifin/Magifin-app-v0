@@ -33,10 +33,10 @@ export function MyAdvantages({ simulationId, taxYear, savings, report }: MyAdvan
   const isLocked = report.level !== "paid" && now.count + later.count > 0
   const longest = Math.max(counted.amount, now.amount, later.amount, 1)
   // The next declaration can be the one that is open, when its year is not over yet
-  const isSameYear = report.summary.later.filingYear === taxYear
+  const { filingYear } = report.summary.later
   const parts: { title: string; rows: [AdvantageKind, AdvantageGroup][] }[] = [
     { title: `Pour votre déclaration ${taxYear}`, rows: [["counted", counted], ["now", now]] },
-    { title: isSameYear ? "À préparer cette année" : "Pour la prochaine", rows: [["later", later]] },
+    { title: filingYear === taxYear ? "À préparer cette année" : `Pour l'année prochaine, ${filingYear}`, rows: [["later", later]] },
   ]
   const shown = parts
     .map(({ title, rows }) => ({ title, rows: rows.filter(([, group]) => group.count > 0) }))
