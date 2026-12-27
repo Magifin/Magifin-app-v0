@@ -33,7 +33,7 @@ export function StepChildcare({
     <div>
       <StepHeading
         hint="Les frais de garde sont souvent oubliés dans la déclaration. Ils peuvent pourtant réduire votre impôt."
-        title="Avez-vous des frais de garde d'enfants ?"
+        title="Avez-vous payé pour faire garder vos enfants ?"
         text={
           rules
             ? `Vous récupérez ${formatAmount(rules.childcare_rate * 100)} % des frais, jusqu'à ${formatAmount(rules.childcare_day_max)} € par jour et par enfant de moins de 14 ans.`
@@ -50,8 +50,8 @@ export function StepChildcare({
           }
         }}
         icon={Baby}
-        yes="J'ai des frais de garde"
-        no="Pas de frais de garde"
+        yes="J'ai payé des frais de garde"
+        no="Je n'ai rien payé"
       />
 
       {hasChildcare === "Oui" && (
@@ -66,7 +66,7 @@ export function StepChildcare({
               onChange={(v) => onCostChange(v ?? 0)}
             />
             <p className="mt-2 text-xs text-muted-foreground">
-              Crèche, gardienne, garderie, stages et plaines de vacances.
+              Crèche, gardienne, garderie de l&apos;école, stages et plaines de vacances. L&apos;organisme vous envoie une attestation.
             </p>
           </div>
           <div>
