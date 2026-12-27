@@ -1,127 +1,53 @@
 import Link from "next/link"
-import { ArrowRight, Calculator, PiggyBank, ShieldCheck, ExternalLink } from "lucide-react"
+import { ArrowRight, Calculator, PiggyBank, ShieldCheck } from "lucide-react"
+import { PartnerButton } from "@/components/results/partner-button"
 import { Button } from "@/components/ui/button"
+import { IconCircle } from "@/components/ui/icon-circle"
 
-const PARTNER_URL = "https://www.assurances-maron.be/devis-epargne-pension?utm_source=magifin&utm_medium=cta&utm_campaign=homepage_pillar"
-
-const products = [
+const PRODUCTS = [
   {
-    id: "tax-optimization",
-    title: "Déclaration Fiscale & Optimisation",
-    description:
-      "Estimez votre gain fiscal potentiel en quelques minutes. Notre algorithme analyse votre situation et identifie les déductions que vous pourriez avoir manquées.",
     icon: Calculator,
-    href: "/wizard?new=true",
-    cta: "Commencer l'analyse",
-    active: true,
+    title: "Impôts",
+    text: "Estimez votre impôt, trouvez les avantages à vérifier et complétez votre déclaration.",
+    action: (
+      <Button asChild>
+        <Link href="/wizard?new=true">
+          Estimer mon impôt
+          <ArrowRight className="ml-1 h-4 w-4" />
+        </Link>
+      </Button>
+    ),
   },
   {
-    id: "insurance-comparison",
-    title: "Comparaison & Courtage d'Assurances",
-    description:
-      "Comparez les meilleures offres d'assurance et trouvez la couverture idéale au meilleur prix grâce à notre réseau de partenaires.",
     icon: ShieldCheck,
-    href: PARTNER_URL,
-    cta: "Comparer mes assurances",
-    active: true,
-    external: true,
+    title: "Assurances",
+    text: "Une épargne-pension peut réduire votre impôt. Notre partenaire Assurances Maron vous conseille et vous fait une offre.",
+    action: <PartnerButton source="home" />,
   },
   {
-    id: "personal-finance",
-    title: "Outils de Finance Personnelle",
-    description:
-      "Gérez votre budget, suivez vos dépenses et planifiez votre épargne avec des outils intelligents adaptés à votre situation.",
     icon: PiggyBank,
-    href: "#",
-    cta: "Bientôt disponible",
-    active: false,
+    title: "Finances personnelles",
+    text: "Votre budget, votre épargne et vos objectifs, au même endroit que vos impôts.",
+    action: <p className="py-2 text-sm font-medium text-muted-foreground">En préparation</p>,
   },
 ]
 
-export function ProductEntry() {
-  return (
-    <section id="products" className="px-6 py-24">
-      <div className="mx-auto max-w-6xl">
-        <div className="mb-16 text-center">
-          <p className="mb-3 text-sm font-semibold uppercase tracking-widest text-accent">
-            La plateforme Magifin
-          </p>
-          <h2 className="font-[family-name:var(--font-heading)] text-3xl font-bold tracking-tight text-foreground sm:text-4xl text-balance">
-            Les 3 piliers de votre optimisation financière
-          </h2>
-          <p className="mt-4 mx-auto max-w-2xl text-muted-foreground">
-            {"Identifiez vos opportunités fiscales, organisez vos finances et prenez de meilleures décisions au quotidien."}
-          </p>
-        </div>
-
-        <div className="grid gap-6 md:grid-cols-3">
-          {products.map((product) => (
-            <div
-              key={product.id}
-              className={`group relative flex flex-col justify-between rounded-2xl border bg-card p-8 shadow-sm transition-all ${
-                product.active
-                  ? "border-primary/30 hover:border-accent/30 hover:shadow-md"
-                  : "border-border opacity-75"
-              }`}
-            >
-              {!product.active && (
-                <div className="absolute top-4 right-4">
-                  <span className="inline-block rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
-                    Bientôt
-                  </span>
-                </div>
-              )}
-              <div>
-                <div
-                  className={`mb-6 flex h-12 w-12 items-center justify-center rounded-xl ${
-                    product.active
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-muted text-muted-foreground"
-                  }`}
-                >
-                  <product.icon className="h-5 w-5" />
-                </div>
-                <h3 className="mb-2 font-[family-name:var(--font-heading)] text-xl font-bold text-card-foreground">
-                  {product.title}
-                </h3>
-                <p className="mb-8 leading-relaxed text-muted-foreground">
-                  {product.description}
-                </p>
-              </div>
-              {product.active ? (
-                product.external ? (
-                  <Button className="w-full" size="lg" asChild>
-                    <a
-                      href={product.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {product.cta}
-                      <ExternalLink className="ml-2 h-4 w-4" />
-                    </a>
-                  </Button>
-                ) : (
-                  <Button className="w-full" size="lg" asChild>
-                    <Link href={product.href}>
-                      {product.cta}
-                      <ArrowRight className="ml-2 h-4 w-4" />
-                    </Link>
-                  </Button>
-                )
-              ) : (
-                <Button
-                  className="w-full"
-                  size="lg"
-                  variant="outline"
-                  disabled
-                >
-                  {product.cta}
-                </Button>
-              )}
-            </div>
-          ))}
-        </div>
+export const ProductEntry = () => (
+  <section id="products" className="scroll-mt-20 border-t border-border/50 bg-card px-6 py-20">
+    <div className="mx-auto max-w-6xl">
+      <h2 className="font-[family-name:var(--font-heading)] text-3xl font-bold tracking-tight text-card-foreground sm:text-4xl">
+        Vos impôts d&apos;abord, vos finances ensuite
+      </h2>
+      <div className="mt-10 grid gap-6 md:grid-cols-3">
+        {PRODUCTS.map(({ icon, title, text, action }) => (
+          <section key={title} className="flex flex-col rounded-2xl border border-border bg-background p-6 shadow-sm">
+            <IconCircle icon={icon} tone="done" />
+            <h3 className="mt-5 text-lg font-semibold text-foreground">{title}</h3>
+            <p className="mt-2 mb-6 leading-relaxed text-muted-foreground">{text}</p>
+            <div className="mt-auto">{action}</div>
+          </section>
+        ))}
       </div>
-    </section>
-  )
-}
+    </div>
+  </section>
+)
