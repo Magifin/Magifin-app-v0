@@ -1,8 +1,9 @@
 "use client"
 
 import { cn } from "@/lib/utils"
-import { ShieldCheck, XCircle, Check } from "lucide-react"
-import { MagiHint } from "@/components/wizard/magi-hint"
+import { ShieldCheck, Check } from "lucide-react"
+import { StepHeading } from "@/components/wizard/step-heading"
+import { YesNoChoice } from "@/components/wizard/yes-no-choice"
 import { Label } from "@/components/ui/label"
 import { AmountInput } from "@/components/wizard/amount-input"
 import { AmountName, useIsMissing } from "@/components/wizard/missing-amounts"
@@ -45,69 +46,18 @@ export function StepMortgageInsurance({
 
   return (
     <div>
-      <MagiHint message="Certaines assurances liées au crédit logement peuvent offrir des avantages fiscaux." />
-      <h2 className="font-[family-name:var(--font-heading)] text-2xl font-bold text-foreground sm:text-3xl">
-        {"Avez-vous souscrit une assurance à l'occasion de votre crédit logement ?"}
-      </h2>
-      <p className="mt-2 text-muted-foreground">
-        {"Exemples : solde restant dû (assurance vie), incendie habitation, protection juridique…"}
-      </p>
-
-      <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-        <button
-          onClick={() => handleChange("Oui")}
-          className={cn(
-            "flex flex-1 items-center gap-4 rounded-xl border p-5 transition-all",
-            value === "Oui"
-              ? "border-primary bg-primary/5 shadow-sm"
-              : "border-border bg-card hover:border-primary/30"
-          )}
-        >
-          <div
-            className={cn(
-              "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg",
-              value === "Oui"
-                ? "bg-primary text-primary-foreground"
-                : "bg-muted text-muted-foreground"
-            )}
-          >
-            <ShieldCheck className="h-5 w-5" />
-          </div>
-          <div className="text-left">
-            <p className="font-semibold text-foreground">Oui</p>
-            <p className="text-sm text-muted-foreground">
-              {"J'ai une assurance liée au crédit"}
-            </p>
-          </div>
-        </button>
-
-        <button
-          onClick={() => handleChange("Non")}
-          className={cn(
-            "flex flex-1 items-center gap-4 rounded-xl border p-5 transition-all",
-            value === "Non"
-              ? "border-primary bg-primary/5 shadow-sm"
-              : "border-border bg-card hover:border-primary/30"
-          )}
-        >
-          <div
-            className={cn(
-              "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg",
-              value === "Non"
-                ? "bg-primary text-primary-foreground"
-                : "bg-muted text-muted-foreground"
-            )}
-          >
-            <XCircle className="h-5 w-5" />
-          </div>
-          <div className="text-left">
-            <p className="font-semibold text-foreground">Non</p>
-            <p className="text-sm text-muted-foreground">
-              {"Pas d'assurance liée au crédit"}
-            </p>
-          </div>
-        </button>
-      </div>
+      <StepHeading
+        hint="Certaines assurances liées au crédit logement peuvent offrir des avantages fiscaux."
+        title="Avez-vous souscrit une assurance à l'occasion de votre crédit logement ?"
+        text="Exemples : solde restant dû (assurance vie), incendie habitation, protection juridique…"
+      />
+      <YesNoChoice
+        value={value}
+        onChange={handleChange}
+        icon={ShieldCheck}
+        yes="J'ai une assurance liée au crédit"
+        no="Pas d'assurance liée au crédit"
+      />
 
       {/* YES: Show qualification question first */}
       {value === "Oui" && (

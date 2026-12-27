@@ -1,8 +1,8 @@
 "use client"
 
-import { cn } from "@/lib/utils"
 import { User, Users, Heart, UserPlus } from "lucide-react"
-import { MagiHint } from "@/components/wizard/magi-hint"
+import { ChoiceCards, type Choice } from "@/components/wizard/choice-cards"
+import { StepHeading } from "@/components/wizard/step-heading"
 import { Checkbox } from "@/components/ui/checkbox"
 import { HealthNote } from "@/components/wizard/health-note"
 import { hasLegalPartner, isCouple, type HouseholdSituation, type WizardAnswers } from "@/lib/wizard-store"
@@ -13,12 +13,7 @@ interface StepSituationProps {
   onAnswer: (change: Partial<WizardAnswers>) => void
 }
 
-const situations: {
-  value: HouseholdSituation
-  label: string
-  description: string
-  icon: typeof User
-}[] = [
+const situations: Choice<NonNullable<HouseholdSituation>>[] = [
   {
     value: "Isole",
     label: "Isolé(e)",
@@ -83,43 +78,12 @@ export function StepSituation({ answers, onChange, onAnswer }: StepSituationProp
 
   return (
     <div>
-      <MagiHint message="Votre situation familiale change beaucoup le calcul de votre impôt." />
-      <h2 className="font-[family-name:var(--font-heading)] text-2xl font-bold text-foreground sm:text-3xl">
-        Quelle est votre situation familiale ?
-      </h2>
-      <p className="mt-2 text-muted-foreground">
-        {"Sélectionnez la situation qui correspond à votre ménage."}
-      </p>
-
-      <div className="mt-8 flex flex-col gap-3">
-        {situations.map((s) => (
-          <button
-            key={s.value}
-            onClick={() => onChange(s.value)}
-            className={cn(
-              "flex items-center gap-4 rounded-xl border p-5 text-left transition-all",
-              value === s.value
-                ? "border-primary bg-primary/5 shadow-sm"
-                : "border-border bg-card hover:border-primary/30"
-            )}
-          >
-            <div
-              className={cn(
-                "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg",
-                value === s.value
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-muted text-muted-foreground"
-              )}
-            >
-              <s.icon className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="font-semibold text-foreground">{s.label}</p>
-              <p className="text-sm text-muted-foreground">{s.description}</p>
-            </div>
-          </button>
-        ))}
-      </div>
+      <StepHeading
+        hint="Un couple marié ou cohabitant légal fait une seule déclaration, et une partie du revenu peut être partagée."
+        title="Quelle est votre situation familiale ?"
+        text="Choisissez la situation de votre ménage."
+      />
+      <ChoiceCards options={situations} value={value} onChange={onChange} />
 
       {value && (
         <div className="mt-6 space-y-3">

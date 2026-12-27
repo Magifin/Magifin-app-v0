@@ -1,90 +1,74 @@
 "use client"
 
-import { useEffect, useMemo, Suspense, useRef } from "react"
-import { useState } from "react"
+import { Suspense, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
-import { ArrowLeft, ArrowRight, Save } from "lucide-react"
+import { ArrowLeft, ArrowRight, Clock, Save } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { WizardProgress } from "@/components/wizard/wizard-progress"
 import { AccountDropdown } from "@/components/account-dropdown"
 import { ShowInMenu } from "@/components/dashboard/show-in-menu"
-import { AddDocument, type AddDocumentProps } from "@/components/documents/add-document"
 import { ImportCard } from "@/components/import/import-card"
 import { SaveConflict } from "@/components/results/save-conflict"
 import { SaveSimulationDialog } from "@/components/results/save-simulation-dialog"
+import { EstimateCard, EstimateLine } from "@/components/wizard/estimate"
+import { FirstResult } from "@/components/wizard/first-result"
 import { MissingAmounts } from "@/components/wizard/missing-amounts"
-import { StepTaxYear } from "@/components/wizard/step-tax-year"
-import { StepRegion } from "@/components/wizard/step-region"
-import { StepActivity } from "@/components/wizard/step-activity"
-import { StepStatus } from "@/components/wizard/step-status"
-import { StepSituation } from "@/components/wizard/step-situation"
-import { StepRevenu } from "@/components/wizard/step-revenu"
-import { StepChildren } from "@/components/wizard/step-children"
-import { StepChildcare } from "@/components/wizard/step-childcare"
-import { StepServices } from "@/components/wizard/step-services"
-import { StepPension } from "@/components/wizard/step-pension"
-import { StepHousing } from "@/components/wizard/step-housing"
-import { StepPropertyUse } from "@/components/wizard/step-property-use"
-import { StepExpenses } from "@/components/wizard/step-expenses"
-import { StepMunicipality } from "@/components/wizard/step-municipality"
-import { StepOtherIncome } from "@/components/wizard/step-other-income"
-import { StepOtherProperty } from "@/components/wizard/step-other-property"
-import { StepMortgage } from "@/components/wizard/step-mortgage"
-import { StepMortgageInsurance } from "@/components/wizard/step-mortgage-insurance"
-import {
-  useWizard,
-  getAvailableSteps,
-  getStepIndex,
-  getPreviousStepId,
-  bothHaveSalary,
-  isCouple,
-  needsLoanAmount,
-  receivedDividends,
-  needsOldLoanDetails,
-  wizardStore,
-} from "@/lib/wizard-store"
+import { Question } from "@/components/wizard/question"
+import { PageTitle, QuestionSection } from "@/components/wizard/step-heading"
+import { TopicPage } from "@/components/wizard/topic-page"
+import { useEstimate } from "@/components/wizard/use-estimate"
+import { useWizard, wizardStore, type WizardAnswers } from "@/lib/wizard-store"
 import { useAuth } from "@/lib/auth-context"
-import { hasIncome, mapWizardAnswers } from "@/lib/fiscal/belgium/household/from-wizard"
+import { mapWizardAnswers } from "@/lib/fiscal/belgium/household/from-wizard"
 import { getAvailableTaxYears } from "@/lib/fiscal/tax-year"
 import { buildFolderUrl, buildImportUrl, readFolderTab } from "@/lib/resume-url"
-import { nextOpenStepId } from "@/lib/wizard/import"
-import { peopleOf } from "@/lib/wizard/people"
-import { countBeforeResult, isStepAnswered } from "@/lib/wizard/open-questions"
-import { useFiscalRules } from "@/lib/wizard/use-fiscal-rules"
+import { isStepAnswered } from "@/lib/wizard/open-questions"
+import {
+  FIRST_RESULT,
+  countBeforeResult,
+  declineTheRest,
+  getAnsweredSteps,
+  getNextStepId,
+  getPageOf,
+  getPages,
+  getPreviousStepId,
+  type WizardPage,
+} from "@/lib/wizard/pages"
 import { checkSaved } from "@/lib/save-draft"
 import { track } from "@/lib/track"
 import { cn } from "@/lib/utils"
 import { useKeyboardHeight } from "@/lib/use-keyboard-height"
 
+/** The title above the questions of a page that has more than one */
+function titleOf({ id }: WizardPage): { title: string; text: string } | null {
+  switch (id) {
+    case "place":
+      return { title: "Commençons par votre déclaration", text: "L'année et votre commune changent le calcul." }
+    case "home":
+      return { title: "Votre logement", text: "Un prêt hypothécaire peut donner une réduction d'impôt." }
+    default:
+      return null
+  }
+}
+
 function WizardContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { state, setAnswer, goToStep, markStepComplete, resetWizard } = useWizard()
+  const { state, setAnswer, goToStep, setCompletedStepIds, resetWizard } = useWizard()
   const { user: authUser, profile, isLoading: authLoading } = useAuth()
   const keyboardHeight = useKeyboardHeight()
   const { answers, completedStepIds, editingSimulationId, returnTab, resultOpened } = state
   // Someone who came to correct one answer goes back to the list they were reading
   const resultsLabel = returnTab === "remplir" ? "Revenir à ma relecture" : "Voir mes résultats"
 
-  const availableSteps = getAvailableSteps(answers)
+  const { currentStepId } = state
+  const pages = getPages(answers)
   // A question can disappear after another answer changes, for example in a saved draft
-  const currentStepId = availableSteps.some((step) => step.id === state.currentStepId)
-    ? state.currentStepId
-    : state.currentStepId === "revenu"
-      ? "activity"
-      : "taxYear"
-  const currentIndex = getStepIndex(currentStepId, answers)
-  const totalSteps = availableSteps.length
-  const people = peopleOf(answers, setAnswer)
-  const rules = useFiscalRules(answers.taxYear)
-  const noIncome = hasIncome(answers)
-    ? null
-    : {
-        value: answers.noIncome,
-        onChange: (value: boolean) => setAnswer("noIncome", value),
-        incomeYear: answers.taxYear && answers.taxYear - 1,
-      }
+  const page = getPageOf(currentStepId, answers)
+  const isFirstResult = currentStepId === FIRST_RESULT && mapWizardAnswers(answers).status === "ready"
+  // Someone who saw the results already has no use for a first one
+  const hasFirstResult = !resultOpened
 
   // Track if we've already processed the resume/reset logic
   const hasProcessedResume = useRef(false)
@@ -158,26 +142,51 @@ function WizardContent() {
     return mapWizardAnswers(answers).status !== "unsupported"
   }, [answers])
 
-  const isAnswered = isStepAnswered(currentStepId, answers)
+  const declined = declineTheRest(page, answers)
+  const isAnswered = page.stepIds.every((id) => isStepAnswered(id, { ...answers, ...declined }))
   const beforeResult = countBeforeResult(answers, completedStepIds, currentStepId)
   const canViewResults = beforeResult === 0
+  const estimate = useEstimate(answers, isReady && canViewResults)
   // After an import, or when someone came back to change one answer, the result is what they are waiting for
   const isResultFirst = canViewResults && (resultOpened || answers.importedSteps.length > 0)
 
-  // Not while a question is filled in for the first time: then every next amount would be called missing
+  // The answers when this page opened, to know whether something was filled in
+  const [opened, setOpened] = useState({ pageId: page.id, answers })
+  if (opened.pageId !== page.id || (!isReady && opened.answers !== answers)) setOpened({ pageId: page.id, answers })
+
   const isBack = resultOpened || completedStepIds.includes(currentStepId)
   useEffect(() => {
-    if (!isReady || !isBack || !window.matchMedia("(pointer: fine)").matches) return
-    const field = document.querySelector<HTMLElement>("[data-missing]")
-    field?.scrollIntoView({ block: "center" })
-    field?.focus({ preventScroll: true })
+    if (!isReady) return
+    const section = document.getElementById(`question-${currentStepId}`)
+    // Not while a question is filled in for the first time: then every next amount would be called missing
+    const field =
+      isBack && window.matchMedia("(pointer: fine)").matches
+        ? section?.querySelector<HTMLElement>("[data-missing]")
+        : null
+    if (field) {
+      field.scrollIntoView({ block: "center" })
+      field.focus({ preventScroll: true })
+    } else if (section && page.stepIds.indexOf(currentStepId) > 0) {
+      section.scrollIntoView({ block: "center" })
+    } else {
+      window.scrollTo(0, 0)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when a question opens, not while it is filled in
   }, [isReady, currentStepId])
 
-  const handleNext = () => {
-    markStepComplete(currentStepId)
-    const nextStepId = nextOpenStepId(currentStepId, answers)
+  // A secondary question can wait: the result page offers it again
+  const canPass = page.group === "secondary" && mapWizardAnswers(answers).status === "ready"
+  const isPassing = canPass && opened.answers === answers && getAnsweredSteps(page, answers).length === 0
 
+  const completePage = (changes: Partial<WizardAnswers> = {}) => {
+    if (isFirstResult) return
+    for (const [key, value] of Object.entries(changes)) setAnswer(key as keyof WizardAnswers, value as never)
+    setCompletedStepIds([...new Set([...completedStepIds, ...getAnsweredSteps(page, { ...answers, ...changes })])])
+  }
+
+  const handleNext = () => {
+    completePage(isPassing ? {} : declined)
+    const nextStepId = getNextStepId(currentStepId, answers, hasFirstResult)
     if (nextStepId) {
       goToStep(nextStepId)
     } else {
@@ -187,244 +196,30 @@ function WizardContent() {
     }
   }
 
+  const previousStepId = getPreviousStepId(currentStepId, answers, hasFirstResult)
   const handleBack = () => {
-    const prevStepId = getPreviousStepId(currentStepId, answers)
-    if (prevStepId) {
-      goToStep(prevStepId)
-    }
+    if (previousStepId) goToStep(previousStepId)
   }
 
-  const handleStepClick = (stepId: string) => {
+  const handleOpen = (stepId: string) => {
     track("wizard_step_clicked", { stepId })
     goToStep(stepId)
   }
 
   const handleViewResults = () => {
-    if (isAnswered) markStepComplete(currentStepId)
+    completePage()
     track("wizard_view_results_clicked", { stepId: currentStepId, isFullySupported })
     router.push("/results")
   }
 
-  const addDocument = (stepId: AddDocumentProps["stepId"]) =>
-    answers.taxYear !== null && (
-      <AddDocument
-        stepId={stepId}
-        answers={answers}
-        taxYear={answers.taxYear}
-        simulationId={editingSimulationId ?? undefined}
-      />
-    )
-
   const importedDocument = `déclaration${answers.importedYear ? ` ${answers.importedYear}` : ""}`
   const filledText = !answers.importedSteps.length
     ? null
-    : currentStepId !== "taxYear" && answers.importedSteps.includes(currentStepId)
+    : page.id !== "place" && page.stepIds.every((id) => answers.importedSteps.includes(id))
       ? `Déjà rempli, avec votre ${importedDocument} ou vos réponses. Vous pouvez encore changer la réponse.`
       : `Votre ${importedDocument} est reprise.`
-
-  const renderStep = () => {
-    switch (currentStepId) {
-      case "taxYear":
-        return (
-          <StepTaxYear
-            value={answers.taxYear}
-            onChange={(v) => setAnswer("taxYear", v)}
-          />
-        )
-      case "region":
-        return (
-          <StepRegion
-            value={answers.region}
-            onChange={(v) => setAnswer("region", v)}
-          />
-        )
-      case "municipality":
-        return (
-          <StepMunicipality
-            taxYear={answers.taxYear}
-            value={answers.municipality}
-            onChange={(v) => setAnswer("municipality", v)}
-          />
-        )
-      case "status":
-        return (
-          <StepStatus
-            value={answers.status}
-            onChange={(v) => setAnswer("status", v)}
-          />
-        )
-      case "situation":
-        return (
-          <StepSituation
-            answers={answers}
-            onChange={(v) => setAnswer("householdSituation", v)}
-            onAnswer={(change) => {
-              for (const [key, value] of Object.entries(change)) {
-                setAnswer(key as keyof typeof answers, value as never)
-              }
-            }}
-          />
-        )
-      case "revenu":
-        return (
-          <StepRevenu
-            document={addDocument("revenu")}
-            incomeBracket={answers.incomeBracket}
-            onIncomeBracketChange={(v) => setAnswer("incomeBracket", v)}
-            people={
-              bothHaveSalary(answers) ? people : { ...people, partner: null }
-            }
-            noIncome={noIncome}
-            isSelfEmployed={answers.status === "Independant"}
-            isCouple={isCouple(answers)}
-            alsoSelfEmployed={answers.alsoSelfEmployed}
-            onAlsoSelfEmployedChange={(v) => setAnswer("alsoSelfEmployed", v)}
-          />
-        )
-      case "activity":
-        return (
-          <StepActivity
-            document={addDocument("activity")}
-            {...people}
-            taxYear={answers.taxYear}
-            salary={
-              answers.status === "Independant"
-                ? { value: answers.alsoSalary, onChange: (v) => setAnswer("alsoSalary", v) }
-                : null
-            }
-          />
-        )
-      case "otherIncome":
-        return (
-          <StepOtherIncome
-            document={addDocument("otherIncome")}
-            {...people}
-            taxYear={answers.taxYear}
-            hasDividends={receivedDividends(answers)}
-            onHasDividendsChange={(value) => {
-              setAnswer("hasDividends", value)
-              if (value === "Non") people.onClear(["dividendTaxWithheld"])
-            }}
-            noIncome={noIncome}
-          />
-        )
-      case "children":
-        return <StepChildren answers={answers} onChange={setAnswer} />
-      case "childcare":
-        return (
-          <StepChildcare
-            hasChildcare={answers.childcare}
-            childcareCost={answers.childcareCost}
-            childcareDays={answers.childcareDays}
-            rules={rules}
-            onHasChange={(v) => setAnswer("childcare", v)}
-            onCostChange={(v) => setAnswer("childcareCost", v)}
-            onDaysChange={(v) => setAnswer("childcareDays", v)}
-          />
-        )
-      case "services":
-        return (
-          <StepServices
-            hasServices={answers.serviceVouchers}
-            onHasChange={(v) => setAnswer("serviceVouchers", v)}
-            people={people}
-            rules={rules}
-          />
-        )
-      case "pension":
-        return (
-          <StepPension
-            document={addDocument("pension")}
-            hasPension={answers.pensionSaving}
-            onHasChange={(v) => setAnswer("pensionSaving", v)}
-            people={people}
-            rules={rules}
-          />
-        )
-      case "housing":
-        return (
-          <StepHousing
-            value={answers.housingStatus}
-            onChange={(v) => setAnswer("housingStatus", v)}
-          />
-        )
-      case "propertyUse":
-        return (
-          <StepPropertyUse
-            value={answers.propertyUse}
-            onChange={(v) => setAnswer("propertyUse", v)}
-          />
-        )
-      case "otherProperty":
-        return (
-          <StepOtherProperty
-            value={answers.hasOtherProperty}
-            onChange={(v) => setAnswer("hasOtherProperty", v)}
-            people={people}
-          />
-        )
-      case "expenses":
-        return (
-          <StepExpenses
-            donations={answers.donations}
-            onDonationsChange={(v) => setAnswer("donations", v)}
-            people={people}
-            rules={rules}
-          />
-        )
-      case "mortgage":
-        return (
-          <StepMortgage
-            hasMortgagePayments={answers.hasMortgagePayments}
-            mortgageYear={answers.mortgageYear}
-            loanAmount={
-              needsLoanAmount(answers)
-                ? { value: answers.mortgageAmount, onChange: (v) => setAnswer("mortgageAmount", v) }
-                : null
-            }
-            oldLoan={
-              needsOldLoanDetails(answers)
-                ? {
-                    children: answers.mortgageChildren,
-                    onChildrenChange: (v) => setAnswer("mortgageChildren", v),
-                    cadastralIncome: answers.ownCadastralIncome,
-                    onCadastralIncomeChange: (v) => setAnswer("ownCadastralIncome", v),
-                  }
-                : null
-            }
-            borrowers={
-              isCouple(answers)
-                ? {
-                    value: answers.mortgageBorrowers,
-                    onChange: (v) => setAnswer("mortgageBorrowers", v),
-                  }
-                : null
-            }
-            onYearChange={(v) => setAnswer("mortgageYear", v)}
-            mortgageInterest={answers.mortgageInterest}
-            mortgageCapital={answers.mortgageCapital}
-            onHasChange={(v) => setAnswer("hasMortgagePayments", v)}
-            onInterestChange={(v) => setAnswer("mortgageInterest", v)}
-            onCapitalChange={(v) => setAnswer("mortgageCapital", v)}
-          />
-        )
-      case "mortgageInsurance":
-        return (
-          <StepMortgageInsurance
-            value={answers.mortgageInsuranceYesNo}
-            category={answers.mortgageInsuranceCategory}
-            annualPremium={answers.mortgageInsuranceAnnualPremium}
-            linkedToLoan={answers.mortgageInsuranceLinkedToLoan}
-            onChange={(v) => setAnswer("mortgageInsuranceYesNo", v)}
-            onCategoryChange={(v) => setAnswer("mortgageInsuranceCategory", v)}
-            onAnnualPremiumChange={(v) => setAnswer("mortgageInsuranceAnnualPremium", v)}
-            onLinkedToLoanChange={(v) => setAnswer("mortgageInsuranceLinkedToLoan", v)}
-          />
-        )
-      default:
-        return null
-    }
-  }
+  const importUrl = editingSimulationId || completedStepIds.length > 0 ? buildImportUrl() : "/import?from=wizard"
+  const importLink = !filledText && page.id !== "place" && <ImportCard href={importUrl} filledText={null} isShort />
 
   if (!isReady) {
     return (
@@ -443,14 +238,27 @@ function WizardContent() {
     )
   }
 
-  const isFirstStep = currentIndex === 0
-  const isLastStep = nextOpenStepId(currentStepId, answers) === null
+  const isLastPage = getNextStepId(currentStepId, answers, hasFirstResult) === null
+  const showResults = isLastPage || (canViewResults && (isResultFirst || page.group === "secondary"))
+  const ofGroup = pages.filter(({ group }) => group === page.group)
+  const heading = titleOf(page)
+
+  const isStarted = completedStepIds.length > 0 && !editingSimulationId
+  const later = (
+    <Button variant="outline" size="sm" className="border-primary text-primary hover:text-primary" asChild>
+      <Link href={authUser ? "/dashboard" : "/"} aria-label="Continuer plus tard" title="Vos réponses sont gardées">
+        <Clock className="h-4 w-4" aria-hidden />
+        <span className="hidden sm:inline">Continuer plus tard</span>
+        <span className="sm:hidden">Plus tard</span>
+      </Link>
+    </Button>
+  )
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <ShowInMenu simulationId={editingSimulationId} />
       {authUser ? (
-        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 pt-6 sm:px-6 lg:pt-8">
+        <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 px-4 pt-6 sm:px-6 lg:pt-8">
           <Link
             href={editingSimulationId ? buildFolderUrl(editingSimulationId, returnTab ?? undefined) : "/dashboard/simulations"}
             className="flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
@@ -459,6 +267,7 @@ function WizardContent() {
             {editingSimulationId ? "Retour à ma déclaration" : "Toutes mes simulations"}
           </Link>
           <div className="flex items-center gap-3">
+            {isStarted && later}
             {editingSimulationId && (
               <SaveSimulationDialog
                 taxYear={answers.taxYear}
@@ -480,14 +289,18 @@ function WizardContent() {
         </div>
       ) : (
         <header className="border-b border-border/50 px-4 py-4 sm:px-6">
-          <div className="mx-auto flex max-w-3xl items-center justify-between gap-2">
-            <Link
-              href={resultOpened ? "/results" : "/"}
-              className="flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              <span className="sr-only sm:not-sr-only">{resultOpened ? "Retour à mon résultat" : "Retour"}</span>
-            </Link>
+          <div className="mx-auto flex max-w-5xl items-center justify-between gap-2">
+            {isStarted && !resultOpened ? (
+              later
+            ) : (
+              <Link
+                href={resultOpened ? "/results" : "/"}
+                className="flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                <span className="sr-only sm:not-sr-only">{resultOpened ? "Retour à mon résultat" : "Retour"}</span>
+              </Link>
+            )}
             <Link
               href="/"
               className="font-[family-name:var(--font-heading)] text-lg font-bold tracking-tight text-foreground transition-colors hover:text-primary"
@@ -499,7 +312,7 @@ function WizardContent() {
               <Button variant="ghost" size="sm" asChild>
                 <Link href="/auth/login?redirect=/wizard">Se connecter</Link>
               </Button>
-              <Button size="sm" asChild>
+              <Button size="sm" asChild className="hidden sm:inline-flex">
                 <Link href="/auth/sign-up?redirect=/wizard">Créer un compte</Link>
               </Button>
             </div>
@@ -507,81 +320,131 @@ function WizardContent() {
         </header>
       )}
 
-      <WizardProgress
-        steps={availableSteps}
-        currentStepId={currentStepId}
-        completedStepIds={completedStepIds}
-        isFree={canViewResults}
-        onStepClick={handleStepClick}
-      />
-
-      <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-6 pt-6 pb-10">
-        <p className="mb-5 text-center text-sm text-muted-foreground">
-          {[
-            profile?.first_name && `Bonjour, ${profile.first_name}`,
-            `Étape ${currentIndex + 1} sur ${totalSteps}`,
-            answers.taxYear !== null &&
-              currentStepId !== "taxYear" &&
-              `Déclaration ${answers.taxYear}, revenus ${answers.taxYear - 1}`,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </p>
+      <div className="@container mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 pt-6 sm:px-6">
+        <WizardProgress
+          pages={pages}
+          currentPageId={isFirstResult ? undefined : page.id}
+          completedStepIds={completedStepIds}
+          isFree={canViewResults}
+          onOpen={handleOpen}
+        />
 
         {changedElsewhere && (
-          <div className="mb-8">
+          <div className="mt-6">
             <SaveConflict onSolved={() => setChangedElsewhere(false)} />
           </div>
         )}
 
-        <div className="flex-1">
-          <ImportCard
-            href={editingSimulationId || completedStepIds.length > 0 ? buildImportUrl() : "/import?from=wizard"}
-            filledText={filledText}
-          />
-          <MissingAmounts answers={answers} isShown={isBack}>
-            {renderStep()}
-          </MissingAmounts>
-        </div>
-
-        {/* Always in view, also above the keyboard of a phone */}
-        <div
-          style={{ bottom: keyboardHeight }}
-          className="sticky z-10 -mx-6 mt-10 flex items-center justify-between gap-2 border-t border-border/50 bg-background px-6 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
-        >
-          <Button variant="ghost" onClick={handleBack} disabled={isFirstStep} aria-label="Précédent">
-            <ArrowLeft className="h-4 w-4 sm:mr-2" />
-            <span className="hidden sm:inline">Précédent</span>
-          </Button>
-          <div className="flex items-center gap-2 sm:gap-3">
-            {!canViewResults && !isLastStep && (
-              <p className="text-right text-xs text-balance text-muted-foreground sm:text-sm">
-                Encore {beforeResult} question{beforeResult > 1 && "s"} avant votre résultat
-              </p>
-            )}
-            {!isLastStep && (
-              <Button
-                variant={isResultFirst ? "outline" : "default"}
-                onClick={handleNext}
-                disabled={!isAnswered}
-                className={cn(!isResultFirst && "order-last")}
-              >
-                Suivant
-              </Button>
-            )}
-            {(canViewResults || isLastStep) && (
-              <Button
-                variant={isResultFirst || isLastStep ? "default" : "outline"}
-                onClick={isLastStep && isAnswered ? handleNext : handleViewResults}
-                disabled={!canViewResults && !isAnswered}
-                className={cn(!isResultFirst && !isLastStep && "border-primary text-primary hover:text-primary")}
-              >
-                {resultsLabel}
-                <ArrowRight className="hidden h-4 w-4 sm:block" aria-hidden />
-              </Button>
-            )}
+        {isFirstResult ? (
+          <div className="pt-8">
+            <FirstResult
+              answers={answers}
+              estimate={estimate}
+              pages={pages
+                .filter(({ group }) => group === "secondary")
+                .map((item) => ({ ...item, isDone: item.stepIds.every((id) => completedStepIds.includes(id)) }))}
+              onOpen={handleOpen}
+              onBack={handleBack}
+              onNext={handleNext}
+              onViewResults={handleViewResults}
+            />
           </div>
-        </div>
+        ) : (
+          <div className="flex flex-1 items-start gap-12 pt-7">
+            <div className="flex min-w-0 flex-1 flex-col self-stretch">
+              <div className="flex-1">
+                {filledText && (
+                  <div className="mb-6">
+                    <ImportCard href={importUrl} filledText={filledText} />
+                  </div>
+                )}
+                <p className="mb-1 text-sm text-muted-foreground">
+                  <span className="font-semibold text-primary">
+                    {`Question ${page.group === "main" ? "principale" : "secondaire"} ${ofGroup.findIndex(({ id }) => id === page.id) + 1} sur ${ofGroup.length}`}
+                  </span>
+                  {page.id === "place"
+                    ? profile?.first_name && ` · Bonjour, ${profile.first_name}`
+                    : answers.taxYear !== null &&
+                      ` · Déclaration ${answers.taxYear}, revenus ${answers.taxYear - 1}`}
+                </p>
+                {heading && <PageTitle {...heading} />}
+                {page.id === "place" && !filledText && (
+                  <div className="mt-6">
+                    <ImportCard href={importUrl} filledText={null} />
+                  </div>
+                )}
+                {page.id === "otherIncome" || page.id === "expenses" ? (
+                  <TopicPage key={page.id} pageId={page.id} />
+                ) : (
+                  page.stepIds.map((id) => {
+                    const question = (
+                      <MissingAmounts key={id} answers={answers} isShown={resultOpened || completedStepIds.includes(id)}>
+                        <Question stepId={id} />
+                      </MissingAmounts>
+                    )
+                    return heading ? (
+                      <section
+                        key={id}
+                        id={`question-${id}`}
+                        className="mt-4 rounded-2xl border border-border bg-card p-5 shadow-sm first-of-type:mt-6 sm:p-6"
+                      >
+                        <QuestionSection>{question}</QuestionSection>
+                      </section>
+                    ) : (
+                      <div key={id} id={`question-${id}`}>
+                        {question}
+                      </div>
+                    )
+                  })
+                )}
+                {importLink && <div className="mt-8 @4xl:hidden">{importLink}</div>}
+              </div>
+
+              {/* Always in view, also above the keyboard of a phone */}
+              <div
+                style={{ bottom: keyboardHeight }}
+                className="sticky z-10 -mx-4 mt-10 border-t border-border/50 bg-background px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6 @4xl:mx-0 @4xl:px-0 @4xl:pt-4"
+              >
+                <div className="mb-3 @4xl:hidden">
+                  <EstimateLine answers={answers} before={beforeResult} estimate={estimate} />
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <Button variant="ghost" onClick={handleBack} disabled={!previousStepId} aria-label="Précédent">
+                    <ArrowLeft className="h-4 w-4 sm:mr-2" />
+                    <span className="hidden sm:inline">Précédent</span>
+                  </Button>
+                  <div className="flex items-center gap-2 sm:gap-3">
+                    {!isLastPage && (
+                      <Button
+                        variant={isResultFirst ? "outline" : "default"}
+                        onClick={handleNext}
+                        disabled={!isAnswered && !canPass}
+                        className={cn(!isResultFirst && "order-last")}
+                      >
+                        {isPassing ? "Passer" : "Suivant"}
+                      </Button>
+                    )}
+                    {showResults && (
+                      <Button
+                        variant={isResultFirst || isLastPage ? "default" : "outline"}
+                        onClick={isLastPage && isAnswered ? handleNext : handleViewResults}
+                        disabled={!canViewResults && !isAnswered}
+                        className={cn(!isResultFirst && !isLastPage && "border-primary text-primary hover:text-primary")}
+                      >
+                        {resultsLabel}
+                        <ArrowRight className="hidden h-4 w-4 sm:block" aria-hidden />
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+            <aside className="sticky top-6 hidden w-72 shrink-0 space-y-3 @4xl:block">
+              <EstimateCard answers={answers} before={beforeResult} estimate={estimate} />
+              {importLink}
+            </aside>
+          </div>
+        )}
       </div>
     </div>
   )

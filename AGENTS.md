@@ -21,6 +21,8 @@ Merging into `main` puts the site live. Never push to `main`, and never skip a t
 | What | Where |
 | --- | --- |
 | Answers and the order of the questions | `lib/wizard/answers.ts`, screens in `components/wizard` |
+| Which questions share a page, main or secondary, and the first result | `lib/wizard/pages.ts`. A new question needs its `page` in `WIZARD_STEPS` |
+| The cards to choose from (other income, expenses) | `lib/wizard/topics.ts` and `components/wizard/topic-page.tsx`. A new amount needs a card, a test checks it |
 | From the answers to the calculation | `lib/fiscal/belgium/household/from-wizard.ts` |
 | Tax calculation | `lib/fiscal/belgium/household` |
 | Rules of each declaration year | The rules database (`rules-database.ts`), with a copy in `lib/fiscal/belgium/data` for when it cannot be reached |
@@ -47,7 +49,7 @@ Merging into `main` puts the site live. Never push to `main`, and never skip a t
 
 | Change | Also check |
 | --- | --- |
-| A region or a group of people is opened | `lib/coverage.ts` (home page, FAQ and questionnaire follow), the list of municipalities, the texts of `components/wizard/step-mortgage.tsx` and `step-services.tsx` that name Wallonia |
+| A region or a group of people is opened | `lib/coverage.ts` (home page, FAQ and questionnaire follow), the list of municipalities, the texts of `components/wizard/step-mortgage.tsx` and `topic-page.tsx` that name Wallonia |
 | A new declaration year, or its official form comes out | `lib/fiscal/tax-year.ts`, the rules database and its copy, `tax-form/guide.ts`, the example on the home page (`lib/landing/example.ts`) |
 | A rare situation is added to the calculation | The FAQ answers about differences with MyMinfin and about the result |
 | Prices, payment or the number of free documents | `lib/offers.ts`, `lib/documents.ts`, `/offres`, `/conditions`, the FAQ |

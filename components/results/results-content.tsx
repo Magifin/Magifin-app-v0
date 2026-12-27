@@ -72,7 +72,7 @@ function Header({ isVisitor, editUrl }: { isVisitor: boolean; editUrl: string })
 function Unfinished({ mapping }: { mapping: Exclude<WizardMapping, { status: "ready" }> }) {
   const { state, setAnswer } = useWizard()
   const { taxYear } = state.answers
-  const isIncomeMissing = mapping.status === "incomplete" && ["revenu", "activity"].includes(mapping.stepId)
+  const isIncomeMissing = mapping.status === "incomplete" && ["revenu", "activity", "otherIncome"].includes(mapping.stepId)
   return (
     <section>
       <h1 className="font-[family-name:var(--font-heading)] text-3xl font-bold text-balance text-foreground">

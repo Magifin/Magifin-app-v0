@@ -1,5 +1,6 @@
 import Link from "next/link"
-import { ArrowRight, CircleAlert, Plus } from "lucide-react"
+import { ArrowRight } from "lucide-react"
+import { MissingInformation } from "@/components/results/missing-information"
 import { Button } from "@/components/ui/button"
 import type { WizardMapping } from "@/lib/fiscal/belgium/household/from-wizard"
 import { isProvisionalTaxYear } from "@/lib/fiscal/tax-year"
@@ -24,7 +25,7 @@ interface ResultAmountProps {
   isHero?: boolean
 }
 
-function labelOf(balance: number, isWithheldMissing: boolean) {
+export function labelOf(balance: number, isWithheldMissing: boolean) {
   if (balance === 0) return "Rien à payer ni à récupérer"
   if (balance > 0) return "Remboursement estimé"
   return isWithheldMissing ? "Impôt estimé, avant déduction du précompte" : "Montant estimé à payer"
@@ -72,29 +73,10 @@ export function ResultAmount({ answers, result, mapping, simulationId, completed
       )}
 
       {incomplete.length > 0 ? (
-        <div className="mt-6">
-          <h3 className="flex items-center gap-2 font-semibold text-amber-800">
-            <CircleAlert className="h-5 w-5 shrink-0 text-amber-600" aria-hidden />
-            Estimation, {incomplete.length} information{incomplete.length > 1 && "s"} manquante
-            {incomplete.length > 1 && "s"}
-          </h3>
-          <ul className="mt-3 divide-y divide-border border-y border-border">
-            {incomplete.map((item) => (
-              <li key={item.id} className="flex items-center justify-between gap-4 py-3">
-                <div className="min-w-0">
-                  <p className="font-semibold text-foreground">{item.label}</p>
-                  <p className="text-sm text-muted-foreground">{item.reason}</p>
-                </div>
-                <Button asChild className="shrink-0">
-                  <Link href={buildResumeUrl(item.stepId, simulationId)} aria-label={`Ajouter : ${item.label}`}>
-                    <Plus className="h-4 w-4" aria-hidden />
-                    Ajouter
-                  </Link>
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <MissingInformation
+          items={incomplete}
+          renderAdd={(item, content) => <Link href={buildResumeUrl(item.stepId, simulationId)}>{content}</Link>}
+        />
       ) : (
         <p className="mt-3 text-sm text-muted-foreground">
           Estimation basée sur vos réponses. Le montant réel peut varier.

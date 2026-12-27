@@ -179,62 +179,73 @@ export type ChangeAnswers = (change: (answers: WizardAnswers) => WizardAnswers) 
 export type MortgageInsuranceCategory = "solde_restant_du" | "other" | null
 
 // === Step definitions ===
+/** The screens of the questionnaire. Some hold several questions. */
+export type PageId =
+  | "place"
+  | "status"
+  | "household"
+  | "children"
+  | "salary"
+  | "activity"
+  | "otherIncome"
+  | "expenses"
+  | "home"
+  | "property"
+
 export interface WizardStep {
   id: string
   title: string
   shortTitle: string
+  /** The screen that asks this question */
+  page: PageId
   condition?: (answers: WizardAnswers) => boolean
 }
 
+const hasLoan = (a: WizardAnswers) => a.housingStatus === "ProprietaireAvecPret"
+
 export const WIZARD_STEPS: WizardStep[] = [
-  { id: "taxYear", title: "Déclaration fiscale", shortTitle: "Déclaration" },
-  { id: "region", title: "Votre région", shortTitle: "Région" },
+  { id: "taxYear", title: "Déclaration fiscale", shortTitle: "Déclaration", page: "place" },
+  { id: "region", title: "Votre région", shortTitle: "Région", page: "place" },
   {
     id: "municipality",
     title: "Votre commune",
     shortTitle: "Commune",
+    page: "place",
     condition: (a) => a.region === "Wallonie",
   },
-  { id: "status", title: "Statut professionnel", shortTitle: "Statut" },
-  { id: "situation", title: "Situation du ménage", shortTitle: "Ménage" },
-  { id: "revenu", title: "Salaire et impôts retenus", shortTitle: "Salaire", condition: hasSalaryStep },
+  { id: "status", title: "Statut professionnel", shortTitle: "Statut", page: "status" },
+  { id: "situation", title: "Situation du ménage", shortTitle: "Ménage", page: "household" },
+  { id: "children", title: "Personnes à charge", shortTitle: "À charge", page: "children" },
+  {
+    id: "revenu",
+    title: "Salaire et impôts retenus",
+    shortTitle: "Salaire",
+    page: "salary",
+    condition: hasSalaryStep,
+  },
   {
     id: "activity",
     title: "Activité d'indépendant",
     shortTitle: "Indépendant",
+    page: "activity",
     condition: hasActivity,
   },
-  { id: "otherIncome", title: "Autres revenus", shortTitle: "Autres revenus" },
-  { id: "children", title: "Personnes à charge", shortTitle: "À charge" },
-  {
-    id: "childcare",
-    title: "Frais de garde",
-    shortTitle: "Garde",
-    condition: hasChildren,
-  },
-  { id: "services", title: "Titres-services", shortTitle: "Titres-services" },
-  { id: "pension", title: "Épargne pension", shortTitle: "Pension" },
-  { id: "housing", title: "Logement", shortTitle: "Logement" },
-  {
-    id: "propertyUse",
-    title: "Usage du bien",
-    shortTitle: "Usage bien",
-    condition: (a) => a.housingStatus === "ProprietaireAvecPret",
-  },
-  {
-    id: "mortgage",
-    title: "Crédit hypothécaire",
-    shortTitle: "Crédit",
-    condition: (a) => a.housingStatus === "ProprietaireAvecPret",
-  },
+  { id: "otherIncome", title: "Autres revenus", shortTitle: "Autres revenus", page: "otherIncome" },
+  { id: "childcare", title: "Frais de garde", shortTitle: "Garde", page: "expenses", condition: hasChildren },
+  { id: "services", title: "Titres-services", shortTitle: "Titres-services", page: "expenses" },
+  { id: "pension", title: "Épargne pension", shortTitle: "Pension", page: "expenses" },
+  { id: "expenses", title: "Autres dépenses", shortTitle: "Dépenses", page: "expenses" },
+  { id: "housing", title: "Logement", shortTitle: "Logement", page: "home" },
+  { id: "propertyUse", title: "Usage du bien", shortTitle: "Usage bien", page: "home", condition: hasLoan },
+  { id: "mortgage", title: "Crédit hypothécaire", shortTitle: "Crédit", page: "home", condition: hasLoan },
   {
     id: "mortgageInsurance",
     title: "Assurance liée au prêt",
     shortTitle: "Assurance prêt",
-    condition: (a) => a.housingStatus === "ProprietaireAvecPret",
+    page: "home",
+    condition: hasLoan,
   },
-  { id: "otherProperty", title: "Autres biens immobiliers", shortTitle: "Autres biens" },
-  { id: "expenses", title: "Autres dépenses", shortTitle: "Dépenses" },
+  { id: "otherProperty", title: "Autres biens immobiliers", shortTitle: "Autres biens", page: "property" },
 ]
 
 // === Default state ===
@@ -300,27 +311,14 @@ export function withDefaultAnswers(answers: Partial<WizardAnswers>): WizardAnswe
 }
 
 // === Helper functions ===
+/** The questions that apply to these answers, in the order of the screens */
 export function getAvailableSteps(answers: WizardAnswers): WizardStep[] {
   const steps = WIZARD_STEPS.filter((step) => !step.condition || step.condition(answers))
-  const salary = steps.find((step) => step.id === "revenu")
-  if (answers.status !== "Independant" || !salary) return steps
-  // The main activity comes first, then the salary
-  return steps.flatMap((step) => (step === salary ? [] : step.id === "activity" ? [step, salary] : [step]))
-}
-
-export function getStepIndex(stepId: string, answers: WizardAnswers): number {
-  const available = getAvailableSteps(answers)
-  return available.findIndex((s) => s.id === stepId)
-}
-
-export function getPreviousStepId(
-  currentStepId: string,
-  answers: WizardAnswers
-): string | null {
-  const available = getAvailableSteps(answers)
-  const currentIndex = available.findIndex((s) => s.id === currentStepId)
-  if (currentIndex <= 0) return null
-  return available[currentIndex - 1].id
+  const mainId = answers.status === "Independant" ? "activity" : answers.status === "Retraite" ? "otherIncome" : null
+  const main = steps.find((step) => step.id === mainId)
+  if (!main || !hasSalaryStep(answers)) return steps
+  // The main income comes first: the activity, or the pension. The salary and the tax withheld follow.
+  return steps.flatMap((step) => (step === main ? [] : step.id === "revenu" ? [main, step] : [step]))
 }
 
 export function getLastCompletedStepId(

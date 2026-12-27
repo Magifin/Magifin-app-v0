@@ -88,7 +88,7 @@ describe("from the wizard to the tax engine", () => {
     expect(steps({ status: "Independant" })).not.toContain("revenu")
     const both = steps({ status: "Independant", alsoSalary: "Oui" })
     expect(both.indexOf("revenu")).toBe(both.indexOf("activity") + 1)
-    expect(both.indexOf("activity")).toBe(both.indexOf("situation") + 1)
+    expect(both.indexOf("activity")).toBe(both.indexOf("children") + 1)
     const employee = steps({ alsoSelfEmployed: true })
     expect(employee.indexOf("activity")).toBe(employee.indexOf("revenu") + 1)
   })

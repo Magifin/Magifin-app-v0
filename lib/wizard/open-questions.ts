@@ -9,6 +9,13 @@ const REQUIRED_STEPS = ["taxYear", "region", "municipality", "status", "situatio
 /** Nothing to fill in is a valid answer here, so only opening the question shows that it was read */
 const OPTIONAL_STEPS = ["children", "expenses"]
 
+export const isOptional = (stepId: string) => OPTIONAL_STEPS.includes(stepId)
+
+/** For someone who is retired, the income is on the page with the pension */
+export const isRequired = (stepId: string, answers: WizardAnswers) =>
+  REQUIRED_STEPS.includes(stepId) ||
+  (stepId === "otherIncome" && answers.status === "Retraite" && !hasIncome(answers) && !answers.noIncome)
+
 /** Whether a question has an answer. An optional one always has. */
 export function isStepAnswered(stepId: string, answers: WizardAnswers): boolean {
   switch (stepId) {
@@ -22,8 +29,8 @@ export function isStepAnswered(stepId: string, answers: WizardAnswers): boolean 
       return answers.status !== null
     case "situation":
       return answers.householdSituation !== null
-    case "revenu": // A pension or another income can still follow in the next step
-      return true
+    case "revenu": // Another income can still follow. Someone who is retired was already asked for the pension.
+      return answers.status !== "Retraite" || hasIncome(answers) || answers.noIncome || answers.alsoSelfEmployed
     case "activity":
       return (
         (answers.status !== "Independant" || answers.alsoSalary !== null) &&
@@ -31,7 +38,10 @@ export function isStepAnswered(stepId: string, answers: WizardAnswers): boolean 
         !(isCouple(answers) && needsDirectorStatus(answers.partner))
       )
     case "otherIncome":
-      return receivedDividends(answers) !== null && (hasIncome(answers) || answers.noIncome)
+      return (
+        receivedDividends(answers) !== null &&
+        (hasIncome(answers) || answers.noIncome || answers.status === "Retraite")
+      )
     case "childcare":
       return answers.childcare !== null
     case "services":
@@ -49,17 +59,8 @@ export function isStepAnswered(stepId: string, answers: WizardAnswers): boolean 
     case "mortgageInsurance":
       return answers.mortgageInsuranceYesNo !== null
     default:
-      return OPTIONAL_STEPS.includes(stepId)
+      return isOptional(stepId)
   }
-}
-
-/** How many questions still come before the first result. The question on the screen counts once it is answered. */
-export function countBeforeResult(answers: WizardAnswers, completedStepIds: string[], currentStepId: string): number {
-  return getAvailableSteps(answers).filter(
-    ({ id }) =>
-      REQUIRED_STEPS.includes(id) &&
-      !(isStepAnswered(id, answers) && (completedStepIds.includes(id) || id === currentStepId)),
-  ).length
 }
 
 /** The question to open for someone who wants to go on: the first one without an answer */
@@ -75,6 +76,6 @@ export function getSkippedSteps(answers: WizardAnswers, completedStepIds?: strin
   return getAvailableSteps(answers).filter(
     ({ id }) =>
       !isStepAnswered(id, answers) ||
-      (OPTIONAL_STEPS.includes(id) && completedStepIds !== undefined && !completedStepIds.includes(id)),
+      (isOptional(id) && completedStepIds !== undefined && !completedStepIds.includes(id)),
   )
 }

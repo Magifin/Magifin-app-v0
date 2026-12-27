@@ -2,11 +2,24 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { AlertCircle, ArrowRight, X } from "lucide-react"
+import { ArrowRight, PenLine } from "lucide-react"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
+import { IconCircle } from "@/components/ui/icon-circle"
 import { useIsSavingDraft } from "@/components/dashboard/draft-saver"
 import { mapWizardAnswers } from "@/lib/fiscal/belgium/household/from-wizard"
 import { buildResumeUrl } from "@/lib/resume-url"
+import { countBeforeResult } from "@/lib/wizard/pages"
 import { getAvailableSteps, useWizard, wizardStore } from "@/lib/wizard-store"
 
 /**
@@ -50,35 +63,55 @@ export function UnsavedSimulationBanner() {
   const missing = mapping?.status === "incomplete" ? mapping.message : null
   const resumeHref = state.resultOpened || missing ? "/results" : buildResumeUrl()
 
+  const { taxYear } = state.answers
+  const isChange = state.editingSimulationId !== null
+  const before = countBeforeResult(state.answers, state.completedStepIds, state.currentStepId)
+  const title = isChange
+    ? "Vos changements ne sont pas encore sauvegardés"
+    : taxYear
+      ? `Votre déclaration ${taxYear} est commencée`
+      : "Votre simulation est commencée"
+
   return (
-    <div className="mb-6 flex flex-col gap-3 rounded-lg border border-accent/20 bg-accent/5 p-4 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex items-center gap-3">
-        <AlertCircle className="h-5 w-5 shrink-0 text-accent" />
-        <p className="text-sm text-card-foreground">
-          {missing
-            ? `Il manque une réponse pour calculer et sauvegarder votre simulation. ${missing}`
-            : "Vous avez une simulation en cours non sauvegardée."}
-        </p>
+    <section className="mb-6 flex flex-wrap items-center justify-between gap-x-8 gap-y-5 rounded-2xl border border-border bg-card p-6 shadow-sm">
+      <div className="flex min-w-0 flex-1 basis-80 items-center gap-4">
+        <IconCircle icon={PenLine} tone="todo" />
+        <div>
+          <h2 className="font-[family-name:var(--font-heading)] text-lg font-bold text-card-foreground">{title}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {missing
+              ? `Il manque une réponse pour calculer votre résultat. ${missing}`
+              : `${before > 0 ? `Encore ${before} question${before > 1 ? "s" : ""} avant votre premier résultat. ` : ""}Vos réponses sont gardées sur cet appareil.`}
+          </p>
+        </div>
       </div>
-      <div className="flex items-center gap-2">
-        <Button size="sm" asChild className="gap-2">
+      <div className="flex flex-wrap-reverse gap-3">
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <Button variant="outline">Supprimer</Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{isChange ? "Supprimer vos changements ?" : "Supprimer vos réponses ?"}</AlertDialogTitle>
+              <AlertDialogDescription>
+                {isChange
+                  ? "Votre simulation sauvegardée reste comme elle était."
+                  : "Cette simulation n'est pas sauvegardée. Vous devrez recommencer."}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Garder</AlertDialogCancel>
+              <AlertDialogAction onClick={handleDismiss}>Supprimer</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+        <Button asChild>
           <Link href={resumeHref}>
-            <ArrowRight className="h-4 w-4" />
-            {missing ? "Compléter ma simulation" : "Reprendre ma simulation"}
+            {isChange ? "Reprendre mes changements" : "Continuer ma déclaration"}
+            <ArrowRight className="h-4 w-4" aria-hidden />
           </Link>
         </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-8 w-8 text-muted-foreground hover:text-foreground"
-          onClick={handleDismiss}
-          title="Supprimer le brouillon"
-          aria-label="Supprimer le brouillon"
-        >
-          <X className="h-4 w-4" />
-        </Button>
       </div>
-    </div>
+    </section>
   )
 }
-

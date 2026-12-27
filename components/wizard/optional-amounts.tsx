@@ -29,7 +29,7 @@ export function OptionalAmounts({ groups, ...people }: PeopleProps & { groups: F
     <div className="space-y-8">
       {groups.map((group) => (
         <fieldset key={group.title}>
-          <legend className="mb-3 text-sm font-semibold text-foreground">{group.title}</legend>
+          {group.title && <legend className="mb-3 text-sm font-semibold text-foreground">{group.title}</legend>}
           <div className="divide-y divide-border/60 rounded-xl border border-border bg-card">
             {group.fields.map((field) => {
               const open = opened.includes(field.id) || isFilled(field.id)

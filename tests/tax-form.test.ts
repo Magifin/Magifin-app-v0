@@ -6,8 +6,9 @@ import { mapWizardAnswers } from "@/lib/fiscal/belgium/household/from-wizard"
 import { computeHouseholdTax } from "@/lib/fiscal/belgium/household/compute"
 import { loadRuleBook } from "@/lib/fiscal/belgium/household/rule-book"
 import { extractTaxForm, type ForeignRow, type PlacedText } from "@/lib/tax-form/extract"
-import { withDefaultAnswers } from "@/lib/wizard/answers"
-import { confirmImport, isToComplete, nextOpenStepId, reviewLines } from "@/lib/wizard/import"
+import { withDefaultAnswers, type WizardAnswers } from "@/lib/wizard/answers"
+import { getNextStepId } from "@/lib/wizard/pages"
+import { confirmImport, isToComplete, reviewLines } from "@/lib/wizard/import"
 import { readAnswers } from "@/lib/wizard/read-answers"
 
 /** Invented tax returns */
@@ -117,7 +118,7 @@ describe("turning the codes into answers", () => {
       importedSteps: ["taxYear", "status", "situation", "revenu"],
     })
     expect(openSteps).toEqual([
-      "region", "otherIncome", "children", "services", "pension", "housing", "otherProperty", "expenses",
+      "region", "children", "otherIncome", "services", "pension", "expenses", "housing", "otherProperty",
     ])
     expect(readAnswers(answers)).toEqual(answers)
   })
@@ -304,15 +305,19 @@ describe("adding a return to a simulation that was already started", () => {
   })
 })
 
-it("goes to the next question that is still open", () => {
+it("goes to the next page that still has an open question", () => {
+  const next = (stepId: string, answers: WizardAnswers) => getNextStepId(stepId, answers, false)
   const answers = withDefaultAnswers({ region: "Wallonie", importedSteps: ["taxYear", "region", "status", "situation"] })
-  expect(nextOpenStepId("municipality", answers)).toBe("revenu")
-  expect(nextOpenStepId("revenu", answers)).toBe("otherIncome")
-  expect(nextOpenStepId("expenses", answers)).toBeNull()
+  expect(next("municipality", answers)).toBe("children")
+  expect(next("children", answers)).toBe("revenu")
+  expect(next("revenu", answers)).toBe("otherIncome")
+  expect(next("otherProperty", answers)).toBeNull()
   // Opened to change it: the salary can depend on the household, so nothing is skipped any more
-  const filled = { ...answers, importedSteps: [...answers.importedSteps, "municipality", "revenu", "otherIncome"] }
-  expect(nextOpenStepId("situation", filled)).toBe("revenu")
-  expect(nextOpenStepId("revenu", filled)).toBe("otherIncome")
+  const filled = { ...answers, importedSteps: [...answers.importedSteps, "municipality", "children", "revenu", "otherIncome"] }
+  expect(next("situation", filled)).toBe("children")
+  expect(next("revenu", filled)).toBe("otherIncome")
+  // A page with several questions stays open until each of them has an answer
+  expect(next("otherIncome", { ...filled, importedSteps: [...filled.importedSteps, "services", "pension"] })).toBe("services")
 })
 
 describe("from a tax return to the refund of the official calculator", () => {

@@ -11,6 +11,7 @@ import { Questions } from "@/components/landing/questions"
 import { Footer } from "@/components/landing/footer"
 import { UnsavedSimulationBanner } from "@/components/unsaved-simulation-banner"
 import { MAIN_QUESTIONS } from "@/lib/faq"
+import { cn } from "@/lib/utils"
 import { useWizard, wizardStore } from "@/lib/wizard-store"
 
 export default function Home() {
@@ -28,7 +29,7 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-background">
       <Header />
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pt-16">
+      <div className={cn("mx-auto max-w-6xl px-4 sm:px-6 lg:px-8", isBannerVisible ? "pt-22" : "pt-16")}>
         <UnsavedSimulationBanner />
       </div>
       <main className={isBannerVisible ? "[&>*:first-child]:pt-0" : ""}>

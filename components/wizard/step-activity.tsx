@@ -41,6 +41,7 @@ export function StepActivity({ document, taxYear, onClear, salary, ...people }: 
   return (
     <div>
       <StepHeading
+        hintTitle="Où trouver ces montants ?"
         hint="Prenez votre comptabilité de l'année, ou la fiche 281.20 de votre société."
         title="Votre activité d'indépendant"
         text="Cochez ce qui vous concerne, puis indiquez les montants de l'année, hors TVA."
