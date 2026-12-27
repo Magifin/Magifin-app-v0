@@ -88,12 +88,6 @@ function CurrentDeclaration({ simulation, tax, files, onAddDocument, onChange }:
         </p>
       )}
       <div className="grid gap-6 xl:grid-cols-2">
-        <MyAdvantages
-          simulationId={id}
-          taxYear={taxYear}
-          savings={getSavings(result)}
-          report={result && report}
-        />
         <MyDocuments
           simulationId={id}
           taxYear={taxYear}
@@ -102,6 +96,12 @@ function CurrentDeclaration({ simulation, tax, files, onAddDocument, onChange }:
           files={files}
           onAdd={onAddDocument}
           onChange={onChange}
+        />
+        <MyAdvantages
+          simulationId={id}
+          taxYear={taxYear}
+          savings={getSavings(result)}
+          report={result && report}
         />
         <NextActions
           simulationId={id}
