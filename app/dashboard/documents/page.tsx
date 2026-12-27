@@ -214,13 +214,15 @@ export default function DocumentsPage() {
               isAdded={isTaxReturnHere}
               text={
                 importedYear
-                  ? `Magifin a repris les montants de votre déclaration ${importedYear}.`
+                  ? isTaxReturnHere
+                    ? `Magifin a repris les montants de votre déclaration ${importedYear}.`
+                    : `Vos montants de ${importedYear} sont bien repris. Ajoutez le PDF pour pouvoir l'ouvrir ici.`
                   : "Votre déclaration pré-remplie, à télécharger sur MyMinfin. Magifin en reprend les montants."
               }
             >
               <DocumentStatus
                 state={isTaxReturnHere ? "return" : importedYear ? "read" : "absent"}
-                label={isTaxReturnHere ? `Déclaration ${importedYear} ajoutée` : undefined}
+                label={isTaxReturnHere ? "PDF ajouté" : importedYear ? "PDF à ajouter" : undefined}
               />
               <div className="flex flex-wrap gap-2">
                 <OpenFiles ids={taxReturnIds} files={files} />

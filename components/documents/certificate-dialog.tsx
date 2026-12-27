@@ -3,7 +3,7 @@
 import { useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { AlertCircle, CheckCircle2, ExternalLink, Loader2, ShieldCheck } from "lucide-react"
+import { AlertCircle, CheckCircle2, Circle, ExternalLink, Loader2, ShieldCheck } from "lucide-react"
 import { KeepCopyNote, useKeepCopy } from "@/components/documents/keep-copy"
 import { PdfDropzone } from "@/components/documents/pdf-dropzone"
 import { Button } from "@/components/ui/button"
@@ -49,12 +49,17 @@ function Choice<T extends string>({ legend, options, value, onChange }: ChoicePr
           <label
             key={option.value}
             className={cn(
-              "cursor-pointer rounded-lg border px-3 py-2 text-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary",
+              "flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary",
               option.value === value
-                ? "border-primary bg-primary/5 font-medium text-foreground"
+                ? "border-primary bg-primary/10 font-semibold text-primary"
                 : "border-border text-muted-foreground",
             )}
           >
+            {option.value === value ? (
+              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden />
+            ) : (
+              <Circle className="h-4 w-4 shrink-0" aria-hidden />
+            )}
             <input
               type="radio"
               name={legend}
@@ -254,7 +259,7 @@ export function CertificateDialog({
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 <CheckCircle2 className="h-5 w-5 text-accent" />
-                Montants ajoutés
+                Montants enregistrés
               </DialogTitle>
               <DialogDescription>
                 {isInQuestionnaire ? "Ils sont dans vos réponses." : "Votre simulation est recalculée."}{" "}
@@ -381,10 +386,16 @@ export function CertificateDialog({
             {owner && automaticMode === null && (
               <>
                 {isCounted && (
-                  <Warning>Cette fiche semble déjà comptée dans votre simulation.</Warning>
+                  <p className="flex items-start gap-2 text-sm text-foreground">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden />
+                    <span>
+                      <span className="font-semibold text-amber-800">Cette fiche est déjà dans votre simulation.</span>{" "}
+                      Nous avons choisi «&nbsp;Le remplacer&nbsp;» pour ne pas compter le montant deux fois.
+                    </span>
+                  </p>
                 )}
                 <Choice
-                  legend="Votre simulation a déjà un montant. Que faire ?"
+                  legend="Votre simulation a déjà un montant. Que faire ?"
                   options={[
                     { value: "replace", label: "Le remplacer" },
                     { value: "add", label: "Ajouter, c'est une fiche de plus" },
@@ -441,7 +452,7 @@ export function CertificateDialog({
               </Button>
               <Button onClick={save} disabled={isBusy}>
                 {isBusy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Ajouter à ma simulation
+                {automaticMode === null && mode === "replace" ? "Remplacer les montants" : "Ajouter à ma simulation"}
               </Button>
             </DialogFooter>
           </>

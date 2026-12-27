@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react"
 import { useRouter } from "next/navigation"
-import { AlertCircle, ArrowRight, Check } from "lucide-react"
+import { AlertCircle, ArrowRight, Check, CircleAlert } from "lucide-react"
 import { KeepCopyNote, useKeepCopy } from "@/components/documents/keep-copy"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils"
 import { wizardStore } from "@/lib/wizard-store"
 import {
   confirmImport,
+  isToComplete,
   reviewLines,
   stepTitle,
   type ImportedAnswers,
@@ -71,15 +72,20 @@ export function ReviewImport({ imported, started, file, files, onRestart }: Revi
   const facts = imported.facts.filter(({ stepId }) => isSameYear || !target?.answeredSteps.includes(stepId))
   const hasPartner = lines.some((line) => "person" in line.slot && line.slot.person === "partner")
   const toConfirm = lines.filter((line) => line.isToConfirm).length
+  const toComplete = lines.filter(isToComplete).length
   /** Typing an amount, or accepting the one that is filled in, confirms it */
   const change = (changed: ReviewLine, current: number | undefined) =>
     setLines((all) => all.map((line) => (line === changed ? { ...line, current, isToConfirm: false } : line)))
+  const leaveForLater = (left: ReviewLine) =>
+    setLines((all) => all.map((line) => (line === left ? { ...line, isLater: true } : line)))
   const confirmAll = () => setLines((all) => all.map((line) => ({ ...line, isToConfirm: false })))
 
   const confirm = async () => {
-    if (toConfirm > 0) {
+    if (toConfirm + toComplete > 0) {
       setIsIncomplete(true)
-      amountsRef.current?.querySelector("[data-to-confirm]")?.scrollIntoView({ behavior: "smooth", block: "center" })
+      const first = amountsRef.current?.querySelector("[data-unsettled]")
+      first?.scrollIntoView({ behavior: "smooth", block: "center" })
+      first?.querySelector("input")?.focus({ preventScroll: true })
       return
     }
     setError(null)
@@ -222,14 +228,21 @@ export function ReviewImport({ imported, started, file, files, onRestart }: Revi
                 return (
                   <div
                     key={name}
-                    data-to-confirm={line.isToConfirm || undefined}
+                    data-unsettled={line.isToConfirm || isToComplete(line) || undefined}
                     className={cn(
                       "flex flex-wrap items-center justify-between gap-3 py-3",
                       line.isToConfirm && "-mx-3 rounded-lg bg-amber-500/10 px-3",
                     )}
                   >
                     <div className="min-w-0 flex-1 basis-52">
-                      <p className="text-sm font-medium text-foreground">{name}</p>
+                      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-medium text-foreground">
+                        {name}
+                        {isToComplete(line) && (
+                          <span className="inline-flex items-center gap-1.5 text-amber-800">
+                            <CircleAlert className="h-4 w-4 text-amber-600" aria-hidden />À compléter
+                          </span>
+                        )}
+                      </p>
                       {line.previous !== undefined && (
                         <p className="text-xs text-muted-foreground">
                           {imported.filingYear ? `En ${imported.filingYear - 1}` : "Dans votre document"} :{" "}
@@ -248,6 +261,17 @@ export function ReviewImport({ imported, started, file, files, onRestart }: Revi
                       {line.missing && !line.current && (
                         <p className="mt-1 text-xs text-muted-foreground">
                           {line.missing}
+                          {isToComplete(line) ? (
+                            <button
+                              type="button"
+                              onClick={() => leaveForLater(line)}
+                              className="ml-2 font-medium text-primary underline-offset-4 hover:underline"
+                            >
+                              Je ne sais pas encore
+                            </button>
+                          ) : (
+                            <span className="ml-2 font-medium text-foreground">Nous vous le demanderons ensuite.</span>
+                          )}
                         </p>
                       )}
                       {isIncomplete && line.isToConfirm && (
@@ -341,6 +365,12 @@ export function ReviewImport({ imported, started, file, files, onRestart }: Revi
         {openSteps.length > 0 && <p className="mt-2 text-sm text-foreground">{openSteps.map(stepTitle).join(" · ")}</p>}
       </section>
 
+      {isIncomplete && toComplete > 0 && (
+        <p role="alert" className="mt-6 flex items-center gap-2 text-sm font-medium text-amber-800">
+          <CircleAlert className="h-4 w-4 shrink-0 text-amber-600" aria-hidden />
+          {toComplete === 1 ? "Il reste 1 information" : `Il reste ${toComplete} informations`} à compléter plus haut.
+        </p>
+      )}
       {isIncomplete && toConfirm > 0 && (
         <p role="alert" className="mt-6 text-sm font-medium text-destructive">
           {toConfirm === 1 ? "Il reste 1 montant" : `Il reste ${toConfirm} montants`} à confirmer ou à modifier.
