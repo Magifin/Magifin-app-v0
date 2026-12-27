@@ -1,5 +1,6 @@
 "use client"
 
+import type { ReactNode } from "react"
 import { ExternalLink, PiggyBank, ShieldCheck } from "lucide-react"
 import { PersonAmount, type PeopleProps } from "@/components/wizard/person-amounts"
 import { StepHeading } from "@/components/wizard/step-heading"
@@ -11,6 +12,8 @@ import { PENSION_FIELD } from "@/lib/wizard/person-fields"
 import type { FiscalRuleValues } from "@/lib/wizard/use-fiscal-rules"
 
 interface StepPensionProps {
+  /** A way to fill in the amounts from a document */
+  document: ReactNode
   hasPension: YesNo
   onHasChange: (value: YesNo) => void
   people: PeopleProps
@@ -20,7 +23,7 @@ interface StepPensionProps {
 const PARTNER_URL =
   "https://www.assurances-maron.be/devis-epargne-pension?utm_source=magifin&utm_medium=wizard&utm_campaign=pension_savings"
 
-export function StepPension({ hasPension, onHasChange, people, rules }: StepPensionProps) {
+export function StepPension({ document, hasPension, onHasChange, people, rules }: StepPensionProps) {
   const ceilings =
     rules &&
     `${rules.pension_low_rate * 100} % jusqu'à ${formatAmount(rules.pension_low_max)} €, ou ${rules.pension_high_rate * 100} % jusqu'à ${formatAmount(rules.pension_high_max)} €`
@@ -31,6 +34,7 @@ export function StepPension({ hasPension, onHasChange, people, rules }: StepPens
         hint="L'épargne pension est l'une des optimisations fiscales les plus fréquentes en Belgique."
         title="Avez-vous une épargne pension ?"
         text={ceilings ? `Elle réduit votre impôt, par personne : ${ceilings}.` : undefined}
+        document={document}
       />
       <YesNoChoice
         value={hasPension}

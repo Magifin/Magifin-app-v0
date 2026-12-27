@@ -7,7 +7,7 @@ import { computeHouseholdTax } from "@/lib/fiscal/belgium/household/compute"
 import { loadRuleBook } from "@/lib/fiscal/belgium/household/rule-book"
 import { extractTaxForm, type ForeignRow, type PlacedText } from "@/lib/tax-form/extract"
 import { withDefaultAnswers } from "@/lib/wizard/answers"
-import { confirmImport, nextOpenStepId, reviewLines } from "@/lib/wizard/import"
+import { confirmImport, isToComplete, nextOpenStepId, reviewLines } from "@/lib/wizard/import"
 import { readAnswers } from "@/lib/wizard/read-answers"
 
 /** Invented tax returns */
@@ -155,6 +155,16 @@ describe("turning the codes into answers", () => {
         expect(openSteps).toContain("childcare")
       }
     }
+  })
+
+  it("waits for the childcare days, until they are filled in or left for later", () => {
+    const imported = read([1002, "X"], [1030, "1"], [1250, "45.000,00"], [1384, "1.500,00"])
+    const lines = reviewLines(imported, 2026)
+    expect(lines.filter(isToComplete).map((line) => line.label)).toEqual([expect.stringContaining("jours de garde")])
+    expect(lines.map((line) => ({ ...line, current: line.current || 100 })).some(isToComplete)).toBe(false)
+    const later = lines.map((line) => (line.missing ? { ...line, isLater: true } : line))
+    expect(later.some(isToComplete)).toBe(false)
+    expect(confirmImport(imported, 2026, later).openSteps).toContain("childcare")
   })
 
   it("still asks about dividends that the tax return does not mention", () => {

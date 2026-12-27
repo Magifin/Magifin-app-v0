@@ -2,19 +2,26 @@
 
 import { useState, type ReactNode } from "react"
 import Link from "next/link"
-import { ClipboardList, FileSearch, FileText, FileUp, Folder, Landmark, ShieldCheck } from "lucide-react"
+import { useRouter } from "next/navigation"
+import { ArrowLeft, ClipboardList, FileSearch, FileText, FileUp, Folder, Landmark, ShieldCheck } from "lucide-react"
 import { AdvantageHints } from "@/components/documents/advantage-hints"
 import { CertificateDialog } from "@/components/documents/certificate-dialog"
 import { DocumentStatus } from "@/components/documents/document-status"
+import { OpenFiles, PaperName, isWithoutFile, stateWithFile } from "@/components/documents/open-files"
 import { MyFiles } from "@/components/documents/my-files"
 import { DashboardHeader } from "@/components/dashboard/header"
 import { Button } from "@/components/ui/button"
+import { changeSimulation } from "@/lib/change-simulation"
 import { getNeededDocuments, getProofs, type NeededDocument } from "@/lib/dashboard-items"
+import { getIncompleteItems } from "@/lib/optimisations"
 import { getDefaultTaxYear } from "@/lib/fiscal/tax-year"
 import { formatDeclarationYear } from "@/lib/format-declaration-year"
 import { buildFolderUrl, buildImportUrl, buildResumeUrl } from "@/lib/resume-url"
 import { useCurrentSimulation } from "@/lib/use-current-simulation"
 import { useDocuments } from "@/lib/use-documents"
+import { useUnlockedYears } from "@/lib/use-unlocked-years"
+import { cn } from "@/lib/utils"
+import { withDefaultAnswers, type WizardAnswers } from "@/lib/wizard/answers"
 
 /** Useful for everyone, whatever the answers */
 const OFFICIAL_DOCUMENTS = [
@@ -51,15 +58,22 @@ const Nothing = ({ children }: { children: ReactNode }) => (
 
 interface RowProps {
   icon: typeof FileText
-  name: string
+  name: ReactNode
   text: string
+  /** The document itself is in Magifin, or its amounts are */
+  isAdded?: boolean
   children?: ReactNode
 }
 
-const Row = ({ icon: Icon, name, text, children }: RowProps) => (
+const Row = ({ icon: Icon, name, text, isAdded = false, children }: RowProps) => (
   <div className="flex flex-wrap items-center gap-4 rounded-xl border border-border bg-card p-5 shadow-sm">
-    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted">
-      <Icon className="h-5 w-5 text-muted-foreground" />
+    <div
+      className={cn(
+        "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg",
+        isAdded ? "bg-accent/15 text-primary" : "bg-muted text-muted-foreground",
+      )}
+    >
+      <Icon className="h-5 w-5" />
     </div>
     <div className="min-w-0 flex-1 basis-48">
       <p className="font-medium text-card-foreground">{name}</p>
@@ -72,18 +86,41 @@ const Row = ({ icon: Icon, name, text, children }: RowProps) => (
 export default function DocumentsPage() {
   const { simulation, loading, failed, update } = useCurrentSimulation()
   const files = useDocuments()
+  const unlockedYears = useUnlockedYears()
+  const router = useRouter()
   const [isReaderOpen, setIsReaderOpen] = useState(false)
   const documents = simulation ? getNeededDocuments(simulation.wizard_answers) : []
   const proofs = simulation ? getProofs(simulation.wizard_answers) : []
 
-  const importedYear = simulation?.wizard_answers.importedYear
+  const answers = simulation && withDefaultAnswers(simulation.wizard_answers)
+  const importedYear = answers?.importedYear
+  const incompleteCount = answers ? getIncompleteItems(answers).length : 0
 
   const isEmpty = !loading && !failed && !simulation
 
+  const change = async (next: (answers: WizardAnswers) => WizardAnswers) => {
+    if (simulation) update(await changeSimulation(simulation, next))
+  }
+
+  const taxReturnIds = answers?.keptDocuments.taxReturn ?? []
+  const isTaxReturnHere = Boolean(importedYear) && !isWithoutFile(taxReturnIds, files)
+
+  const stateOf = (doc: NeededDocument) => stateWithFile(doc, files)
   const row = (doc: NeededDocument) => (
-    <Row key={doc.id} icon={FileText} name={doc.name} text={doc.category}>
-      <DocumentStatus state={doc.state} />
+    <Row
+      key={doc.id}
+      icon={FileText}
+      name={
+        <PaperName ids={doc.fileIds} files={files}>
+          {doc.name}
+        </PaperName>
+      }
+      text={doc.category}
+      isAdded={["certificate", "return"].includes(stateOf(doc))}
+    >
+      <DocumentStatus state={stateOf(doc)} />
       <div className="flex flex-wrap gap-2">
+        <OpenFiles ids={doc.fileIds} files={files} />
         {doc.isReadable && (
           <Button
             variant={doc.state === "missing" ? "default" : "outline"}
@@ -91,7 +128,7 @@ export default function DocumentsPage() {
             onClick={() => setIsReaderOpen(true)}
             aria-label={`Ajouter la fiche : ${doc.name}`}
           >
-            {doc.state === "certificate" ? "Ajouter une autre fiche" : "Ajouter la fiche"}
+            {stateOf(doc) === "certificate" ? "Ajouter une autre fiche" : "Ajouter la fiche"}
           </Button>
         )}
         {doc.state === "missing" && (
@@ -109,6 +146,15 @@ export default function DocumentsPage() {
 
   return (
     <div>
+      {simulation && (
+        <Link
+          href={buildFolderUrl(simulation.id, "documents")}
+          className="mb-4 inline-flex max-w-full items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ArrowLeft className="h-4 w-4 shrink-0" />
+          <span className="truncate">Retour à « {simulation.name} »</span>
+        </Link>
+      )}
       <DashboardHeader
         title="Documents"
         description={
@@ -160,18 +206,32 @@ export default function DocumentsPage() {
           <Section title="Votre déclaration" text="Celle que vous recevez, et celle que Magifin prépare avec vous.">
             <Row
               icon={FileUp}
-              name="Le PDF de MyMinfin"
+              name={
+                <PaperName ids={taxReturnIds} files={files}>
+                  Le PDF de MyMinfin
+                </PaperName>
+              }
+              isAdded={isTaxReturnHere}
               text={
                 importedYear
-                  ? `Magifin a repris les montants de votre déclaration ${importedYear}.`
+                  ? isTaxReturnHere
+                    ? `Magifin a repris les montants de votre déclaration ${importedYear}.`
+                    : `Vos montants de ${importedYear} sont bien repris. Ajoutez le PDF pour pouvoir l'ouvrir ici.`
                   : "Votre déclaration pré-remplie, à télécharger sur MyMinfin. Magifin en reprend les montants."
               }
             >
-              <Button variant="outline" size="sm" asChild>
-                <Link href={simulation ? buildImportUrl(simulation.id, "documents") : "/import"}>
-                  {importedYear ? "Remplacer le PDF" : "Ajouter le PDF"}
-                </Link>
-              </Button>
+              <DocumentStatus
+                state={isTaxReturnHere ? "return" : importedYear ? "read" : "absent"}
+                label={isTaxReturnHere ? "PDF ajouté" : importedYear ? "PDF à ajouter" : undefined}
+              />
+              <div className="flex flex-wrap gap-2">
+                <OpenFiles ids={taxReturnIds} files={files} />
+                <Button variant="outline" size="sm" asChild>
+                  <Link href={simulation ? buildImportUrl(simulation.id, "documents") : "/import"}>
+                    {isTaxReturnHere ? "Remplacer le PDF" : "Ajouter le PDF"}
+                  </Link>
+                </Button>
+              </div>
             </Row>
             {simulation && (
               <Row
@@ -179,6 +239,14 @@ export default function DocumentsPage() {
                 name="Votre déclaration préparée par Magifin"
                 text="Chaque ligne à compléter dans MyMinfin, avec son code et son montant."
               >
+                <DocumentStatus
+                  state={incompleteCount > 0 ? "missing" : "ready"}
+                  label={
+                    incompleteCount === 0
+                      ? "Prête à vérifier"
+                      : `${incompleteCount} ${incompleteCount === 1 ? "information manquante" : "informations manquantes"}`
+                  }
+                />
                 <Button variant="outline" size="sm" asChild>
                   <Link href={buildFolderUrl(simulation.id, "remplir")}>Remplir ma déclaration</Link>
                 </Button>
@@ -233,15 +301,24 @@ export default function DocumentsPage() {
       )}
 
       {!loading && (
-        <MyFiles files={files} incomeYear={simulation ? simulation.tax_year - 1 : getDefaultTaxYear() - 1} />
+        <MyFiles
+          files={files}
+          unlockedYears={unlockedYears}
+          taxYear={simulation?.tax_year ?? getDefaultTaxYear()}
+          simulationId={simulation?.id}
+        />
       )}
 
-      {simulation && isReaderOpen && (
+      {simulation && answers && isReaderOpen && (
         <CertificateDialog
-          simulation={simulation}
+          answers={answers}
+          taxYear={simulation.tax_year}
+          simulationId={simulation.id}
+          importUrl={buildImportUrl(simulation.id, "documents")}
           onClose={() => setIsReaderOpen(false)}
-          onSaved={update}
-          onKeep={files.add}
+          onApply={change}
+          onOpenStep={(stepId) => router.push(buildResumeUrl(stepId, simulation.id))}
+          files={files}
         />
       )}
     </div>

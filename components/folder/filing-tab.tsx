@@ -4,12 +4,12 @@ import { CheckAnswers } from "@/components/folder/check-answers"
 import { FilingGuide } from "@/components/results/filing-guide"
 import { UnlockCard } from "@/components/results/unlock-card"
 import { Button } from "@/components/ui/button"
-import type { EditAmount } from "@/lib/answer-edit"
+import { applyAmounts, type EditAmount } from "@/lib/answer-edit"
 import type { TaxReport } from "@/lib/fiscal/belgium/report-types"
 import type { TaxResult } from "@/lib/fiscal/belgium/types"
 import { countLines } from "@/lib/filing-progress"
 import type { useFilingProgress } from "@/lib/use-filing-progress"
-import type { WizardAnswers } from "@/lib/wizard-store"
+import type { ChangeAnswers, WizardAnswers } from "@/lib/wizard-store"
 import { cn } from "@/lib/utils"
 
 interface FilingTabProps {
@@ -18,11 +18,11 @@ interface FilingTabProps {
   report: TaxReport
   simulationId: string
   filing: ReturnType<typeof useFilingProgress>
-  onEditAmount: EditAmount
+  onChangeAnswers: ChangeAnswers
 }
 
 /** Two steps: read every answer again, which is free, then copy the lines into MyMinfin */
-export function FilingTab({ answers, result, report, simulationId, filing, onEditAmount }: FilingTabProps) {
+export function FilingTab({ answers, result, report, simulationId, filing, onChangeAnswers }: FilingTabProps) {
   const { progress, change, error, retry } = filing
   const [step, setStep] = useState<"check" | "copy">(progress.isChecked ? "copy" : "check")
   const [isQuestionOpen, setIsQuestionOpen] = useState(false)
@@ -44,7 +44,7 @@ export function FilingTab({ answers, result, report, simulationId, filing, onEdi
   }
 
   const editAmount: EditAmount = async (id, boxes) => {
-    await onEditAmount(id, boxes)
+    await onChangeAnswers((current) => applyAmounts(current, id, boxes))
     // The new amounts have to be confirmed too
     if (progress.isChecked) change({ isChecked: false })
   }

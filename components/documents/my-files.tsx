@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react"
 import { FileText, ImageIcon, Loader2, Plus, Trash2 } from "lucide-react"
+import { UnlockCard } from "@/components/results/unlock-card"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
@@ -10,12 +11,13 @@ import {
   ACCEPTED_FILES,
   DOCUMENT_CATEGORIES,
   formatFileSize,
+  FREE_DOCUMENTS,
   getFileProblem,
-  MAX_DOCUMENTS,
+  maxDocuments,
   type DocumentCategory,
 } from "@/lib/documents"
 import type { StoredDocument } from "@/lib/supabase/types"
-import type { useDocuments } from "@/lib/use-documents"
+import type { UserDocuments } from "@/lib/use-documents"
 
 const YEARS_KEPT = 8
 const SELECT = "h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
@@ -29,7 +31,7 @@ const Failure = ({ message }: { message: string }) => (
 interface AddDialogProps {
   /** Year of the income in the current simulation */
   incomeYear: number
-  onAdd: (file: File, category: DocumentCategory, year: number | null) => Promise<void>
+  onAdd: (file: File, category: DocumentCategory, year: number | null) => Promise<unknown>
   onClose: () => void
 }
 
@@ -174,16 +176,23 @@ function DeleteDialog({ document, onDelete, onClose }: DeleteDialogProps) {
 }
 
 interface MyFilesProps {
-  files: ReturnType<typeof useDocuments>
-  incomeYear: number
+  files: UserDocuments
+  /** Null until they are known */
+  unlockedYears: number[] | null
+  /** The declaration someone is working on */
+  taxYear: number
+  simulationId?: string
 }
 
 /** The files kept in Magifin, by category: add, open and delete */
-export function MyFiles({ files, incomeYear }: MyFilesProps) {
+export function MyFiles({ files, unlockedYears, taxYear, simulationId }: MyFilesProps) {
   const [isAdding, setIsAdding] = useState(false)
   const [toDelete, setToDelete] = useState<StoredDocument | null>(null)
   const { documents, error } = files
-  const isFull = (documents?.length ?? 0) >= MAX_DOCUMENTS
+  const count = documents?.length ?? 0
+  const max = maxDocuments(unlockedYears ?? [])
+  const isFree = unlockedYears?.length === 0
+  const isFull = unlockedYears !== null && count >= max
 
   return (
     <section>
@@ -194,18 +203,29 @@ export function MyFiles({ files, incomeYear }: MyFilesProps) {
             Gardez vos fiches et vos preuves ici. L&apos;administration peut les demander pendant 7 ans.
           </p>
         </div>
-        <Button onClick={() => setIsAdding(true)} disabled={!documents || isFull}>
-          <Plus className="mr-2 h-4 w-4" />
-          Ajouter un fichier
-        </Button>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          {isFree && documents && (
+            <p className="text-sm text-muted-foreground">
+              {Math.min(count, FREE_DOCUMENTS)} fichier{count > 1 ? "s" : ""} gratuit{count > 1 ? "s" : ""} sur{" "}
+              {FREE_DOCUMENTS}
+            </p>
+          )}
+          {/* The offer below takes its place */}
+          {!(isFree && isFull) && (
+            <Button onClick={() => setIsAdding(true)} disabled={!documents || isFull}>
+              <Plus className="mr-2 h-4 w-4" />
+              Ajouter un fichier
+            </Button>
+          )}
+        </div>
       </div>
 
       <div className="mt-4">
         {error && <Failure message={error} />}
         {!documents && !error && <Loader2 className="h-5 w-5 animate-spin text-primary" aria-label="Chargement" />}
-        {isFull && (
+        {isFull && !isFree && (
           <p className="mb-4 text-sm text-foreground">
-            Vous avez atteint {MAX_DOCUMENTS} documents. Supprimez-en un pour en ajouter un autre.
+            Vous avez atteint {max} documents. Supprimez-en un pour en ajouter un autre.
           </p>
         )}
         {documents?.length === 0 && (
@@ -256,7 +276,17 @@ export function MyFiles({ files, incomeYear }: MyFilesProps) {
         })}
       </div>
 
-      {isAdding && <AddDialog incomeYear={incomeYear} onAdd={files.add} onClose={() => setIsAdding(false)} />}
+      {isFull && isFree && (
+        <UnlockCard
+          title="Gardez tous vos documents au même endroit"
+          text={`Vos ${FREE_DOCUMENTS} fichiers gratuits restent ici. Avec votre déclaration ${taxYear} débloquée, vous en gardez jusqu'à ${maxDocuments([taxYear])}.`}
+          taxYear={taxYear}
+          simulationId={simulationId}
+          tab="documents"
+        />
+      )}
+
+      {isAdding && <AddDialog incomeYear={taxYear - 1} onAdd={files.add} onClose={() => setIsAdding(false)} />}
       {toDelete && <DeleteDialog document={toDelete} onDelete={files.remove} onClose={() => setToDelete(null)} />}
     </section>
   )

@@ -34,14 +34,16 @@ const STEPS = [
 ]
 
 interface ChooseDocumentProps {
-  onRead: (imported: ImportedAnswers) => void
+  onRead: (imported: ImportedAnswers, file: File) => void
+  /** A visitor can't keep a copy */
+  isSignedIn: boolean
   /** The document completes a simulation that already has answers */
   isStarted: boolean
   /** Already chosen on another page */
   file: File | null
 }
 
-export function ChooseDocument({ onRead, isStarted, file }: ChooseDocumentProps) {
+export function ChooseDocument({ onRead, isSignedIn, isStarted, file }: ChooseDocumentProps) {
   const [isReading, setIsReading] = useState(file !== null)
   const [error, setError] = useState<string | null>(null)
 
@@ -49,7 +51,7 @@ export function ChooseDocument({ onRead, isStarted, file }: ChooseDocumentProps)
     setError(null)
     setIsReading(true)
     try {
-      onRead(await requestJson<ImportedAnswers>("/api/tax-form", "POST", await readTaxFormPdf(file)))
+      onRead(await requestJson<ImportedAnswers>("/api/tax-form", "POST", await readTaxFormPdf(file)), file)
     } catch (e) {
       setError(e instanceof Error ? e.message : "Ce document n'a pas pu être lu.")
     } finally {
@@ -118,8 +120,9 @@ export function ChooseDocument({ onRead, isStarted, file }: ChooseDocumentProps)
 
       <p className="mt-4 flex items-start gap-2 text-sm text-muted-foreground">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-        Votre PDF reste sur votre appareil. Seuls les montants et les cases cochées sont envoyés à Magifin, sans
+        La lecture se fait sur votre appareil. Seuls les montants et les cases cochées sont envoyés à Magifin, sans
         votre nom ni votre numéro national.
+        {isSignedIn && " Une fois les montants confirmés, le PDF est gardé dans votre espace privé."}
       </p>
 
       {!isStarted && (

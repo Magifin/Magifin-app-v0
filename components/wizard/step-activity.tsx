@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { Briefcase } from "lucide-react"
 import { Checkbox } from "@/components/ui/checkbox"
 import { OptionalAmounts } from "@/components/wizard/optional-amounts"
@@ -20,13 +20,15 @@ import { cn } from "@/lib/utils"
 import type { YesNo } from "@/lib/wizard-store"
 
 interface StepActivityProps extends PeopleProps {
+  /** A way to fill in the amounts from a document */
+  document: ReactNode
   taxYear: number | null
   onClear: (ids: PersonFieldId[]) => void
   /** Asked here when self-employed is the main status. The amounts follow on the next page. */
   salary: { value: YesNo; onChange: (value: YesNo) => void } | null
 }
 
-export function StepActivity({ taxYear, onClear, salary, ...people }: StepActivityProps) {
+export function StepActivity({ document, taxYear, onClear, salary, ...people }: StepActivityProps) {
   const [opened, setOpened] = useState<string[]>([])
   const kinds = ACTIVITY_KINDS.filter((kind) => people.partner || !kind.isHelper)
   const isOpen = ({ id, fields }: ActivityKind) =>
@@ -42,6 +44,7 @@ export function StepActivity({ taxYear, onClear, salary, ...people }: StepActivi
         hint="Prenez votre comptabilité de l'année, ou la fiche 281.20 de votre société."
         title="Votre activité d'indépendant"
         text="Cochez ce qui vous concerne, puis indiquez les montants de l'année, hors TVA."
+        document={document}
       />
 
       <div className="mt-8 space-y-3">

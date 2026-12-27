@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { WizardProgress } from "@/components/wizard/wizard-progress"
 import { AccountDropdown } from "@/components/account-dropdown"
 import { ShowInMenu } from "@/components/dashboard/show-in-menu"
+import { AddDocument, type AddDocumentProps } from "@/components/documents/add-document"
 import { ImportCard, ImportLink } from "@/components/import/import-card"
 import { SaveConflict } from "@/components/results/save-conflict"
 import { SaveSimulationDialog } from "@/components/results/save-simulation-dialog"
@@ -240,6 +241,16 @@ function WizardContent() {
     router.push("/results")
   }
 
+  const addDocument = (stepId: AddDocumentProps["stepId"]) =>
+    answers.taxYear !== null && (
+      <AddDocument
+        stepId={stepId}
+        answers={answers}
+        taxYear={answers.taxYear}
+        simulationId={editingSimulationId ?? undefined}
+      />
+    )
+
   const renderStep = () => {
     switch (currentStepId) {
       case "taxYear":
@@ -293,6 +304,7 @@ function WizardContent() {
       case "revenu":
         return (
           <StepRevenu
+            document={addDocument("revenu")}
             incomeBracket={answers.incomeBracket}
             onIncomeBracketChange={(v) => setAnswer("incomeBracket", v)}
             people={
@@ -308,6 +320,7 @@ function WizardContent() {
       case "activity":
         return (
           <StepActivity
+            document={addDocument("activity")}
             {...people}
             taxYear={answers.taxYear}
             salary={
@@ -320,6 +333,7 @@ function WizardContent() {
       case "otherIncome":
         return (
           <StepOtherIncome
+            document={addDocument("otherIncome")}
             {...people}
             taxYear={answers.taxYear}
             hasDividends={receivedDividends(answers)}
@@ -356,6 +370,7 @@ function WizardContent() {
       case "pension":
         return (
           <StepPension
+            document={addDocument("pension")}
             hasPension={answers.pensionSaving}
             onHasChange={(v) => setAnswer("pensionSaving", v)}
             people={people}

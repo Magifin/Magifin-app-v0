@@ -53,7 +53,12 @@ export interface ReviewLine extends ImportedAmount {
   current: number | undefined
   /** An amount of an earlier year, filled in but not yet accepted. It is never used like this. */
   isToConfirm?: boolean
+  /** The person does not know this missing amount yet. Magifin asks for it in the questionnaire. */
+  isLater?: boolean
 }
+
+/** The document does not give this amount, and the person has not said anything about it yet */
+export const isToComplete = (line: ReviewLine) => line.missing !== undefined && !line.current && !line.isLater
 
 /** Usually the same from one year to the next. All other amounts change every year. */
 const STABLE_STEPS = ["children", "otherProperty"]

@@ -6,7 +6,7 @@ import { extractCertificate, extractScannedCertificate, isTaxReturn } from "@/li
 import { cleanScan } from "@/lib/tax-form/clean-scan"
 import { placeLines } from "@/lib/tax-form/recognise-text"
 import { withDefaultAnswers } from "@/lib/wizard/answers"
-import { addCertificate, defaultMode, isAlreadyCounted, type Certificate } from "@/lib/wizard/certificate"
+import { addCertificate, defaultMode, isAlreadyCounted, linkCopy, type Certificate } from "@/lib/wizard/certificate"
 import { readAnswers } from "@/lib/wizard/read-answers"
 
 /** Invented certificates. Each line is [text, x][]. */
@@ -183,6 +183,32 @@ describe("adding a certificate to the answers", () => {
     expect(addCertificate(once, certificate.amounts, "you", "add")).toMatchObject({
       annualGrossIncome: 90_000,
       taxesAlreadyPaid: 24_001,
+    })
+  })
+
+  it("replaces what was left of the same certificate instead of adding it twice", () => {
+    const once = addCertificate(answers, certificate.amounts, "you", "add")
+    const emptied = { ...once, annualGrossIncome: 0 }
+    expect(defaultMode(emptied, "you", certificate)).toBe("replace")
+    expect(addCertificate(emptied, certificate.amounts, "you", "replace")).toMatchObject({
+      annualGrossIncome: 45_000,
+      taxesAlreadyPaid: 12_000.5,
+    })
+    // The tax withheld can also hold the part of a pension, so the person decides
+    expect(defaultMode({ ...emptied, you: { ...emptied.you, pension: 5_000 } }, "you", certificate)).toBeNull()
+  })
+
+  it("links the kept copy, and only accepts ids of files", () => {
+    const [first, second] = ["11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"]
+    const linked = linkCopy(answers, certificate, first, "add")
+    expect(linked.keptDocuments).toEqual({ salary: [first] })
+    expect(linkCopy(linked, certificate, second, "add").keptDocuments).toEqual({ salary: [first, second] })
+    expect(linkCopy(linked, certificate, second, "replace").keptDocuments).toEqual({ salary: [second] })
+    const couple = { ...linked, householdSituation: "Couple" as const }
+    expect(linkCopy(couple, certificate, second, "replace").keptDocuments).toEqual({ salary: [first, second] })
+    expect(readAnswers(linked)?.keptDocuments).toEqual({ salary: [first] })
+    expect(readAnswers({ ...linked, keptDocuments: { salary: ["../x", first], evil: [first] } })?.keptDocuments).toEqual({
+      salary: [first],
     })
   })
 

@@ -8,14 +8,13 @@ import { FilingTab } from "@/components/folder/filing-tab"
 import { SummaryTab } from "@/components/folder/summary-tab"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { getNeededDocuments } from "@/lib/dashboard-items"
-import type { EditAmount } from "@/lib/answer-edit"
 import type { FilingProgress } from "@/lib/filing-progress"
 import type { WizardMapping } from "@/lib/fiscal/belgium/household/from-wizard"
 import type { TaxReport } from "@/lib/fiscal/belgium/report-types"
 import type { TaxResult } from "@/lib/fiscal/belgium/types"
 import { useFilingProgress } from "@/lib/use-filing-progress"
 import { buildFolderUrl, readFolderTab, type FolderTab } from "@/lib/resume-url"
-import type { WizardAnswers } from "@/lib/wizard-store"
+import type { ChangeAnswers, WizardAnswers } from "@/lib/wizard-store"
 
 const TABS: { id: FolderTab; label: string }[] = [
   { id: "resume", label: "Résultats" },
@@ -32,7 +31,7 @@ interface FolderTabsProps {
   result: TaxResult
   report: TaxReport
   mapping: WizardMapping | null
-  onEditAmount: EditAmount
+  onChangeAnswers: ChangeAnswers
 }
 
 /** Everything about one declaration. The open tab is in the address, so it survives a reload. */
@@ -43,7 +42,7 @@ export function FolderTabs({
   result,
   report,
   mapping,
-  onEditAmount,
+  onChangeAnswers,
 }: FolderTabsProps) {
   const tab = readFolderTab(useSearchParams().get("tab")) ?? "resume"
   const openTab = (id: FolderTab) => {
@@ -62,8 +61,8 @@ export function FolderTabs({
       />
     ),
     avantages: <AdvantagesTab {...{ answers, result, report, simulationId }} />,
-    documents: <DocumentsTab documents={documents} simulationId={simulationId} onOpenTab={openTab} />,
-    remplir: <FilingTab {...{ answers, result, report, simulationId, filing, onEditAmount }} />,
+    documents: <DocumentsTab {...{ answers, documents, simulationId, onChangeAnswers }} onOpenTab={openTab} />,
+    remplir: <FilingTab {...{ answers, result, report, simulationId, filing, onChangeAnswers }} />,
     calcul: <CalculationTab answers={answers} result={result} report={report} />,
   }
 

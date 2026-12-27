@@ -3,6 +3,7 @@ import Link from "next/link"
 import { ArrowLeft, Check } from "lucide-react"
 import { ShowInMenu } from "@/components/dashboard/show-in-menu"
 import { Button } from "@/components/ui/button"
+import { FREE_DOCUMENTS } from "@/lib/documents"
 import { FILING_GUIDE_YEARS, SUPPORTED_TAX_YEARS } from "@/lib/fiscal/tax-year"
 import { PRICES, describeUnlocked } from "@/lib/offers"
 import { buildFolderUrl, readFolderTab } from "@/lib/resume-url"
@@ -24,6 +25,8 @@ const OFFERS = [
       "La liste des avantages que vous n'utilisez pas encore",
       "Un exemple complet, avec son montant",
       "Autant de simulations que vous voulez",
+      "La lecture de votre déclaration MyMinfin et de vos fiches fiscales",
+      `${FREE_DOCUMENTS} fichiers gardés : votre déclaration et ${FREE_DOCUMENTS - 1} autres`,
     ],
   },
   {
@@ -35,7 +38,7 @@ const OFFERS = [
       "Tous vos avantages, avec leur montant",
       "Les conditions et la preuve à garder pour chacun",
       "Chaque ligne à recopier : partie, page, code et montant",
-      "Vos documents gardés dans votre espace",
+      "Vos documents gardés dans votre espace, jusqu'à 100 fichiers",
     ],
   },
   {

@@ -13,6 +13,9 @@ import {
 import { defaultAnswers, WIZARD_STEPS, type WizardAnswers } from "@/lib/wizard/answers"
 import { CERTIFICATE_IDS } from "@/lib/wizard/certificate"
 
+const DOCUMENT_ID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i
+const MAX_KEPT_DOCUMENTS = 20
+
 const AMOUNTS = [
   ...SALARY_FIELDS,
   ...OTHER_INCOME_GROUPS.flatMap((group) => group.fields),
@@ -93,6 +96,18 @@ export function readAnswers(value: unknown): WizardAnswers | null {
     if (key === "readCertificates") {
       if (!Array.isArray(answer)) return null
       answers[key] = CERTIFICATE_IDS.filter((id) => answer.includes(id))
+      continue
+    }
+    if (key === "keptDocuments") {
+      if (!isObject(answer)) return null
+      const kept: WizardAnswers["keptDocuments"] = {}
+      for (const id of ["taxReturn", ...CERTIFICATE_IDS] as const) {
+        const files = answer[id]
+        if (!Array.isArray(files)) continue
+        const ids = files.filter((file) => typeof file === "string" && DOCUMENT_ID.test(file)).slice(-MAX_KEPT_DOCUMENTS)
+        if (ids.length) kept[id] = ids
+      }
+      answers[key] = kept
       continue
     }
     const valid = CHOICES[key]

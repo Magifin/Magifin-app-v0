@@ -3,28 +3,28 @@
 import { useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { AlertCircle, CheckCircle2, ExternalLink, Loader2, ShieldCheck } from "lucide-react"
+import { AlertCircle, CheckCircle2, Circle, ExternalLink, Loader2, ShieldCheck } from "lucide-react"
+import { KeepCopyNote, useKeepCopy } from "@/components/documents/keep-copy"
 import { PdfDropzone } from "@/components/documents/pdf-dropzone"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { AmountInput } from "@/components/wizard/amount-input"
 import { formatAmount } from "@/lib/amount"
-import type { DocumentCategory } from "@/lib/documents"
 import { MYMINFIN_URL } from "@/lib/myminfin"
 import { getIncompleteItems } from "@/lib/optimisations"
 import { requestJson } from "@/lib/request-json"
-import { buildFolderUrl, buildImportUrl, buildResumeUrl } from "@/lib/resume-url"
-import type { Simulation } from "@/lib/supabase/types"
+import { buildFolderUrl } from "@/lib/resume-url"
 import { handOverTaxReturn } from "@/lib/tax-form/hand-over"
 import { readCertificateFile, TaxReturnError } from "@/lib/tax-form/read-pdf"
-import { wizardStore } from "@/lib/wizard-store"
-import { isCouple, withDefaultAnswers } from "@/lib/wizard/answers"
+import type { UserDocuments } from "@/lib/use-documents"
+import { isCouple, type ChangeAnswers, type WizardAnswers } from "@/lib/wizard/answers"
 import {
   addCertificate,
   certificateStep,
   currentAmount,
   defaultMode,
   isAlreadyCounted,
+  linkCopy,
   newAmount,
   type Certificate,
   type CertificateAmount,
@@ -49,12 +49,17 @@ function Choice<T extends string>({ legend, options, value, onChange }: ChoicePr
           <label
             key={option.value}
             className={cn(
-              "cursor-pointer rounded-lg border px-3 py-2 text-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary",
+              "flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary",
               option.value === value
-                ? "border-primary bg-primary/5 font-medium text-foreground"
+                ? "border-primary bg-primary/10 font-semibold text-primary"
                 : "border-border text-muted-foreground",
             )}
           >
+            {option.value === value ? (
+              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden />
+            ) : (
+              <Circle className="h-4 w-4 shrink-0" aria-hidden />
+            )}
             <input
               type="radio"
               name={legend}
@@ -80,19 +85,39 @@ const Warning = ({ children }: { children: React.ReactNode }) => (
 )
 
 interface CertificateDialogProps {
-  simulation: Simulation
+  answers: WizardAnswers
+  taxYear: number
+  /** Missing for a draft that was never saved */
+  simulationId?: string
+  /** Where a tax return continues */
+  importUrl: string
+  /** Inside the questionnaire, the person continues there instead of going to the results */
+  isInQuestionnaire?: boolean
   onClose: () => void
-  onSaved: (simulation: Simulation) => void
-  /** Keeps a copy of the file in the user's documents */
-  onKeep: (file: File, category: DocumentCategory, year: number | null) => Promise<void>
+  /** Adds the checked amounts. Fails with a message that can be shown. */
+  onApply: ChangeAnswers
+  onOpenStep: (stepId: string) => void
+  /** Where a copy can be kept. Missing for a visitor. */
+  files?: UserDocuments
 }
 
 /**
  * Reads one tax certificate, shows its amounts, and adds them to the simulation after a check.
  * A tax return continues on its own page, which has more to check.
  */
-export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: CertificateDialogProps) {
+export function CertificateDialog({
+  answers,
+  taxYear,
+  simulationId,
+  importUrl,
+  isInQuestionnaire = false,
+  onClose,
+  onApply,
+  onOpenStep,
+  files,
+}: CertificateDialogProps) {
   const router = useRouter()
+  const copy = useKeepCopy(files)
   const [file, setFile] = useState<File | null>(null)
   /** Amounts that were not found, or not read with certainty */
   const [toComplete, setToComplete] = useState<Set<string>>(new Set())
@@ -106,8 +131,7 @@ export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: Cert
   const [isSaved, setIsSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const answers = withDefaultAnswers(simulation.wizard_answers)
-  const incomeYear = simulation.tax_year - 1
+  const incomeYear = taxYear - 1
   const couple = isCouple(answers)
 
   const run = async (action: () => Promise<void>, fallback: string) => {
@@ -131,7 +155,7 @@ export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: Cert
       if (!reading) {
         setIsLeaving(true)
         handOverTaxReturn(chosen)
-        router.push(buildImportUrl(simulation.id, "documents"))
+        router.push(importUrl)
         return
       }
       const { content, isScan: isImage } = reading
@@ -140,43 +164,31 @@ export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: Cert
       setToComplete(new Set(read.amounts.filter((amount) => amount.value === null).map((amount) => amount.id)))
       setIsScan(isImage)
       setFile(chosen)
-      setIsKept(false)
       setOwner(couple ? null : "you")
       setChosenMode(null)
     }, "Ce document n'a pas pu être lu.")
 
   const automaticMode = certificate && owner ? defaultMode(answers, owner, certificate) : null
-  const mode = automaticMode ?? chosenMode
+  const isCounted = certificate !== null && owner !== null && isAlreadyCounted(answers, owner, certificate)
+  const mode = automaticMode ?? chosenMode ?? (isCounted ? "replace" : null)
 
   const save = () =>
     run(async () => {
-      if (!certificate) return
+      if (!certificate || !file) return
       if (!owner) throw new Error("Choisissez d'abord à qui est cette fiche.")
       if (!mode) throw new Error("Choisissez d'abord : remplacer le montant de votre simulation, ou l'ajouter.")
       if (certificate.amounts.every((amount) => amount.value === null)) {
         throw new Error("Indiquez au moins un montant. Vous le trouvez sur votre document.")
       }
-      const { simulation: saved } = await requestJson<{ simulation: Simulation }>("/api/simulations/save", "POST", {
-        simulation_id: simulation.id,
-        saved_at: simulation.updated_at,
-        wizard_answers: { ...addCertificate(answers, certificate.amounts, owner, mode), taxYear: simulation.tax_year },
-      })
-      // The same simulation can be open in the questionnaire: it continues from the new version
-      wizardStore.hydrate()
-      if (wizardStore.getSnapshot().editingSimulationId === saved.id && !wizardStore.hasUnsavedChanges()) {
-        wizardStore.editSimulation({ id: saved.id, savedAt: saved.updated_at, answers: saved.wizard_answers })
-      }
-      setIsSaved(true)
-      onSaved(saved)
-    }, "Les montants n'ont pas pu être enregistrés.")
-
-  const keep = () =>
-    run(async () => {
-      if (!file || !certificate) return
       const category = certificate.mainId === "pensionSavings" ? "advantages" : "income"
-      await onKeep(file, category, certificate.year ?? incomeYear)
-      setIsKept(true)
-    }, "La copie n'a pas été gardée.")
+      const copyId = await copy.keep(file, category, certificate.year ?? incomeYear)
+      await onApply((current) => {
+        const next = addCertificate(current, certificate.amounts, owner, mode)
+        return copyId ? linkCopy(next, certificate, copyId, mode) : next
+      })
+      setIsKept(copyId !== null)
+      setIsSaved(true)
+    }, "Les montants n'ont pas pu être enregistrés.")
 
   const setAmount = (id: string, value: number | null) =>
     setCertificate(
@@ -231,7 +243,7 @@ export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: Cert
     )
   }
 
-  const incomplete = isSaved ? getIncompleteItems(simulation.wizard_answers) : []
+  const incomplete = isSaved && !isInQuestionnaire ? getIncompleteItems(answers) : []
 
   const failure = error && (
     <p role="alert" className="text-sm text-destructive">
@@ -247,32 +259,27 @@ export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: Cert
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 <CheckCircle2 className="h-5 w-5 text-accent" />
-                Montants ajoutés
+                Montants enregistrés
               </DialogTitle>
               <DialogDescription>
-                Votre simulation est recalculée. L&apos;administration peut demander ce document pendant 7 ans.
+                {isInQuestionnaire ? "Ils sont dans vos réponses." : "Votre simulation est recalculée."}{" "}
+                L&apos;administration peut demander ce document pendant 7 ans.
               </DialogDescription>
             </DialogHeader>
-            {isKept ? (
+            {isKept && (
               <p role="status" className="text-sm text-foreground">
-                La copie est dans « Mes fichiers ».
+                Le document est dans votre espace. Vous pouvez l&apos;ouvrir quand vous voulez.
               </p>
-            ) : (
-              <Button variant="outline" onClick={keep} disabled={isBusy} className="justify-self-start">
-                {isBusy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Garder une copie dans mes fichiers
-              </Button>
             )}
-            {failure}
             {incomplete.length > 0 && (
               <div>
                 <p className="text-sm font-medium text-foreground">Encore à compléter dans le questionnaire :</p>
                 <ul className="mt-2 space-y-1">
                   {incomplete.map((item) => (
                     <li key={item.id}>
-                      <Link href={buildResumeUrl(item.stepId, simulation.id)} className={LINK}>
+                      <button type="button" onClick={() => onOpenStep(item.stepId)} className={LINK}>
                         {item.label}
-                      </Link>
+                      </button>
                     </li>
                   ))}
                 </ul>
@@ -288,9 +295,13 @@ export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: Cert
               >
                 Ajouter une autre fiche
               </Button>
-              <Button asChild>
-                <Link href={buildFolderUrl(simulation.id)}>Voir mes résultats</Link>
-              </Button>
+              {isInQuestionnaire || !simulationId ? (
+                <Button onClick={onClose}>Continuer</Button>
+              ) : (
+                <Button asChild>
+                  <Link href={buildFolderUrl(simulationId)}>Voir mes résultats</Link>
+                </Button>
+              )}
             </DialogFooter>
           </>
         ) : !certificate ? (
@@ -306,15 +317,16 @@ export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: Cert
             {failure}
             {error && (
               <p className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
-                <Link href={buildResumeUrl("revenu", simulation.id)} className={LINK}>
+                <button type="button" onClick={() => onOpenStep("revenu")} className={LINK}>
                   Indiquer les montants moi-même
-                </Link>
+                </button>
               </p>
             )}
             <p className="flex items-start gap-2 text-sm text-muted-foreground">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
               La lecture se fait sur votre appareil. Seuls les montants, les cases cochées, le type de document et
               l&apos;année sont envoyés à Magifin.
+              {files && " Une fois les montants confirmés, le document est gardé dans votre espace privé."}
             </p>
             <p className="text-sm text-muted-foreground">
               Vos fiches sont aussi sur{" "}
@@ -342,8 +354,7 @@ export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: Cert
 
             {certificate.year !== null && certificate.year !== incomeYear && (
               <Warning>
-                Cette fiche concerne {certificate.year}. Votre simulation « {simulation.name} » concerne les revenus de{" "}
-                {incomeYear}.
+                Cette fiche concerne {certificate.year}. Votre déclaration {taxYear} concerne les revenus de {incomeYear}.
               </Warning>
             )}
             {certificate.year === null && (
@@ -374,16 +385,22 @@ export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: Cert
             )}
             {owner && automaticMode === null && (
               <>
-                {isAlreadyCounted(answers, owner, certificate) && (
-                  <Warning>Cette fiche semble déjà comptée dans votre simulation.</Warning>
+                {isCounted && (
+                  <p className="flex items-start gap-2 text-sm text-foreground">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden />
+                    <span>
+                      <span className="font-semibold text-amber-800">Cette fiche est déjà dans votre simulation.</span>{" "}
+                      Nous avons choisi «&nbsp;Le remplacer&nbsp;» pour ne pas compter le montant deux fois.
+                    </span>
+                  </p>
                 )}
                 <Choice
-                  legend="Votre simulation a déjà un montant. Que faire ?"
+                  legend="Votre simulation a déjà un montant. Que faire ?"
                   options={[
                     { value: "replace", label: "Le remplacer" },
                     { value: "add", label: "Ajouter, c'est une fiche de plus" },
                   ]}
-                  value={chosenMode}
+                  value={mode}
                   onChange={setChosenMode}
                 />
               </>
@@ -406,12 +423,16 @@ export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: Cert
             )}
             <p className="text-xs text-muted-foreground">
               Un autre montant sur votre fiche ?{" "}
-              <Link href={buildResumeUrl(certificateStep(certificate), simulation.id)} className={cn(LINK, "text-xs")}>
+              <button
+                type="button"
+                onClick={() => onOpenStep(certificateStep(certificate))}
+                className={cn(LINK, "text-xs")}
+              >
                 Ouvrir le questionnaire
-              </Link>
+              </button>
             </p>
 
-            {mode === "replace" && certificate.amounts.some((amount) => amount.id === "taxWithheld" && amount.value !== null) && (
+            {automaticMode === null && mode === "replace" && certificate.amounts.some((amount) => amount.id === "taxWithheld" && amount.value !== null) && (
               <p className="text-xs text-muted-foreground">
                 Vous avez aussi une autre fiche, par exemple de pension ou de chômage ? Ajoutez ici son précompte
                 professionnel : il se trouve dans le même total.
@@ -423,6 +444,7 @@ export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: Cert
                 {certificate.notRead.map((value) => `${formatAmount(value)} €`).join(", ")}.
               </Warning>
             )}
+            <KeepCopyNote copy={copy} />
             {failure}
             <DialogFooter>
               <Button variant="ghost" onClick={() => setCertificate(null)} disabled={isBusy}>
@@ -430,7 +452,7 @@ export function CertificateDialog({ simulation, onClose, onSaved, onKeep }: Cert
               </Button>
               <Button onClick={save} disabled={isBusy}>
                 {isBusy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Ajouter à ma simulation
+                {automaticMode === null && mode === "replace" ? "Remplacer les montants" : "Ajouter à ma simulation"}
               </Button>
             </DialogFooter>
           </>

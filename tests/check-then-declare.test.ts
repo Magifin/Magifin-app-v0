@@ -84,6 +84,18 @@ describe("reading the answers again", () => {
     expect(rowsOf(couple).some((row) => row.name === "Personnes à charge")).toBe(false)
   })
 
+  it("shows one line when only one amount of a couple is missing", () => {
+    const partner = { ...couple.partner, socialContributionWithheld: undefined }
+    const lines = rowsOf({ ...couple, partner }).filter((row) => row.name === "Cotisation spéciale de sécurité sociale")
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toMatchObject({ you: expect.stringMatching(/^400/), partner: null, missingFor: ["partner"] })
+    expect(lines[0].edit?.boxes).toHaveLength(2)
+    const neither = { ...couple, partner, you: { ...couple.you, socialContributionWithheld: undefined } }
+    const both = rowsOf(neither).filter((row) => row.name === "Cotisation spéciale de sécurité sociale")
+    expect(both).toHaveLength(1)
+    expect(both[0].missingFor).toEqual(["you", "partner"])
+  })
+
   it("comes back to the same page after a change", () => {
     expect(buildResumeUrl("pension", "sim", "remplir")).toBe("/wizard?step=pension&simulationId=sim&retour=remplir")
   })
