@@ -90,7 +90,11 @@ describe("what each access level receives", () => {
     const [free, paid] = (["free", "paid"] as const).map((level) =>
       getAdvantageGroups(answerFor(level, family).report, [], 2026),
     )
-    expect(free).toEqual(paid)
+    // A free account sees fewer names, never another count or amount
+    const { titles, ...laterForFree } = free.later
+    expect(paid.later).toMatchObject(laterForFree)
+    expect(paid.later.titles).toEqual(expect.arrayContaining(titles))
+    expect([free.counted, free.now]).toEqual([paid.counted, paid.now])
     const { opportunities } = answerFor("paid", family).report
     expect(paid.now.count + paid.later.count).toBe(opportunities.length)
   })

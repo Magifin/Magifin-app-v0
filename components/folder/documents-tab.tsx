@@ -99,7 +99,7 @@ export function DocumentsTab({ answers, documents, simulationId, onChangeAnswers
                   label={isTaxReturnHere ? "PDF ajouté" : "PDF à ajouter"}
                 />
                 <OpenFiles ids={taxReturnIds} files={files} />
-                <Button variant="outline" size="sm" asChild>
+                <Button variant={isTaxReturnHere ? "outline" : "default"} size="sm" asChild>
                   <Link href={importUrl}>{isTaxReturnHere ? "Remplacer le PDF" : "Ajouter le PDF"}</Link>
                 </Button>
               </PaperRow>
@@ -110,7 +110,6 @@ export function DocumentsTab({ answers, documents, simulationId, onChangeAnswers
                 <OpenFiles ids={doc.fileIds} files={files} />
                 {doc.isReadable && stateOf(doc) !== "certificate" && (
                   <Button
-                    variant="outline"
                     size="sm"
                     onClick={() => setIsReaderOpen(true)}
                     aria-label={`Ajouter la fiche : ${doc.name}`}
@@ -122,7 +121,6 @@ export function DocumentsTab({ answers, documents, simulationId, onChangeAnswers
                   paper={doc}
                   {...{ files, taxYear, simulationId }}
                   onChange={onChangeAnswers}
-                  variant="outline"
                 />
                 {doc.state === "missing" && (
                   <Button variant="outline" size="sm" asChild>

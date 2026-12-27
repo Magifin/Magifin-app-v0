@@ -125,7 +125,7 @@ export default function DocumentsPage() {
         <OpenFiles ids={doc.fileIds} files={files} />
         {doc.isReadable && (
           <Button
-            variant={doc.state === "missing" ? "default" : "outline"}
+            variant={stateOf(doc) === "certificate" ? "outline" : "default"}
             size="sm"
             onClick={() => setIsReaderOpen(true)}
             aria-label={`Ajouter la fiche : ${doc.name}`}
@@ -140,7 +140,6 @@ export default function DocumentsPage() {
             taxYear={simulation.tax_year}
             simulationId={simulation.id}
             onChange={change}
-            variant="outline"
           />
         )}
         {doc.state === "missing" && (
@@ -234,7 +233,7 @@ export default function DocumentsPage() {
               />
               <div className="flex flex-wrap gap-2">
                 <OpenFiles ids={taxReturnIds} files={files} />
-                <Button variant="outline" size="sm" asChild>
+                <Button variant={isTaxReturnHere ? "outline" : "default"} size="sm" asChild>
                   <Link href={simulation ? buildImportUrl(simulation.id, "documents") : "/import"}>
                     {isTaxReturnHere ? "Remplacer le PDF" : "Ajouter le PDF"}
                   </Link>

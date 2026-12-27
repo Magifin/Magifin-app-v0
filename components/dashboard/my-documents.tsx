@@ -29,8 +29,6 @@ export function MyDocuments({ simulationId, taxYear, answers, documents, files, 
   const { importedYear, keptDocuments } = answers
   const taxReturnIds = keptDocuments.taxReturn ?? []
   const isTaxReturnHere = Boolean(importedYear) && !isWithoutFile(taxReturnIds, files)
-  // Green only where an amount is still missing. The other papers are optional: their amount is typed in.
-  const variantFor = (isMissing: boolean) => (isMissing ? "default" : "outline")
   return (
     <SpaceCard
       title="Mes documents"
@@ -57,7 +55,7 @@ export function MyDocuments({ simulationId, taxYear, answers, documents, files, 
           {isTaxReturnHere ? (
             <OpenFiles ids={taxReturnIds} files={files} />
           ) : (
-            <Button variant={variantFor(documents.some((doc) => !doc.filledIn))} size="sm" className="min-w-24" asChild>
+            <Button size="sm" className="min-w-24" asChild>
               <Link href={buildImportUrl(simulationId, "dashboard")} aria-label="Ajouter : déclaration MyMinfin">
                 Ajouter
               </Link>
@@ -71,7 +69,6 @@ export function MyDocuments({ simulationId, taxYear, answers, documents, files, 
               <OpenFiles ids={doc.fileIds} files={files} />
               {doc.isReadable && state !== "certificate" ? (
                 <Button
-                  variant={variantFor(!doc.filledIn)}
                   size="sm"
                   className="min-w-24"
                   onClick={onAdd}
@@ -86,7 +83,7 @@ export function MyDocuments({ simulationId, taxYear, answers, documents, files, 
                   </Link>
                 </Button>
               ) : (
-                <KeepPaper paper={doc} {...{ files, taxYear, simulationId, onChange }} variant="outline" />
+                <KeepPaper paper={doc} {...{ files, taxYear, simulationId, onChange }} />
               )}
             </SpaceRow>
           )

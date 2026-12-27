@@ -2,11 +2,16 @@ import type { TaxReport } from "@/lib/fiscal/belgium/report-types"
 import { formatCents, formatMoney } from "@/lib/formatMoney"
 import type { SavingItem } from "@/lib/optimisations"
 
+/** Already in the result, still possible for this declaration, and to do for the next one */
+export type AdvantageKind = "counted" | "now" | "later"
+
 export interface AdvantageGroup {
   label: string
   count: number
   /** How many, and for which declaration */
   text: string
+  /** The names of the advantages this person may see */
+  titles: string[]
   amount: number
   /** The amount in words. Empty when there is nothing in the group. */
   value: string
@@ -23,31 +28,37 @@ export function getAdvantageGroups(
   { summary, opportunities, hiddenCount }: TaxReport,
   savings: SavingItem[],
   taxYear: number,
-): Record<"counted" | "now" | "later", AdvantageGroup> {
+): Record<AdvantageKind, AdvantageGroup> {
   const { now, later } = summary
-  const countOf = (when: "now" | "later") => opportunities.filter((item) => item.when === when).length
+  const titlesOf = (when: "now" | "later") =>
+    opportunities.filter((item) => item.when === when).map(({ title }) => title)
+  const [nowTitles, laterTitles] = [titlesOf("now"), titlesOf("later")]
+  const laterCount = laterTitles.length + hiddenCount
   const total = savings.reduce((sum, { amount }) => sum + amount, 0)
-  const group = (label: string, count: number, forYear: number, max: number): AdvantageGroup => ({
-    label,
-    count,
-    text: `${countText(count)} pour votre déclaration ${forYear}`,
-    amount: max,
-    value: count > 0 ? possible(max) : "",
-  })
   return {
     counted: {
       label: "Déjà comptés",
       count: savings.length,
       text: `${countText(savings.length)} dans votre résultat`,
+      titles: savings.map(({ title }) => title),
       amount: total,
       value: formatCents(total),
     },
-    now: group("Encore possibles", countOf("now"), taxYear, now.max),
-    later: group(
-      `Possibles avant le 31 décembre ${later.payBefore}`,
-      countOf("later") + hiddenCount,
-      later.filingYear,
-      later.max,
-    ),
+    now: {
+      label: "Encore possibles",
+      count: nowTitles.length,
+      text: `${countText(nowTitles.length)} à vérifier pour votre déclaration ${taxYear}`,
+      titles: nowTitles,
+      amount: now.max,
+      value: nowTitles.length > 0 ? possible(now.max) : "",
+    },
+    later: {
+      label: `Optimiser votre déclaration ${later.filingYear}`,
+      count: laterCount,
+      text: `${countText(laterCount)} à préparer avant le 31 décembre ${later.payBefore}`,
+      titles: laterTitles,
+      amount: later.max,
+      value: laterCount > 0 ? possible(later.max) : "",
+    },
   }
 }

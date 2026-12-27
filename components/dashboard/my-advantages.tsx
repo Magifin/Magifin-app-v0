@@ -1,7 +1,9 @@
 import Link from "next/link"
+import { ChevronRight } from "lucide-react"
 import { SpaceCard } from "@/components/dashboard/space-card"
+import { AdvantageIcon, advantageAnchor } from "@/components/results/advantage-section"
 import { Button } from "@/components/ui/button"
-import { getAdvantageGroups } from "@/lib/advantage-groups"
+import { getAdvantageGroups, type AdvantageGroup, type AdvantageKind } from "@/lib/advantage-groups"
 import type { TaxReport } from "@/lib/fiscal/belgium/report-types"
 import { PRICES, buildOffersUrl } from "@/lib/offers"
 import type { SavingItem } from "@/lib/optimisations"
@@ -16,7 +18,7 @@ interface MyAdvantagesProps {
   report: TaxReport | null
 }
 
-/** What the advantages bring already, and what is still possible, as bars on one scale */
+/** What the advantages bring already and could still bring. A click opens that group in the tab "Avantages". */
 export function MyAdvantages({ simulationId, taxYear, savings, report }: MyAdvantagesProps) {
   const url = buildFolderUrl(simulationId, "avantages")
   if (!report) {
@@ -29,12 +31,16 @@ export function MyAdvantages({ simulationId, taxYear, savings, report }: MyAdvan
 
   const { counted, now, later } = getAdvantageGroups(report, savings, taxYear)
   const isLocked = report.level !== "paid" && now.count + later.count > 0
-  const bars = [
-    { ...counted, text: savings.map(({ title }) => title).join(", "), color: "bg-primary" },
-    { ...now, color: "bg-accent/35" },
-    { ...later, color: "bg-accent/35" },
-  ].filter((bar) => bar.count > 0)
-  const longest = Math.max(...bars.map((bar) => bar.amount), 1)
+  const longest = Math.max(counted.amount, now.amount, later.amount, 1)
+  // The next declaration can be the one that is open, when its year is not over yet
+  const isSameYear = report.summary.later.filingYear === taxYear
+  const parts: { title: string; rows: [AdvantageKind, AdvantageGroup][] }[] = [
+    { title: `Pour votre déclaration ${taxYear}`, rows: [["counted", counted], ["now", now]] },
+    { title: isSameYear ? "À préparer cette année" : "Pour la prochaine", rows: [["later", later]] },
+  ]
+  const shown = parts
+    .map(({ title, rows }) => ({ title, rows: rows.filter(([, group]) => group.count > 0) }))
+    .filter(({ rows }) => rows.length > 0)
 
   return (
     <SpaceCard
@@ -54,27 +60,54 @@ export function MyAdvantages({ simulationId, taxYear, savings, report }: MyAdvan
         </>
       }
     >
-      {bars.length === 0 && (
+      {shown.length === 0 && (
         <p className="text-sm text-muted-foreground">Aucun avantage compté pour l&apos;instant.</p>
       )}
-      <ul className="flex flex-col gap-5">
-        {bars.map((bar) => (
-          <li key={bar.label}>
-            <div className="flex items-baseline justify-between gap-4 text-sm">
-              <span className="font-medium text-card-foreground">{bar.label}</span>
-              <span className="shrink-0 font-bold whitespace-nowrap text-card-foreground">{bar.value}</span>
-            </div>
-            {bar.amount >= 1 && (
-              <div
-                aria-hidden="true"
-                className={cn("mt-2 h-3 min-w-2 rounded-r", bar.color)}
-                style={{ width: `${(bar.amount / longest) * 100}%` }}
-              />
-            )}
-            <p className="mt-1.5 text-xs text-muted-foreground">{bar.text}</p>
-          </li>
+      <div className="flex flex-col gap-5">
+        {shown.map(({ title, rows }) => (
+          <div key={title}>
+            <h3 className="text-xs font-semibold text-muted-foreground">{title}</h3>
+            <ul className="-mx-3 mt-1">
+              {rows.map(([kind, group]) => (
+                <li key={kind}>
+                  <Link
+                    href={`${url}#${advantageAnchor(kind)}`}
+                    className="group flex items-center gap-3 rounded-xl p-3 transition-colors hover:bg-muted/60"
+                  >
+                    <AdvantageIcon kind={kind} className="h-10 w-10" />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+                        <span className="text-sm font-semibold text-card-foreground">{group.label}</span>
+                        <span className="font-[family-name:var(--font-heading)] font-bold whitespace-nowrap text-card-foreground">
+                          {group.value}
+                        </span>
+                      </span>
+                      <span className="mt-0.5 block text-xs text-muted-foreground">
+                        {kind === "later" ? group.text : group.titles.join(", ")}
+                      </span>
+                      {group.amount >= 1 && (
+                        <span aria-hidden="true" className="mt-2 block h-2 rounded-full bg-muted">
+                          <span
+                            className={cn(
+                              "block h-full min-w-2 rounded-full",
+                              kind === "counted" ? "bg-primary" : "bg-accent/45",
+                            )}
+                            style={{ width: `${(group.amount / longest) * 100}%` }}
+                          />
+                        </span>
+                      )}
+                    </span>
+                    <ChevronRight
+                      className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
+                      aria-hidden
+                    />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
         ))}
-      </ul>
+      </div>
     </SpaceCard>
   )
 }
