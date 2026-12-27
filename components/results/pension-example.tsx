@@ -12,10 +12,26 @@ import { cn } from "@/lib/utils"
 const TAX_AT_60_URL =
   "https://www.wikifin.be/fr/pension-et-preparation-de-la-retraite/epargne-pension/comment-votre-epargne-pension-est-elle-taxee"
 
-/** What pension savings would change for this household. The amounts come from the tax engine. */
+/** On the result of a visitor, starting with the highest amount */
 export function PensionExample({ example }: { example: Example }) {
+  const [index, setIndex] = useState(example.options.length - 1)
+  return <PensionCard example={example} index={index} onChange={setIndex} source="first_result" />
+}
+
+interface PensionCardProps {
+  example: Example
+  /** The amount that is chosen, among the options of the example */
+  index: number
+  onChange: (index: number) => void
+  /** The page it is on, for the button of the partner */
+  source: string
+  /** The request is the main button of the page */
+  isMain?: boolean
+}
+
+/** What pension savings would change for this household. The amounts come from the tax engine. */
+export function PensionCard({ example, index, onChange, source, isMain }: PensionCardProps) {
   const { options, payBefore, filingYear, people, isTopUp } = example
-  const [index, setIndex] = useState(options.length - 1)
   const { paid, gain } = options[index]
   const cost = paid - gain
   const parts = [
@@ -61,7 +77,7 @@ export function PensionExample({ example }: { example: Example }) {
                   name="pension-amount"
                   className="sr-only"
                   checked={i === index}
-                  onChange={() => setIndex(i)}
+                  onChange={() => onChange(i)}
                 />
                 {formatMoney(perPerson)}
               </label>
@@ -107,7 +123,7 @@ export function PensionExample({ example }: { example: Example }) {
         est retenue à 60 ans.
       </p>
       <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <PartnerButton source="first_result" />
+        <PartnerButton source={source} isMain={isMain} />
         <p className="text-xs text-muted-foreground">Assurances Maron, partenaire de Magifin</p>
       </div>
     </section>

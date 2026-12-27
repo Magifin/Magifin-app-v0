@@ -5,6 +5,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { AccountDropdown } from "@/components/account-dropdown"
+import { INSURANCE_URL } from "@/lib/offers"
 import { useMenuPlace } from "@/lib/open-simulation"
 import {
   LayoutDashboard,
@@ -13,6 +14,7 @@ import {
   MessageCircle,
   User,
   FolderOpen,
+  ShieldCheck,
 } from "lucide-react"
 
 const navItems = [
@@ -20,6 +22,7 @@ const navItems = [
   { label: "Simulations", href: "/dashboard/simulations", icon: FolderOpen },
   { label: "Fiscalité", href: "/dashboard/optimisation", icon: Calculator },
   { label: "Documents", href: "/dashboard/documents", icon: FileText },
+  { label: "Assurances", href: INSURANCE_URL, icon: ShieldCheck },
   { label: "Assistant", href: "/dashboard/assistant", icon: MessageCircle },
   { label: "Profil", href: "/dashboard/profil", icon: User },
 ]

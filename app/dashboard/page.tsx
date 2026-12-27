@@ -8,6 +8,7 @@ import { DeclarationCard, DeclarationSteps } from "@/components/dashboard/declar
 import { DashboardHeader } from "@/components/dashboard/header"
 import { MyAdvantages } from "@/components/dashboard/my-advantages"
 import { MyDocuments } from "@/components/dashboard/my-documents"
+import { MyInsurance } from "@/components/dashboard/my-insurance"
 import { MySimulations } from "@/components/dashboard/my-simulations"
 import { NextActions } from "@/components/dashboard/next-actions"
 import { CertificateDialog } from "@/components/documents/certificate-dialog"
@@ -112,6 +113,7 @@ function CurrentDeclaration({ simulation, tax, files, onAddDocument, onChange }:
         />
         <MySimulations unlockedYears={report?.unlockedYears ?? []} />
       </div>
+      {report?.pensionExample && <MyInsurance example={report.pensionExample} />}
     </div>
   )
 }

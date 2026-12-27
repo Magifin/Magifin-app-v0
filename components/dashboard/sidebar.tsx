@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils"
 import { useAuth } from "@/lib/auth-context"
 import { setMenuYears, useMenuPlace } from "@/lib/open-simulation"
 import { requestJson } from "@/lib/request-json"
+import { INSURANCE_URL } from "@/lib/offers"
 import { buildFolderUrl, buildSimulationsUrl } from "@/lib/resume-url"
 import {
   LayoutDashboard,
@@ -17,6 +18,7 @@ import {
   LogOut,
   FolderOpen,
   ChevronDown,
+  ShieldCheck,
 } from "lucide-react"
 
 const SIMULATIONS = "/dashboard/simulations"
@@ -30,6 +32,10 @@ const NAV_GROUPS = [
       { label: "Optimisation fiscale", href: "/dashboard/optimisation", icon: Calculator },
       { label: "Documents", href: "/dashboard/documents", icon: FileText },
     ],
+  },
+  {
+    title: "Mes assurances",
+    items: [{ label: "Assurances", href: INSURANCE_URL, icon: ShieldCheck }],
   },
   {
     title: "Aide et compte",
