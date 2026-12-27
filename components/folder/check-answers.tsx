@@ -347,7 +347,7 @@ export function CheckAnswers({
           <p
             className={cn(
               "font-[family-name:var(--font-heading)] text-4xl font-extrabold tracking-tight whitespace-nowrap sm:text-5xl",
-              balance < 0 ? "text-destructive" : "text-amount",
+              balance < 0 ? "text-foreground" : "text-amount",
             )}
           >
             {formatCents(balance)}

@@ -10,14 +10,25 @@ interface EditAnswersProps {
   simulationId?: string
 }
 
-/** Goes straight to one question of the wizard, to change only that answer */
-export function EditAnswers({ answers, simulationId }: EditAnswersProps) {
+export function EditAnswers(props: EditAnswersProps) {
   return (
     <section className="rounded-2xl border border-border bg-card p-6 shadow-sm">
       <h2 className="flex items-center gap-2 font-[family-name:var(--font-heading)] font-bold text-card-foreground">
         <Edit3 className="h-4 w-4 text-accent" />
         Modifier mes réponses
       </h2>
+      <AnswerLinks {...props} />
+      <Fold title="Voir toutes les réponses utilisées" className="mt-4 border-t border-border">
+        <AnswerList answers={props.answers} />
+      </Fold>
+    </section>
+  )
+}
+
+/** Goes straight to one question of the wizard, to change only that answer */
+export function AnswerLinks({ answers, simulationId }: EditAnswersProps) {
+  return (
+    <>
       <p className="mt-1 text-sm text-muted-foreground">
         Choisissez ce que vous voulez changer, puis revenez à vos résultats.
       </p>
@@ -33,15 +44,12 @@ export function EditAnswers({ answers, simulationId }: EditAnswersProps) {
         ))}
       </div>
       <Link
-        href={buildImportUrl(simulationId, simulationId ? "folder" : undefined)}
+        href={buildImportUrl(simulationId, simulationId ? "folder" : "results")}
         className="mt-4 inline-flex items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline"
       >
         <FileUp className="h-4 w-4" />
         Ajouter ou remplacer ma déclaration MyMinfin (PDF)
       </Link>
-      <Fold title="Voir toutes les réponses utilisées" className="mt-4 border-t border-border">
-        <AnswerList answers={answers} />
-      </Fold>
-    </section>
+    </>
   )
 }

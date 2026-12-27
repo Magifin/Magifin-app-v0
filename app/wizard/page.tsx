@@ -4,15 +4,16 @@ import { useEffect, useMemo, Suspense, useRef } from "react"
 import { useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
-import { ArrowLeft, Eye, FileCheck2, Save } from "lucide-react"
+import { ArrowLeft, ArrowRight, Save } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { WizardProgress } from "@/components/wizard/wizard-progress"
 import { AccountDropdown } from "@/components/account-dropdown"
 import { ShowInMenu } from "@/components/dashboard/show-in-menu"
 import { AddDocument, type AddDocumentProps } from "@/components/documents/add-document"
-import { ImportCard, ImportLink } from "@/components/import/import-card"
+import { ImportCard } from "@/components/import/import-card"
 import { SaveConflict } from "@/components/results/save-conflict"
 import { SaveSimulationDialog } from "@/components/results/save-simulation-dialog"
+import { MissingAmounts } from "@/components/wizard/missing-amounts"
 import { StepTaxYear } from "@/components/wizard/step-tax-year"
 import { StepRegion } from "@/components/wizard/step-region"
 import { StepActivity } from "@/components/wizard/step-activity"
@@ -49,7 +50,7 @@ import { getAvailableTaxYears } from "@/lib/fiscal/tax-year"
 import { buildFolderUrl, buildImportUrl, readFolderTab } from "@/lib/resume-url"
 import { nextOpenStepId } from "@/lib/wizard/import"
 import { peopleOf } from "@/lib/wizard/people"
-import { needsDirectorStatus } from "@/lib/wizard/person-fields"
+import { countBeforeResult, isStepAnswered } from "@/lib/wizard/open-questions"
 import { useFiscalRules } from "@/lib/wizard/use-fiscal-rules"
 import { checkSaved } from "@/lib/save-draft"
 import { track } from "@/lib/track"
@@ -59,10 +60,10 @@ import { useKeyboardHeight } from "@/lib/use-keyboard-height"
 function WizardContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { state, setAnswer, goToStep, markStepComplete, resetWizard, setCompletedStepIds } = useWizard()
+  const { state, setAnswer, goToStep, markStepComplete, resetWizard } = useWizard()
   const { user: authUser, profile, isLoading: authLoading } = useAuth()
   const keyboardHeight = useKeyboardHeight()
-  const { answers, completedStepIds, editingSimulationId, returnTab } = state
+  const { answers, completedStepIds, editingSimulationId, returnTab, resultOpened } = state
   // Someone who came to correct one answer goes back to the list they were reading
   const resultsLabel = returnTab === "remplir" ? "Revenir à ma relecture" : "Voir mes résultats"
 
@@ -119,18 +120,14 @@ function WizardContent() {
         if (getAvailableTaxYears().includes(taxYear)) setAnswer("taxYear", taxYear)
       } else {
         wizardStore.hydrate()
-        if (stepId) {
-          const { answers: draft } = wizardStore.getSnapshot()
-          setCompletedStepIds(getAvailableSteps(draft).map((step) => step.id))
-          goToStep(stepId)
-        }
+        if (stepId) goToStep(stepId)
       }
       // A refresh continues this draft instead of starting again
       window.history.replaceState(null, "", "/wizard")
       setIsReady(true)
     }
     open().catch(() => setLoadError("Erreur de connexion. Rechargez la page pour réessayer."))
-  }, [searchParams, resetWizard, setAnswer, setCompletedStepIds, goToStep])
+  }, [searchParams, resetWizard, setAnswer, goToStep])
 
   // Coming back to this tab: warn before more is filled in when another tab saved this simulation
   useEffect(() => {
@@ -156,63 +153,26 @@ function WizardContent() {
     }
   }, [completedStepIds.length])
 
-  // Check if required steps are complete for "View Results"
-  const canViewResults = useMemo(() => {
-    // Minimum required steps to show meaningful results
-    const requiredStepIds = ["region", "municipality", "status", "situation", "revenu", "activity"]
-    const available = getAvailableSteps(answers).map((step) => step.id)
-    return requiredStepIds.every((id) => !available.includes(id) || completedStepIds.includes(id))
-  }, [completedStepIds, answers])
-
   // Get isFullySupported for tracking
   const isFullySupported = useMemo(() => {
     return mapWizardAnswers(answers).status !== "unsupported"
   }, [answers])
 
-  const canProceed = (): boolean => {
-    switch (currentStepId) {
-      case "taxYear":
-        return answers.taxYear !== null
-      case "region":
-        return answers.region !== null
-      case "municipality":
-        return answers.municipality !== null
-      case "status":
-        return answers.status !== null
-      case "situation":
-        return answers.householdSituation !== null
-      case "revenu": // A pension or another income can still follow in the next step
-      case "children":
-      case "expenses":
-        return true // Nothing to fill in is a valid answer
-      case "activity":
-        return (
-          (answers.status !== "Independant" || answers.alsoSalary !== null) &&
-          !needsDirectorStatus(answers.you) &&
-          !(isCouple(answers) && needsDirectorStatus(answers.partner))
-        )
-      case "otherIncome":
-        return receivedDividends(answers) !== null && (noIncome === null || noIncome.value)
-      case "childcare":
-        return answers.childcare !== null
-      case "services":
-        return answers.serviceVouchers !== null
-      case "pension":
-        return answers.pensionSaving !== null
-      case "housing":
-        return answers.housingStatus !== null
-      case "propertyUse":
-        return answers.propertyUse !== null
-      case "otherProperty":
-        return answers.hasOtherProperty !== null
-      case "mortgage":
-        return answers.hasMortgagePayments !== null
-      case "mortgageInsurance":
-        return answers.mortgageInsuranceYesNo !== null
-      default:
-        return false
-    }
-  }
+  const isAnswered = isStepAnswered(currentStepId, answers)
+  const beforeResult = countBeforeResult(answers, completedStepIds, currentStepId)
+  const canViewResults = beforeResult === 0
+  // After an import, or when someone came back to change one answer, the result is what they are waiting for
+  const isResultFirst = canViewResults && (resultOpened || answers.importedSteps.length > 0)
+
+  // Not while a question is filled in for the first time: then every next amount would be called missing
+  const isBack = resultOpened || completedStepIds.includes(currentStepId)
+  useEffect(() => {
+    if (!isReady || !isBack || !window.matchMedia("(pointer: fine)").matches) return
+    const field = document.querySelector<HTMLElement>("[data-missing]")
+    field?.scrollIntoView({ block: "center" })
+    field?.focus({ preventScroll: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when a question opens, not while it is filled in
+  }, [isReady, currentStepId])
 
   const handleNext = () => {
     markStepComplete(currentStepId)
@@ -240,6 +200,7 @@ function WizardContent() {
   }
 
   const handleViewResults = () => {
+    if (isAnswered) markStepComplete(currentStepId)
     track("wizard_view_results_clicked", { stepId: currentStepId, isFullySupported })
     router.push("/results")
   }
@@ -254,21 +215,21 @@ function WizardContent() {
       />
     )
 
+  const importedDocument = `déclaration${answers.importedYear ? ` ${answers.importedYear}` : ""}`
+  const filledText = !answers.importedSteps.length
+    ? null
+    : currentStepId !== "taxYear" && answers.importedSteps.includes(currentStepId)
+      ? `Déjà rempli, avec votre ${importedDocument} ou vos réponses. Vous pouvez encore changer la réponse.`
+      : `Votre ${importedDocument} est reprise.`
+
   const renderStep = () => {
     switch (currentStepId) {
       case "taxYear":
         return (
-          <>
-            {editingSimulationId || completedStepIds.length > 0 ? (
-              <ImportCard href={buildImportUrl()} isStarted />
-            ) : (
-              <ImportCard />
-            )}
-            <StepTaxYear
-              value={answers.taxYear}
-              onChange={(v) => setAnswer("taxYear", v)}
-            />
-          </>
+          <StepTaxYear
+            value={answers.taxYear}
+            onChange={(v) => setAnswer("taxYear", v)}
+          />
         )
       case "region":
         return (
@@ -521,11 +482,11 @@ function WizardContent() {
         <header className="border-b border-border/50 px-4 py-4 sm:px-6">
           <div className="mx-auto flex max-w-3xl items-center justify-between gap-2">
             <Link
-              href="/"
+              href={resultOpened ? "/results" : "/"}
               className="flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
             >
               <ArrowLeft className="h-4 w-4" />
-              <span className="sr-only sm:not-sr-only">Retour</span>
+              <span className="sr-only sm:not-sr-only">{resultOpened ? "Retour à mon résultat" : "Retour"}</span>
             </Link>
             <Link
               href="/"
@@ -550,6 +511,7 @@ function WizardContent() {
         steps={availableSteps}
         currentStepId={currentStepId}
         completedStepIds={completedStepIds}
+        isFree={canViewResults}
         onStepClick={handleStepClick}
       />
 
@@ -572,15 +534,14 @@ function WizardContent() {
           </div>
         )}
 
-        {answers.importedSteps.includes(currentStepId) && currentStepId !== "taxYear" && (
-          <p className="mb-6 flex items-center gap-2 rounded-xl border border-accent/30 bg-accent/5 px-4 py-3 text-sm text-foreground">
-            <FileCheck2 className="h-4 w-4 shrink-0 text-accent" />
-            Déjà rempli, avec votre déclaration{answers.importedYear && ` ${answers.importedYear}`} ou vos réponses. Vous pouvez encore changer la réponse.
-          </p>
-        )}
         <div className="flex-1">
-          {currentStepId !== "taxYear" && <ImportLink href={buildImportUrl()} />}
-          {renderStep()}
+          <ImportCard
+            href={editingSimulationId || completedStepIds.length > 0 ? buildImportUrl() : "/import?from=wizard"}
+            filledText={filledText}
+          />
+          <MissingAmounts answers={answers} isShown={isBack}>
+            {renderStep()}
+          </MissingAmounts>
         </div>
 
         {/* Always in view, also above the keyboard of a phone */}
@@ -592,20 +553,34 @@ function WizardContent() {
             <ArrowLeft className="h-4 w-4 sm:mr-2" />
             <span className="hidden sm:inline">Précédent</span>
           </Button>
-          {!isLastStep && (
-            <Button
-              variant={canViewResults ? "outline" : "ghost"}
-              size="sm"
-              onClick={handleViewResults}
-              disabled={!canViewResults}
-            >
-              <Eye className="mr-2 h-4 w-4" />
-              {resultsLabel}
-            </Button>
-          )}
-          <Button onClick={handleNext} disabled={!canProceed()}>
-            {isLastStep ? resultsLabel : "Suivant"}
-          </Button>
+          <div className="flex items-center gap-2 sm:gap-3">
+            {!canViewResults && !isLastStep && (
+              <p className="text-right text-xs text-balance text-muted-foreground sm:text-sm">
+                Encore {beforeResult} question{beforeResult > 1 && "s"} avant votre résultat
+              </p>
+            )}
+            {!isLastStep && (
+              <Button
+                variant={isResultFirst ? "outline" : "default"}
+                onClick={handleNext}
+                disabled={!isAnswered}
+                className={cn(!isResultFirst && "order-last")}
+              >
+                Suivant
+              </Button>
+            )}
+            {(canViewResults || isLastStep) && (
+              <Button
+                variant={isResultFirst || isLastStep ? "default" : "outline"}
+                onClick={isLastStep && isAnswered ? handleNext : handleViewResults}
+                disabled={!canViewResults && !isAnswered}
+                className={cn(!isResultFirst && !isLastStep && "border-primary text-primary hover:text-primary")}
+              >
+                {resultsLabel}
+                <ArrowRight className="hidden h-4 w-4 sm:block" aria-hidden />
+              </Button>
+            )}
+          </div>
         </div>
       </div>
     </div>

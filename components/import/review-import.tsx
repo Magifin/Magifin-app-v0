@@ -377,11 +377,9 @@ export function ReviewImport({ imported, started, file, files, onRestart }: Revi
         </p>
       )}
 
-      {copy.isPossible && (
-        <div className="mt-6">
-          <KeepCopyNote copy={copy} />
-        </div>
-      )}
+      <div className="mt-6">
+        <KeepCopyNote copy={copy} />
+      </div>
       {error && (
         <p role="alert" className="mt-4 text-sm font-medium text-destructive">
           {error}

@@ -6,7 +6,8 @@ import { getSavings } from "@/lib/optimisations"
 import { cn } from "@/lib/utils"
 
 const GOOD = "text-accent"
-const BAD = "text-destructive"
+/** An amount to pay is no mistake, so it is not red */
+const TO_PAY = "text-foreground"
 
 const signed = (amount: number) => `${amount < 0 ? "−" : "+"} ${formatCents(amount)}`
 const dueOf = (result: TaxResult) => result.estimatedTax + (result.socialContribution ?? 0)
@@ -15,7 +16,7 @@ const balanceLabel = (balance: number) => (balance < 0 ? "Montant estimé à pay
 /** The outcome in its colour, next to the title of the calculation */
 export function BalanceAmount({ balance }: { balance: number }) {
   return (
-    <span className={cn("shrink-0 font-bold whitespace-nowrap", balance < 0 ? BAD : GOOD)}>
+    <span className={cn("shrink-0 font-bold whitespace-nowrap", balance < 0 ? TO_PAY : GOOD)}>
       {balance < 0 ? (
         <span className="text-sm font-medium">À payer </span>
       ) : (
@@ -26,94 +27,102 @@ export function BalanceAmount({ balance }: { balance: number }) {
   )
 }
 
-interface KeyNumbersProps {
+interface TaxPictureProps {
   result: TaxResult
   summary: AdvantageSummary
 }
 
-/** The calculation in four numbers. The first two, minus the third, give the last one. */
-export function KeyNumbers({ result, summary }: KeyNumbersProps) {
-  const balance = result.refundOrBalance
-  const advantages = summary.fromDocuments + summary.fromAnswers
-  const numbers = [
-    {
-      label: result.socialContribution ? "Impôt et cotisation avant avantages" : "Impôt avant avantages",
-      value: formatCents(dueOf(result) + advantages),
-    },
-    {
-      label: "Vos avantages",
-      value: advantages ? signed(-advantages) : formatCents(0),
-      color: advantages > 0 ? GOOD : undefined,
-    },
-    { label: "Déjà payé ou retenu", value: formatCents(result.taxesAlreadyPaid) },
-    {
-      label: balanceLabel(balance),
-      value: balance ? formatCents(balance) : formatCents(0),
-      color: balance < 0 ? BAD : GOOD,
-      box: balance < 0 ? "border-destructive/40 bg-destructive/5" : "border-accent/40 bg-accent/10",
-    },
-  ]
-  return (
-    <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-      {numbers.map(({ label, value, color, box }) => (
-        <div key={label} className={cn("flex flex-col justify-between gap-1 rounded-xl border border-border p-4", box)}>
-          <dt className="text-sm leading-snug text-muted-foreground">{label}</dt>
-          <dd
-            className={cn(
-              "font-[family-name:var(--font-heading)] text-lg font-bold whitespace-nowrap text-card-foreground",
-              color,
-            )}
-          >
-            {value}
-          </dd>
-        </div>
-      ))}
-    </dl>
-  )
-}
-
-/** What was already paid, next to the tax that is due */
-export function PaidBar({ result }: { result: TaxResult }) {
-  const due = Math.max(0, dueOf(result))
+/**
+ * The calculation in two parts. First how the advantages make the tax lower, then what was already paid next to
+ * that tax: the difference comes back, or is still to pay. Parts that are zero are left out.
+ */
+export function TaxPicture({ result, summary }: TaxPictureProps) {
+  const due = dueOf(result)
   const paid = result.taxesAlreadyPaid
   const balance = result.refundOrBalance
-  if (paid <= 0) return null
+  const advantages = summary.fromDocuments + summary.fromAnswers
+  const name = result.socialContribution ? "Impôt et cotisation" : "Impôt"
   const isRefund = balance >= 0
   const parts = isRefund
     ? [
-        { label: "Impôt dû", value: due, bar: "bg-muted-foreground/40", text: "" },
-        { label: "Il vous revient", value: balance, bar: "bg-accent", text: GOOD },
+        { label: "Votre impôt", amount: due, bar: "bg-primary" },
+        { label: "Vous récupérez", amount: balance, bar: "bg-possible", isResult: true },
       ]
     : [
-        { label: "Déjà payé", value: paid, bar: "bg-muted-foreground/40", text: "" },
-        { label: "Reste à payer", value: -balance, bar: "bg-destructive", text: BAD },
+        { label: "Déjà payé", amount: paid, bar: "bg-primary" },
+        { label: "Reste à payer, estimé", amount: -balance, bar: "bg-amber-400", isResult: true },
       ]
+  const shown = parts.filter(({ amount }) => amount > 0)
+  const dueText = `${due < 0 ? "− " : ""}${formatCents(due)}`
+
   return (
-    <figure>
-      <figcaption className="text-sm font-semibold text-card-foreground">
-        {isRefund ? `Où vont les ${formatCents(paid)} déjà payés` : `Votre impôt de ${formatCents(due)}`}
-      </figcaption>
-      <div aria-hidden="true" className="mt-3 flex h-4 gap-1">
-        {parts
-          .filter((part) => part.value > 0)
-          .map((part) => (
-            <span
-              key={part.label}
-              className={cn("min-w-1 rounded-sm first:rounded-l-full last:rounded-r-full", part.bar)}
-              style={{ flexGrow: part.value, flexBasis: 0 }}
-            />
+    <div className="space-y-8">
+      {advantages !== 0 && (
+        <dl className="grid gap-x-3 gap-y-4 sm:grid-cols-[1fr_auto_1fr_auto_1fr] sm:items-end">
+          <Term label={`${name} avant avantages`} value={formatCents(due + advantages)} />
+          <Sign>{advantages > 0 ? "−" : "+"}</Sign>
+          <Term label="Vos avantages" value={formatCents(advantages)} color={advantages > 0 ? GOOD : undefined} />
+          <Sign>=</Sign>
+          <Term label={`${name} à votre charge`} value={dueText} />
+        </dl>
+      )}
+      <div>
+        {(isRefund || advantages === 0) && (
+          <p className="mb-2 flex items-baseline justify-between gap-4 text-sm text-muted-foreground">
+            {isRefund ? "Vous avez déjà payé" : `${name} à votre charge`}
+            <strong className="text-base tabular-nums text-card-foreground">
+              {isRefund ? formatCents(paid) : dueText}
+            </strong>
+          </p>
+        )}
+        <div aria-hidden="true" className="flex h-9 gap-1">
+          {shown.map(({ label, amount, bar }) => (
+            <div key={label} className={cn("min-w-2 rounded-lg", bar)} style={{ flexGrow: amount, flexBasis: 0 }} />
           ))}
+        </div>
+        <dl className="mt-3 flex justify-between gap-6">
+          {shown.map(({ label, amount, bar, isResult }) => (
+            <div key={label} className={cn(isResult && shown.length > 1 && "text-right")}>
+              <dt className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+                <span aria-hidden="true" className={cn("h-2.5 w-2.5 shrink-0 rounded-full", bar)} />
+                {label}
+              </dt>
+              <dd
+                className={cn(
+                  "font-[family-name:var(--font-heading)] font-bold whitespace-nowrap tabular-nums",
+                  isResult ? "text-2xl" : "text-lg",
+                  isResult && isRefund ? "text-amount" : "text-card-foreground",
+                )}
+              >
+                {formatCents(amount)}
+              </dd>
+            </div>
+          ))}
+        </dl>
       </div>
-      <div className="mt-2 flex flex-wrap justify-between gap-x-6 gap-y-1 text-sm">
-        {parts.map((part) => (
-          <span key={part.label} className={part.text}>
-            {part.label} : <strong>{formatCents(part.value)}</strong>
-          </span>
-        ))}
-      </div>
-    </figure>
+    </div>
   )
 }
+
+const Term = ({ label, value, color }: { label: string; value: string; color?: string }) => (
+  <div className="flex items-baseline justify-between gap-4 sm:block">
+    <dt className="text-sm text-muted-foreground">{label}</dt>
+    <dd
+      className={cn(
+        "font-[family-name:var(--font-heading)] text-lg font-bold whitespace-nowrap tabular-nums text-card-foreground sm:mt-1 sm:text-xl",
+        color,
+      )}
+    >
+      {value}
+    </dd>
+  </div>
+)
+
+const Sign = ({ children }: { children: string }) => (
+  <span aria-hidden="true" className="hidden text-xl text-muted-foreground sm:block">
+    {children}
+  </span>
+)
 
 interface LineProps {
   label: string
@@ -151,7 +160,7 @@ export function TaxSteps({ result }: { result: TaxResult }) {
           kind="part"
           label={item.title}
           value={signed(-item.amount)}
-          color={item.amount > 0 ? GOOD : BAD}
+          color={item.amount > 0 ? GOOD : TO_PAY}
         />
       ))}
       <Line
@@ -175,7 +184,7 @@ export function TaxSteps({ result }: { result: TaxResult }) {
         kind="total"
         label={`= ${balanceLabel(balance)}`}
         value={formatCents(balance)}
-        color={balance < 0 ? BAD : GOOD}
+        color={balance < 0 ? TO_PAY : GOOD}
       />
       <p className="border-t border-border pt-3 text-xs text-muted-foreground">
         Taux effectif : {(result.effectiveTaxRate * 100).toLocaleString("fr-BE", { maximumFractionDigits: 1 })} % de vos

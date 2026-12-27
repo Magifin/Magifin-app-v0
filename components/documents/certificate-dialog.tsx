@@ -186,7 +186,7 @@ export function CertificateDialog({
         const next = addCertificate(current, certificate.amounts, owner, mode)
         return copyId ? linkCopy(next, certificate, copyId, mode) : next
       })
-      setIsKept(copyId !== null)
+      setIsKept(copyId !== null && !copy.isVisitor)
       setIsSaved(true)
     }, "Les montants n'ont pas pu être enregistrés.")
 

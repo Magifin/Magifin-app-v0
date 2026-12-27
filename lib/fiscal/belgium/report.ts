@@ -4,12 +4,14 @@ import type { WizardAnswers } from "@/lib/wizard/answers"
 import type { RuleBook } from "./household/rule-book"
 import type { HouseholdInput } from "./household/types"
 import { findOpportunities, type FullOpportunity, type PaymentYear } from "./opportunities"
-import type { AccessLevel, AdvantageSummary, GuideState, Opportunity, TaxAnswer } from "./report-types"
+import type { AccessLevel, AdvantageSummary, GuideState, Opportunity, PensionExample, TaxAnswer } from "./report-types"
 import { buildFilingGuide } from "./tax-form/guide"
 import type { Saving, TaxResult } from "./types"
 
 /** The advantage that a free account sees in full, by preference */
 const FREE_EXAMPLES = ["donations", "childcare", "dividends"]
+/** Everyone sees this one in full, also without an account */
+const OPEN_TO_ALL = "pension"
 
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
 
@@ -31,14 +33,15 @@ function summarize(
   return {
     fromDocuments,
     fromAnswers,
-    now: part("now"),
+    now: { ...part("now"), rate: Math.max(0, ...found.map((item) => item.rate ?? 0)) },
     later: { count: toPay.length, max: part("later").max, payBefore, filingYear },
   }
 }
 
 /** For next year, a free account only sees where the insurance partner can help */
 const isVisible = (item: FullOpportunity, level: AccessLevel) =>
-  level === "paid" || (level === "free" && (item.when === "now" || !!item.isPartner))
+  level === "paid" ||
+  item.id === OPEN_TO_ALL || (level === "free" && (item.when === "now" || !!item.isPartner))
 
 /** What this person may see of each opportunity. The rest never leaves the server. */
 function forLevel(found: FullOpportunity[], level: AccessLevel): Opportunity[] {
@@ -49,8 +52,13 @@ function forLevel(found: FullOpportunity[], level: AccessLevel): Opportunity[] {
     title,
     when,
     ...(isPartner && { isPartner }),
-    ...((level === "paid" || id === example) && { details }),
+    ...((level === "paid" || id === example || id === OPEN_TO_ALL) && { details }),
   }))
+}
+
+function pensionExampleOf(found: FullOpportunity[], { payBefore, filingYear }: PaymentYear): PensionExample | null {
+  const example = found.find((item) => item.id === OPEN_TO_ALL)?.example
+  return example ? { payBefore, filingYear, ...example } : null
 }
 
 /** A visitor only sees the outcome, not how it is built up */
@@ -108,6 +116,7 @@ export function buildTaxAnswer({
       level,
       summary: summarize(result.savings ?? [], found, answers, paymentYear),
       opportunities: forLevel(found, level),
+      pensionExample: pensionExampleOf(found, paymentYear),
       hiddenCount: found.filter((item) => item.when === "later" && !isVisible(item, level)).length,
       guide,
     },

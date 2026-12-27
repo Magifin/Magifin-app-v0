@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react"
 import type { FolderTab } from "@/lib/resume-url"
+import { eraseWaitingFiles } from "@/lib/waiting-files"
 import { defaultAnswers, getAvailableSteps, withDefaultAnswers, type WizardAnswers } from "@/lib/wizard/answers"
 
 export * from "@/lib/wizard/answers"
@@ -24,6 +25,8 @@ export interface WizardState {
   ownerId: string | null
   /** The result of exactly these answers was shown */
   resultSeen: boolean
+  /** The result was opened once, also with other answers: it is the page to go back to */
+  resultOpened: boolean
   /** The tab of the folder to go back to after a change. Null: the results. */
   returnTab: FolderTab | null
 }
@@ -37,6 +40,7 @@ const defaultState: WizardState = {
   savedAt: null,
   ownerId: null,
   resultSeen: false,
+  resultOpened: false,
   returnTab: null,
 }
 
@@ -55,6 +59,11 @@ function readDraft(): WizardState | null {
     return null
   }
 }
+
+const keptIds = ({ keptDocuments }: WizardAnswers) => Object.values(keptDocuments).flat()
+
+/** Another tab of the browser, or another app, is on screen */
+export const isHiddenTab = () => globalThis.document?.visibilityState === "hidden"
 
 // === Store implementation ===
 type Listener = () => void
@@ -102,6 +111,7 @@ function createWizardStore() {
       savedAt: draft.savedAt ?? null,
       ownerId: ownerOf(draft),
       resultSeen: draft.resultSeen ?? false,
+      resultOpened: draft.resultOpened ?? draft.resultSeen ?? false,
       returnTab: draft.returnTab ?? null,
     }
     emit()
@@ -110,12 +120,23 @@ function createWizardStore() {
   /**
    * Called when the session is known or changes. The draft of a visitor goes to the account they
    * open. The draft of an account is erased as soon as someone else, or nobody, is signed in.
+   *
+   * Every open tab hears the news, but only the tab on screen may write: a forgotten one would put its
+   * old answers over the newer ones. It lets go of its draft, and reads the shared one when it is shown.
    */
   const setUser = (userId: string | null) => {
     if (typeof window === "undefined" || userId === currentUser) return
+    const isFirstTime = currentUser === undefined
     currentUser = userId
+    if (!isFirstTime && isHiddenTab()) {
+      state = { ...defaultState, ownerId: userId }
+      isHydrated = false
+      emit()
+      return
+    }
     hydrate()
     const belongsToOther = state.ownerId !== null && state.ownerId !== userId
+    void eraseWaitingFiles(belongsToOther ? keptIds(state.answers) : [])
     if (belongsToOther) state = { ...defaultState, ownerId: userId }
     else if (state.ownerId !== userId) state = { ...state, ownerId: userId }
     else if (userId !== null) return
@@ -223,6 +244,7 @@ function createWizardStore() {
       savedAt: saved.savedAt,
       ownerId: currentUser ?? state.ownerId,
       resultSeen: false,
+      resultOpened: true,
       returnTab,
     }
     persist()
@@ -243,9 +265,22 @@ function createWizardStore() {
     emit()
   }
 
+  /** A document got its place in the account, so the answers point to it there */
+  const replaceDocument = (waitingId: string, documentId: string) => {
+    const keptDocuments = Object.fromEntries(
+      Object.entries(state.answers.keptDocuments).map(([paper, ids]) => [
+        paper,
+        [...new Set(ids.map((id) => (id === waitingId ? documentId : id)))],
+      ]),
+    )
+    state = { ...state, answers: { ...state.answers, keptDocuments } }
+    persist()
+    emit()
+  }
+
   const markResultSeen = () => {
-    if (state.resultSeen) return
-    state = { ...state, resultSeen: true }
+    if (state.resultSeen && state.resultOpened) return
+    state = { ...state, resultSeen: true, resultOpened: true }
     persist()
     emit()
   }
@@ -300,6 +335,7 @@ function createWizardStore() {
     resetWizard,
     detachFromSaved,
     linkToSaved,
+    replaceDocument,
     markResultSeen,
     hasUnsavedChanges,
     isHydrated: () => isHydrated,

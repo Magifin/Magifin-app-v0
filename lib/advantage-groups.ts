@@ -2,6 +2,9 @@ import type { TaxReport } from "@/lib/fiscal/belgium/report-types"
 import { formatCents, formatMoney } from "@/lib/formatMoney"
 import type { SavingItem } from "@/lib/optimisations"
 
+/** The same colour for the same group on every page */
+export const ADVANTAGE_COLORS = { counted: "bg-primary", now: "bg-possible", later: "bg-possible" }
+
 /** Already in the result, still possible for this declaration, and to do for the next one */
 export type AdvantageKind = "counted" | "now" | "later"
 
@@ -13,16 +16,26 @@ export interface AdvantageGroup {
   /** The names of the advantages this person may see */
   titles: string[]
   amount: number
-  /** The amount in words. Empty when there is nothing in the group. */
+  /** The amount or the share as text. Empty when there is nothing to show. */
   value: string
+  /** What the value is a share of */
+  unit?: string
+  /** The most that is possible, and not a sum that is certain */
+  isMaximum?: boolean
 }
 
 const countText = (n: number) => `${n} avantage${n > 1 ? "s" : ""}`
-const possible = (max: number) => (max >= 1 ? `jusqu'à ${formatMoney(Math.floor(max))}` : "selon vos dépenses")
+function possible(max: number, rate = 0): Pick<AdvantageGroup, "value" | "unit" | "isMaximum"> {
+  if (max >= 1) return { value: formatMoney(Math.floor(max)), isMaximum: true }
+  const percent = Math.floor(rate * 100)
+  return percent > 0
+    ? { value: `${percent}\u00A0%`, unit: "de vos dépenses", isMaximum: true }
+    : { value: "", unit: "selon vos dépenses" }
+}
 
 /**
- * The advantages in three groups, for someone with an account. "Mon espace" and the tab "Avantages" both
- * use these, so that the names, the counts and the amounts are always the same.
+ * The advantages in three groups. The first result, "Mon espace" and the tab "Avantages" all use these, so that
+ * the names, the counts and the amounts are always the same. A visitor gets no names.
  */
 export function getAdvantageGroups(
   { summary, opportunities, hiddenCount }: TaxReport,
@@ -34,7 +47,7 @@ export function getAdvantageGroups(
     opportunities.filter((item) => item.when === when).map(({ title }) => title)
   const [nowTitles, laterTitles] = [titlesOf("now"), titlesOf("later")]
   const laterCount = laterTitles.length + hiddenCount
-  const total = savings.reduce((sum, { amount }) => sum + amount, 0)
+  const total = summary.fromDocuments + summary.fromAnswers
   return {
     counted: {
       label: "Déjà comptés",
@@ -46,11 +59,11 @@ export function getAdvantageGroups(
     },
     now: {
       label: "Encore possibles",
-      count: nowTitles.length,
-      text: `${countText(nowTitles.length)} à vérifier pour votre déclaration ${taxYear}`,
+      count: now.count,
+      text: `${countText(now.count)} à vérifier pour votre déclaration ${taxYear}`,
       titles: nowTitles,
       amount: now.max,
-      value: nowTitles.length > 0 ? possible(now.max) : "",
+      ...possible(now.max, now.rate),
     },
     later: {
       label: `Optimiser votre déclaration ${later.filingYear}`,
@@ -58,7 +71,7 @@ export function getAdvantageGroups(
       text: `${countText(laterCount)} à préparer avant le 31 décembre ${later.payBefore}`,
       titles: laterTitles,
       amount: later.max,
-      value: laterCount > 0 ? possible(later.max) : "",
+      ...possible(later.max),
     },
   }
 }

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { addDocument, deleteDocument, listDocuments, type DocumentCategory } from "@/lib/documents"
+import { moveWaitingFiles } from "@/lib/move-waiting-files"
 import type { StoredDocument } from "@/lib/supabase/types"
 
 export type UserDocuments = ReturnType<typeof useDocuments>
@@ -14,7 +15,8 @@ export function useDocuments(isSignedIn = true) {
   useEffect(() => {
     if (!isSignedIn) return
     let active = true
-    listDocuments()
+    moveWaitingFiles()
+      .then(listDocuments)
       .then((loaded) => active && setDocuments(loaded))
       .catch((e: Error) => active && setError(e.message))
     return () => {

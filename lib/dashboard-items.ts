@@ -119,7 +119,7 @@ export function getNeededDocuments(saved: WizardAnswers): NeededDocument[] {
       answers.childcare === "Oui" && {
         id: "childcare",
         group: "advantage",
-        name: "Attestation garde d'enfants 281.86",
+        name: "Attestation de garde de vos enfants 281.86",
         category: "Frais de garde",
         filledIn: answers.childcareCost > 0 && answers.childcareDays > 0,
         stepId: "childcare",

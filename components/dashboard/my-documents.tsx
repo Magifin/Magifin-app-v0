@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { FileText } from "lucide-react"
+import { Check, FileText } from "lucide-react"
 import { SpaceCard, SpaceList, SpaceRow } from "@/components/dashboard/space-card"
 import { DocumentStatus } from "@/components/documents/document-status"
 import { KeepPaper } from "@/components/documents/keep-paper"
@@ -29,6 +29,10 @@ export function MyDocuments({ simulationId, taxYear, answers, documents, files, 
   const { importedYear, keptDocuments } = answers
   const taxReturnIds = keptDocuments.taxReturn ?? []
   const isTaxReturnHere = Boolean(importedYear) && !isWithoutFile(taxReturnIds, files)
+  // A paper whose amount is known only has to be kept, so it does not ask for anything here
+  const isSettled = (doc: NeededDocument) => doc.filledIn && !doc.fileIds.length
+  const settled = documents.filter(isSettled)
+  const shown = documents.filter((doc) => !isSettled(doc)).slice(0, MAX_ROWS)
   return (
     <SpaceCard
       title="Mes documents"
@@ -36,7 +40,7 @@ export function MyDocuments({ simulationId, taxYear, answers, documents, files, 
         <Button variant="outline" className="w-full" asChild>
           <Link href="/dashboard/documents">
             <FileText className="h-4 w-4" />
-            Voir tous mes documents{documents.length > MAX_ROWS && ` (${documents.length + 1})`}
+            Voir tous mes documents{documents.length > shown.length && ` (${documents.length + 1})`}
           </Link>
         </Button>
       }
@@ -62,7 +66,7 @@ export function MyDocuments({ simulationId, taxYear, answers, documents, files, 
             </Button>
           )}
         </SpaceRow>
-        {documents.slice(0, MAX_ROWS).map((doc) => {
+        {shown.map((doc) => {
           const state = stateWithFile(doc, files)
           return (
             <SpaceRow key={doc.id} title={doc.name} status={<DocumentStatus state={state} className="text-xs" />}>
@@ -88,6 +92,24 @@ export function MyDocuments({ simulationId, taxYear, answers, documents, files, 
             </SpaceRow>
           )
         })}
+        {settled.length > 0 && (
+          <SpaceRow
+            title="À garder chez vous"
+            status={
+              <>
+                Montants déjà remplis, rien à faire.
+                <ul className="mt-3 space-y-2.5">
+                  {settled.map(({ id, name }) => (
+                    <li key={id} className="flex items-center gap-2 text-sm text-card-foreground">
+                      <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+                      {name}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            }
+          />
+        )}
       </SpaceList>
     </SpaceCard>
   )
