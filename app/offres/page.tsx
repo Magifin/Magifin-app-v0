@@ -5,6 +5,7 @@ import { ShowInMenu } from "@/components/dashboard/show-in-menu"
 import { Questions } from "@/components/landing/questions"
 import { Button } from "@/components/ui/button"
 import { FREE_DOCUMENTS } from "@/lib/documents"
+import { PRICE_QUESTIONS } from "@/lib/faq"
 import { FILING_GUIDE_YEARS, SUPPORTED_TAX_YEARS } from "@/lib/fiscal/tax-year"
 import { PRICES, describeUnlocked } from "@/lib/offers"
 import { buildFolderUrl, readFolderTab } from "@/lib/resume-url"
@@ -53,22 +54,6 @@ const OFFERS = [
       "Votre budget et vos objectifs (en préparation)",
       "Vos placements et votre patrimoine (en préparation)",
     ],
-  },
-]
-
-const QUESTIONS = [
-  {
-    question: "Qu'est-ce qui reste gratuit ?",
-    answer:
-      "Vos simulations, votre résultat et la lecture de vos documents fiscaux. Vous pouvez aussi remplir votre déclaration vous-même, sans rien payer.",
-  },
-  {
-    question: `Quelle est la différence entre ${euros(PRICES.declaration)} et ${euros(PRICES.year)} ?`,
-    answer: `Pour ${euros(PRICES.declaration)}, vous débloquez une seule déclaration. Pour ${euros(PRICES.year)} par an, une déclaration est incluse chaque année, et vous aurez aussi les outils de finances personnelles quand ils seront prêts.`,
-  },
-  {
-    question: "Puis-je déjà payer ?",
-    answer: "Pas encore. Le paiement ouvrira au lancement, et les prix peuvent encore changer d'ici là.",
   },
 ]
 
@@ -151,7 +136,7 @@ export default async function OffersPage({ searchParams }: { searchParams: Promi
 
         {!isUpgrade && (
           <div className="mt-16 max-w-3xl">
-            <Questions title="Questions sur les prix" items={QUESTIONS} />
+            <Questions title="Questions sur les prix" items={PRICE_QUESTIONS} />
           </div>
         )}
       </main>

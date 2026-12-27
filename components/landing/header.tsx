@@ -40,13 +40,13 @@ export function Header() {
 
         <nav className="hidden items-center gap-8 md:flex">
           <Link
-            href="#how-it-works"
+            href="/#how-it-works"
             className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
             Comment ça marche
           </Link>
           <Link
-            href="#products"
+            href="/#products"
             className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
             Produits
@@ -104,14 +104,14 @@ export function Header() {
         <div className="border-t border-border/50 bg-background px-6 py-4 md:hidden">
           <nav className="flex flex-col gap-4">
             <Link
-              href="#how-it-works"
+              href="/#how-it-works"
               className="text-sm font-medium text-muted-foreground"
               onClick={() => setMobileOpen(false)}
             >
               Comment ça marche
             </Link>
             <Link
-              href="#products"
+              href="/#products"
               className="text-sm font-medium text-muted-foreground"
               onClick={() => setMobileOpen(false)}
             >

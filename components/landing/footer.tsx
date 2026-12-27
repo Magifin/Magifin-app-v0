@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { LEGAL_LINKS } from "@/lib/company"
 
 export function Footer() {
   return (
@@ -51,12 +52,14 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/#faq" className="text-sm text-muted-foreground hover:text-foreground">
+                <Link href="/faq" className="text-sm text-muted-foreground hover:text-foreground">
                   FAQ
                 </Link>
               </li>
               <li>
-                <span className="text-sm text-muted-foreground">Sécurité & données (en préparation)</span>
+                <Link href="/securite" className="text-sm text-muted-foreground hover:text-foreground">
+                  Sécurité et données
+                </Link>
               </li>
             </ul>
           </div>
@@ -64,18 +67,16 @@ export function Footer() {
           {/* Column 3 — Légal */}
           <div>
             <h4 className="mb-4 text-sm font-semibold text-card-foreground">
-              Légal (en préparation)
+              Légal
             </h4>
             <ul className="flex flex-col gap-3">
-              <li>
-                <span className="text-sm text-muted-foreground">Politique de confidentialité</span>
-              </li>
-              <li>
-                <span className="text-sm text-muted-foreground">Conditions d&apos;utilisation</span>
-              </li>
-              <li>
-                <span className="text-sm text-muted-foreground">RGPD</span>
-              </li>
+              {LEGAL_LINKS.map(({ href, label }) => (
+                <li key={href}>
+                  <Link href={href} className="text-sm text-muted-foreground hover:text-foreground">
+                    {label}
+                  </Link>
+                </li>
+              ))}
             </ul>
           </div>
         </div>
