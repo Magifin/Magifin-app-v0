@@ -17,20 +17,26 @@ const STATUS: Record<Status, { icon: typeof CircleAlert; label: string }> = {
   ready: { icon: CheckCircle2, label: "Prêt" },
 }
 
-/** Whether the amount of a paper is known, and where it comes from. Orange: something to do. Green: done. Grey: optional. */
+const TONES = { todo: "text-amber-800", done: "text-primary", optional: "text-muted-foreground" }
+
+interface StatusLineProps {
+  icon: typeof CircleAlert
+  /** Orange: something to do. Green: done. Grey: optional. */
+  tone: keyof typeof TONES
+  label: string
+  className?: string
+}
+
+export const StatusLine = ({ icon: Icon, tone, label, className }: StatusLineProps) => (
+  <span className={cn("inline-flex items-center gap-2 text-sm font-medium", TONES[tone], className)}>
+    <Icon className={cn("h-4 w-4 shrink-0", tone === "todo" && "text-amber-600")} aria-hidden />
+    {label}
+  </span>
+)
+
+/** Whether the amount of a paper is known, and where it comes from */
 export function DocumentStatus({ state, label, className }: { state: Status; label?: string; className?: string }) {
-  const { icon: Icon, label: usualLabel } = STATUS[state]
-  const isToDo = state === "missing" || state === "read"
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-2 text-sm font-medium",
-        isToDo ? "text-amber-800" : state === "absent" ? "text-muted-foreground" : "text-primary",
-        className,
-      )}
-    >
-      <Icon className={cn("h-4 w-4 shrink-0", isToDo && "text-amber-600")} aria-hidden />
-      {label ?? usualLabel}
-    </span>
-  )
+  const { icon, label: usualLabel } = STATUS[state]
+  const tone = state === "missing" || state === "read" ? "todo" : state === "absent" ? "optional" : "done"
+  return <StatusLine icon={icon} tone={tone} label={label ?? usualLabel} className={className} />
 }

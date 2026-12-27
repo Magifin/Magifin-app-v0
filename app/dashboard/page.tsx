@@ -94,13 +94,6 @@ function CurrentDeclaration({ simulation, tax, files, onAddDocument, onChange }:
           savings={getSavings(result)}
           report={result && report}
         />
-        <NextActions
-          simulationId={id}
-          missing={getIncompleteItems(answers)}
-          hasForeignAccounts={progress.hasForeignAccounts}
-          onForeignAccounts={(hasForeignAccounts) => change({ hasForeignAccounts })}
-          pension={canSavePension && report ? report.summary.later : null}
-        />
         <MyDocuments
           simulationId={id}
           taxYear={taxYear}
@@ -109,6 +102,13 @@ function CurrentDeclaration({ simulation, tax, files, onAddDocument, onChange }:
           files={files}
           onAdd={onAddDocument}
           onChange={onChange}
+        />
+        <NextActions
+          simulationId={id}
+          missing={getIncompleteItems(answers)}
+          hasForeignAccounts={progress.hasForeignAccounts}
+          onForeignAccounts={(hasForeignAccounts) => change({ hasForeignAccounts })}
+          pension={canSavePension && report ? report.summary.later : null}
         />
         <MySimulations unlockedYears={report?.unlockedYears ?? []} />
       </div>

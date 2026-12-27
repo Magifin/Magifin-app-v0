@@ -1,43 +1,13 @@
-import type { ReactNode } from "react"
 import Link from "next/link"
-import { Check, CircleAlert, PiggyBank, type LucideIcon } from "lucide-react"
-import { SpaceCard } from "@/components/dashboard/space-card"
+import { CalendarClock, CheckCircle2, CircleAlert } from "lucide-react"
+import { SpaceCard, SpaceList, SpaceRow } from "@/components/dashboard/space-card"
+import { StatusLine } from "@/components/documents/document-status"
 import { PartnerButton } from "@/components/results/partner-button"
 import { PartnerTag } from "@/components/results/tag"
 import { Button } from "@/components/ui/button"
-import { IconCircle } from "@/components/ui/icon-circle"
 import type { FilingProgress } from "@/lib/filing-progress"
 import type { IncompleteItem } from "@/lib/optimisations"
 import { buildResumeUrl } from "@/lib/resume-url"
-
-interface ActionProps {
-  icon: LucideIcon
-  tone: "done" | "todo" | "partner"
-  title: ReactNode
-  text: string
-  /** The buttons */
-  children?: ReactNode
-}
-
-const Action = ({ icon, tone, title, text, children }: ActionProps) => (
-  <li className="flex items-center gap-3 py-3">
-    <IconCircle icon={icon} tone={tone} className="h-10 w-10 self-start" />
-    <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-2">
-      <div className="min-w-0 flex-1 basis-52">
-        <div className="text-sm font-semibold text-card-foreground">{title}</div>
-        <p className="mt-0.5 text-xs text-muted-foreground">{text}</p>
-      </div>
-      {children && <div className="flex flex-wrap gap-2">{children}</div>}
-    </div>
-  </li>
-)
-
-const Group = ({ title, children }: { title: string; children: ReactNode }) => (
-  <div>
-    <h3 className="text-xs font-semibold text-muted-foreground">{title}</h3>
-    <ul className="mt-1">{children}</ul>
-  </div>
-)
 
 interface NextActionsProps {
   simulationId: string
@@ -49,7 +19,7 @@ interface NextActionsProps {
   pension: { payBefore: number; filingYear: number } | null
 }
 
-/** What this person can do: now, before the end of the year, and what is done */
+/** What this person can do, most urgent first, in the same rows as the documents and the simulations */
 export function NextActions({
   simulationId,
   missing,
@@ -59,74 +29,84 @@ export function NextActions({
 }: NextActionsProps) {
   const isAnswered = hasForeignAccounts !== null
   return (
-    <SpaceCard title="Prochaines actions">
-      <div className="flex flex-col gap-5">
-        <Group title="Maintenant">
-          {missing.map((item) => (
-            <Action key={item.id} icon={CircleAlert} tone="todo" title={item.label} text={item.reason}>
-              <Button size="sm" className="min-w-24" asChild>
-                <Link href={buildResumeUrl(item.stepId, simulationId)} aria-label={`Compléter : ${item.label}`}>
-                  Compléter
-                </Link>
+    <SpaceCard
+      title="Prochaines actions"
+      footer={
+        <Button variant="outline" className="w-full" asChild>
+          <Link href={`/dashboard/optimisation?simulationId=${simulationId}`}>Voir mon optimisation fiscale</Link>
+        </Button>
+      }
+    >
+      <SpaceList>
+        {missing.map((item) => (
+          <SpaceRow
+            key={item.id}
+            title={item.label}
+            status={<StatusLine icon={CircleAlert} tone="todo" label="Réponse manquante" className="text-xs" />}
+          >
+            <Button size="sm" className="min-w-28" asChild>
+              <Link href={buildResumeUrl(item.stepId, simulationId)} aria-label={`Compléter : ${item.label}`}>
+                Compléter
+              </Link>
+            </Button>
+          </SpaceRow>
+        ))}
+        {!isAnswered && (
+          <SpaceRow
+            title="Avez-vous un compte ou une assurance-vie à l'étranger ?"
+            status={<StatusLine icon={CircleAlert} tone="todo" label="Réponse manquante" className="text-xs" />}
+          >
+            {[true, false].map((value) => (
+              <Button key={String(value)} size="sm" className="min-w-13" onClick={() => onForeignAccounts(value)}>
+                {value ? "Oui" : "Non"}
               </Button>
-            </Action>
-          ))}
-          {!isAnswered && (
-            <Action
-              icon={CircleAlert}
-              tone="todo"
-              title="Avez-vous un compte ou une assurance-vie à l'étranger ?"
-              text="Réponse demandée dans la déclaration"
-            >
-              {[true, false].map((value) => (
-                <Button key={String(value)} size="sm" className="min-w-14" onClick={() => onForeignAccounts(value)}>
-                  {value ? "Oui" : "Non"}
-                </Button>
-              ))}
-            </Action>
-          )}
-          {isAnswered && missing.length === 0 && (
-            <Action icon={Check} tone="done" title="Aucune réponse ne manque" text="Suivez le bouton vert en haut de la page." />
-          )}
-        </Group>
+            ))}
+          </SpaceRow>
+        )}
         {pension && (
-          <Group title={`Avant le 31 décembre ${pension.payBefore}`}>
-            <Action
-              icon={PiggyBank}
-              tone="partner"
-              title={
-                <span className="flex flex-wrap items-center gap-2">
-                  Épargne pension
-                  <PartnerTag />
-                </span>
-              }
-              text={`Votre versement compte pour votre déclaration ${pension.filingYear}.`}
-            >
-              <PartnerButton source="dashboard" size="sm" />
-            </Action>
-          </Group>
+          <SpaceRow
+            title={
+              <span className="flex flex-wrap items-center gap-2">
+                Épargne pension
+                <PartnerTag />
+              </span>
+            }
+            status={
+              <StatusLine
+                icon={CalendarClock}
+                tone="todo"
+                label={`À verser avant le 31 décembre ${pension.payBefore}`}
+                className="text-xs"
+              />
+            }
+          >
+            <PartnerButton source="dashboard" size="sm" label="Demander une offre" />
+          </SpaceRow>
         )}
         {isAnswered && (
-          <Group title="Déjà répondu">
-            <Action
-              icon={Check}
-              tone="done"
-              title="Compte ou assurance-vie à l'étranger"
-              text={`Réponse : ${hasForeignAccounts ? "oui" : "non"}`}
+          <SpaceRow
+            title="Compte ou assurance-vie à l'étranger"
+            status={
+              <StatusLine
+                icon={CheckCircle2}
+                tone="done"
+                label={`Vous avez répondu ${hasForeignAccounts ? "oui" : "non"}`}
+                className="text-xs"
+              />
+            }
+          >
+            <Button
+              variant="outline"
+              size="sm"
+              className="min-w-28"
+              onClick={() => onForeignAccounts(null)}
+              aria-label="Modifier : compte ou assurance-vie à l'étranger"
             >
-              <Button
-                variant="outline"
-                size="sm"
-                className="min-w-24"
-                onClick={() => onForeignAccounts(null)}
-                aria-label="Modifier : compte ou assurance-vie à l'étranger"
-              >
-                Modifier
-              </Button>
-            </Action>
-          </Group>
+              Modifier
+            </Button>
+          </SpaceRow>
         )}
-      </div>
+      </SpaceList>
     </SpaceCard>
   )
 }

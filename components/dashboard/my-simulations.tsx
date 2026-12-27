@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { CheckCircle2 } from "lucide-react"
-import { SpaceCard, SpaceRow } from "@/components/dashboard/space-card"
+import { SpaceCard, SpaceList, SpaceRow } from "@/components/dashboard/space-card"
 import { Button } from "@/components/ui/button"
 import { getAvailableTaxYears, isProvisionalTaxYear } from "@/lib/fiscal/tax-year"
 import { requestJson } from "@/lib/request-json"
@@ -49,7 +49,7 @@ export function MySimulations({ unlockedYears }: { unlockedYears: number[] }) {
           Vos simulations n&apos;ont pas pu être chargées. Rechargez la page pour réessayer.
         </p>
       )}
-      <ul className="flex flex-col gap-5">
+      <SpaceList>
         {getAvailableTaxYears().map((year) => {
           const list = lists[year]
           const latest = list?.simulations[0]
@@ -93,7 +93,7 @@ export function MySimulations({ unlockedYears }: { unlockedYears: number[] }) {
             </SpaceRow>
           )
         })}
-      </ul>
+      </SpaceList>
     </SpaceCard>
   )
 }

@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { FileText } from "lucide-react"
-import { SpaceCard, SpaceRow } from "@/components/dashboard/space-card"
+import { SpaceCard, SpaceList, SpaceRow } from "@/components/dashboard/space-card"
 import { DocumentStatus } from "@/components/documents/document-status"
 import { KeepPaper } from "@/components/documents/keep-paper"
 import { OpenFiles, isWithoutFile, stateWithFile } from "@/components/documents/open-files"
@@ -41,7 +41,7 @@ export function MyDocuments({ simulationId, taxYear, answers, documents, files, 
         </Button>
       }
     >
-      <ul className="flex flex-col gap-4">
+      <SpaceList>
         <SpaceRow
           title="Déclaration MyMinfin"
           status={
@@ -88,7 +88,7 @@ export function MyDocuments({ simulationId, taxYear, answers, documents, files, 
             </SpaceRow>
           )
         })}
-      </ul>
+      </SpaceList>
     </SpaceCard>
   )
 }

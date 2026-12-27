@@ -16,6 +16,11 @@ export const SpaceCard = ({ title, footer, children }: SpaceCardProps) => (
   </section>
 )
 
+/** The rows of a block, with a thin line between them */
+export const SpaceList = ({ children }: { children: ReactNode }) => (
+  <ul className="flex flex-col divide-y divide-border">{children}</ul>
+)
+
 interface SpaceRowProps {
   title: ReactNode
   /** The state or the explanation, below the title */
@@ -25,7 +30,7 @@ interface SpaceRowProps {
 }
 
 export const SpaceRow = ({ title, status, children }: SpaceRowProps) => (
-  <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+  <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-4 first:pt-0 last:pb-0">
     <div className="min-w-0 flex-1 basis-44">
       <div className="text-sm font-medium text-card-foreground">{title}</div>
       <div className="mt-0.5 text-xs text-muted-foreground">{status}</div>
