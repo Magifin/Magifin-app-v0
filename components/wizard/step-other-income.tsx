@@ -1,5 +1,6 @@
 "use client"
 
+import type { ReactNode } from "react"
 import { DividendAmount } from "@/components/wizard/dividend-amount"
 import { OptionalAmounts } from "@/components/wizard/optional-amounts"
 import { NoIncome, type NoIncomeProps } from "@/components/wizard/no-income"
@@ -10,6 +11,8 @@ import type { YesNo } from "@/lib/wizard-store"
 import { otherIncomeGroups } from "@/lib/wizard/person-fields"
 
 interface StepOtherIncomeProps extends PeopleProps {
+  /** A way to fill in the amounts from a document */
+  document: ReactNode
   taxYear: number | null
   hasDividends: YesNo
   onHasDividendsChange: (value: "Oui" | "Non") => void
@@ -17,7 +20,7 @@ interface StepOtherIncomeProps extends PeopleProps {
   noIncome: NoIncomeProps | null
 }
 
-export function StepOtherIncome({
+export function StepOtherIncome({ document,
   taxYear,
   hasDividends,
   onHasDividendsChange,
@@ -30,6 +33,7 @@ export function StepOtherIncome({
         hint="Ces montants se trouvent sur vos fiches fiscales. Pour beaucoup de salariés, il n'y a rien à cocher ici."
         title="Avez-vous reçu d'autres revenus ?"
         text="Répondez à la question, puis cochez seulement ce qui vous concerne."
+        document={document}
       />
       <fieldset className="mt-8 rounded-xl border border-border bg-card p-4">
         <legend className="sr-only">Dividendes d&apos;actions</legend>

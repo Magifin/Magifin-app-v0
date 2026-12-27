@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { ChevronDown } from "lucide-react"
 import { Checkbox } from "@/components/ui/checkbox"
 import { NoIncome, type NoIncomeProps } from "@/components/wizard/no-income"
@@ -14,6 +14,8 @@ import { isWithheldAboveSalary } from "@/lib/wizard/people"
 import { PUBLIC_SERVANT_FIELD, SALARY_FIELDS } from "@/lib/wizard/person-fields"
 
 interface StepRevenuProps {
+  /** A way to fill in the amounts from a document */
+  document: ReactNode
   incomeBracket: IncomeBracket
   onIncomeBracketChange: (value: IncomeBracket) => void
   people: PeopleProps
@@ -35,6 +37,7 @@ const BRACKETS: { value: NonNullable<IncomeBracket>; label: string }[] = [
 ]
 
 export function StepRevenu({
+  document,
   incomeBracket,
   onIncomeBracketChange,
   people,
@@ -61,6 +64,7 @@ export function StepRevenu({
             ? "N'indiquez pas vos revenus d'indépendant ici. Pour une pension ou une allocation, remplissez seulement l'impôt déjà retenu : son montant vient à l'étape suivante."
             : "Plus vos montants sont exacts, plus l'estimation est précise."
         }
+        document={document}
       />
 
       <div className="mt-8 space-y-7">

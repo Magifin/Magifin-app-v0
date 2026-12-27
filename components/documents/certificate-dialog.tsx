@@ -90,8 +90,8 @@ interface CertificateDialogProps {
   /** Adds the checked amounts. Fails with a message that can be shown. */
   onApply: ChangeAnswers
   onOpenStep: (stepId: string) => void
-  /** Keeps a copy of the file in the user's documents */
-  onKeep: (file: File, category: DocumentCategory, year: number | null) => Promise<void>
+  /** Keeps a copy of the file in the user's documents. Missing for a visitor. */
+  onKeep?: (file: File, category: DocumentCategory, year: number | null) => Promise<void>
 }
 
 /**
@@ -178,7 +178,7 @@ export function CertificateDialog({
 
   const keep = () =>
     run(async () => {
-      if (!file || !certificate) return
+      if (!file || !certificate || !onKeep) return
       const category = certificate.mainId === "pensionSavings" ? "advantages" : "income"
       await onKeep(file, category, certificate.year ?? incomeYear)
       setIsKept(true)
@@ -265,10 +265,12 @@ export function CertificateDialog({
                 La copie est dans « Mes fichiers ».
               </p>
             ) : (
-              <Button variant="outline" onClick={keep} disabled={isBusy} className="justify-self-start">
-                {isBusy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Garder une copie dans mes fichiers
-              </Button>
+              onKeep && (
+                <Button variant="outline" onClick={keep} disabled={isBusy} className="justify-self-start">
+                  {isBusy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Garder une copie dans mes fichiers
+                </Button>
+              )
             )}
             {failure}
             {incomplete.length > 0 && (
