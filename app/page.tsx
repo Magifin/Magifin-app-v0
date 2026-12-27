@@ -20,7 +20,7 @@ const QUESTIONS = [
   {
     question: "Que devient mon PDF ?",
     answer:
-      "La lecture se fait sur votre appareil. Seuls les montants et les cases cochées sont envoyés à Magifin, sans votre nom ni votre numéro national. Si vous avez un compte, le PDF est aussi gardé dans votre espace privé.",
+      "La lecture se fait sur votre appareil. Seuls les montants et les cases cochées sont envoyés à Magifin, sans votre nom ni votre numéro national. Avec un compte, le PDF est aussi gardé dans votre espace privé. Sans compte, il reste sur votre appareil, 24 heures au maximum, et rejoint votre espace si vous en créez un.",
   },
   {
     question: "Magifin envoie-t-il ma déclaration ?",
