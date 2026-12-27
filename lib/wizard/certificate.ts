@@ -65,7 +65,7 @@ export const newAmount = (current: number | undefined, value: number, mode: Cert
   mode === "add" ? Math.round(((current ?? 0) + value) * 100) / 100 : value
 
 /** Question with the amounts of this certificate */
-export function certificateStep(mainId: PersonFieldId): string {
+export function certificateStep({ mainId }: Certificate): string {
   if (mainId === "salary") return "revenu"
   if (mainId === "directorPay") return "activity"
   return mainId === "pensionSavings" ? "pension" : "otherIncome"

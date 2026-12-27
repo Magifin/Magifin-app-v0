@@ -25,7 +25,8 @@ const OFFERS = [
       "La liste des avantages que vous n'utilisez pas encore",
       "Un exemple complet, avec son montant",
       "Autant de simulations que vous voulez",
-      `L'import de votre déclaration MyMinfin et ${FREE_DOCUMENTS} fichiers gardés`,
+      "La lecture de votre déclaration MyMinfin et de vos fiches fiscales",
+      `${FREE_DOCUMENTS} fichiers gardés dans votre espace`,
     ],
   },
   {
@@ -37,7 +38,6 @@ const OFFERS = [
       "Tous vos avantages, avec leur montant",
       "Les conditions et la preuve à garder pour chacun",
       "Chaque ligne à recopier : partie, page, code et montant",
-      "La lecture de vos fiches fiscales, en PDF ou en photo",
       "Vos documents gardés dans votre espace, jusqu'à 100 fichiers",
     ],
   },

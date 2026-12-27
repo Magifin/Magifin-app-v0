@@ -279,7 +279,7 @@ export function MyFiles({ files, unlockedYears, taxYear, simulationId }: MyFiles
       {isFull && isFree && (
         <UnlockCard
           title="Gardez tous vos documents au même endroit"
-          text={`Vos ${FREE_DOCUMENTS} fichiers gratuits restent ici. Avec votre déclaration ${taxYear} débloquée, vous en gardez jusqu'à ${maxDocuments([taxYear])}, et Magifin lit vos fiches à votre place.`}
+          text={`Vos ${FREE_DOCUMENTS} fichiers gratuits restent ici. Avec votre déclaration ${taxYear} débloquée, vous en gardez jusqu'à ${maxDocuments([taxYear])}.`}
           taxYear={taxYear}
           simulationId={simulationId}
           tab="documents"

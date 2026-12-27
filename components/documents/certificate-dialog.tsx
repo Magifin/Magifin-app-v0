@@ -3,21 +3,19 @@
 import { useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { AlertCircle, CheckCircle2, ExternalLink, FileCheck2, Loader2, ShieldCheck } from "lucide-react"
+import { AlertCircle, CheckCircle2, ExternalLink, Loader2, ShieldCheck } from "lucide-react"
 import { PdfDropzone } from "@/components/documents/pdf-dropzone"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { AmountInput } from "@/components/wizard/amount-input"
 import { formatAmount } from "@/lib/amount"
 import type { DocumentCategory } from "@/lib/documents"
-import { PRICES, buildOffersUrl } from "@/lib/offers"
 import { MYMINFIN_URL } from "@/lib/myminfin"
 import { getIncompleteItems } from "@/lib/optimisations"
 import { requestJson } from "@/lib/request-json"
 import { buildFolderUrl } from "@/lib/resume-url"
 import { handOverTaxReturn } from "@/lib/tax-form/hand-over"
 import { readCertificateFile, TaxReturnError } from "@/lib/tax-form/read-pdf"
-import { useUnlockedYears } from "@/lib/use-unlocked-years"
 import { isCouple, type ChangeAnswers, type WizardAnswers } from "@/lib/wizard/answers"
 import {
   addCertificate,
@@ -96,15 +94,6 @@ interface CertificateDialogProps {
   onKeep: (file: File, category: DocumentCategory, year: number | null) => Promise<void>
 }
 
-/** What the server says about a certificate without an unlocked declaration */
-interface LockedCertificate {
-  isLocked: true
-  name: string
-  /** What the certificate is about */
-  mainId: Certificate["mainId"]
-  year: number | null
-}
-
 /**
  * Reads one tax certificate, shows its amounts, and adds them to the simulation after a check.
  * A tax return continues on its own page, which has more to check.
@@ -128,15 +117,12 @@ export function CertificateDialog({
   const [isLeaving, setIsLeaving] = useState(false)
   const [isKept, setIsKept] = useState(false)
   const [certificate, setCertificate] = useState<Certificate | null>(null)
-  const [locked, setLocked] = useState<LockedCertificate | null>(null)
   const [owner, setOwner] = useState<CertificateOwner | null>(null)
   const [chosenMode, setChosenMode] = useState<CertificateMode | null>(null)
   const [isBusy, setIsBusy] = useState(false)
   const [isSaved, setIsSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const unlockedYears = useUnlockedYears()
-  const isFree = unlockedYears !== null && !unlockedYears.includes(taxYear)
   const incomeYear = taxYear - 1
   const couple = isCouple(answers)
 
@@ -165,11 +151,7 @@ export function CertificateDialog({
         return
       }
       const { content, isScan: isImage } = reading
-      const read = await requestJson<Certificate | LockedCertificate>("/api/certificate", "POST", {
-        ...content,
-        filingYear: taxYear,
-      })
-      if ("isLocked" in read) return setLocked(read)
+      const read = await requestJson<Certificate>("/api/certificate", "POST", content)
       setCertificate(read)
       setToComplete(new Set(read.amounts.filter((amount) => amount.value === null).map((amount) => amount.id)))
       setIsScan(isImage)
@@ -322,39 +304,6 @@ export function CertificateDialog({
               )}
             </DialogFooter>
           </>
-        ) : locked ? (
-          <>
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2">
-                <FileCheck2 className="h-5 w-5 text-accent" />
-                Votre document est reconnu
-              </DialogTitle>
-              <DialogDescription className="text-foreground">
-                {locked.name}
-                {locked.year ? `, revenus de ${locked.year}` : ""}.
-              </DialogDescription>
-            </DialogHeader>
-            <p className="text-sm leading-relaxed text-foreground">
-              Avec votre déclaration {taxYear} débloquée, Magifin remplit les montants de vos fiches à votre place. Vous
-              pouvez aussi les recopier vous-même, gratuitement.
-            </p>
-            <DialogFooter>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  onClose()
-                  onOpenStep(certificateStep(locked.mainId))
-                }}
-              >
-                Recopier les montants moi-même
-              </Button>
-              <Button asChild>
-                <Link href={buildOffersUrl({ simulationId, tab: "documents", taxYear, offer: "declaration" })}>
-                  Débloquer pour {PRICES.declaration}&nbsp;€
-                </Link>
-              </Button>
-            </DialogFooter>
-          </>
         ) : !certificate ? (
           <>
             <DialogHeader>
@@ -364,12 +313,6 @@ export function CertificateDialog({
                 (281.11), mutuelle (281.12), chômage (281.13), indemnités, dirigeant (281.20) ou épargne pension (281.60).
               </DialogDescription>
             </DialogHeader>
-            {isFree && (
-              <p className="text-sm text-foreground">
-                Votre déclaration MyMinfin est lue gratuitement. La lecture des fiches est comprise avec la déclaration{" "}
-                {taxYear} débloquée.
-              </p>
-            )}
             <PdfDropzone label="Votre déclaration ou votre fiche annuelle" isReading={isBusy || isLeaving} onFile={read} withPhotos />
             {failure}
             {error && (
@@ -475,7 +418,7 @@ export function CertificateDialog({
               Un autre montant sur votre fiche ?{" "}
               <button
                 type="button"
-                onClick={() => onOpenStep(certificateStep(certificate.mainId))}
+                onClick={() => onOpenStep(certificateStep(certificate))}
                 className={cn(LINK, "text-xs")}
               >
                 Ouvrir le questionnaire
