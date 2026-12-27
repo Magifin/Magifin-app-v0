@@ -1,11 +1,11 @@
 import type { LucideIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 
-/** Green for what is done, orange for what is to do, indigo for next year */
+/** Green for what is done, orange for what is to do, light green for next year */
 const TONES = {
   done: "bg-accent/15 text-primary",
   todo: "bg-amber-500/15 text-amber-800",
-  later: "bg-indigo-500/15 text-indigo-800",
+  later: "bg-later/15 text-later-foreground",
 }
 
 interface IconCircleProps {

@@ -68,7 +68,8 @@ export function ResultAmount({ answers, result, mapping, simulationId, toCheck, 
       </p>
       {isToPay && (
         <p className="mt-3 max-w-md leading-relaxed text-foreground">
-          Vous ne payez rien maintenant : l&apos;administration vous envoie d&apos;abord le montant officiel.
+          C&apos;est une estimation de Magifin : vous n&apos;avez rien à payer ici. Le montant officiel sera sur votre
+          avertissement-extrait de rôle, après l&apos;envoi de votre déclaration.
           {toCheck > 0 &&
             ` ${toCheck === 1 ? "Un avantage à vérifier peut" : `${toCheck} avantages à vérifier peuvent`} encore le réduire.`}
         </p>

@@ -1,5 +1,5 @@
 import { AnswerList } from "@/components/results/answer-list"
-import { KeyNumbers, PaidBar, TaxSteps } from "@/components/results/tax-breakdown"
+import { TaxSteps, TaxWaterfall } from "@/components/results/tax-breakdown"
 import { Fold } from "@/components/ui/fold"
 import type { TaxReport } from "@/lib/fiscal/belgium/report-types"
 import type { TaxResult } from "@/lib/fiscal/belgium/types"
@@ -18,8 +18,7 @@ export function CalculationTab({ answers, result, report }: CalculationTabProps)
       <h2 className="font-[family-name:var(--font-heading)] text-lg font-bold text-foreground">
         Comment on arrive à {formatCents(result.refundOrBalance)}
       </h2>
-      <KeyNumbers result={result} summary={report.summary} />
-      <PaidBar result={result} />
+      <TaxWaterfall result={result} summary={report.summary} />
       <div className="divide-y divide-border border-y border-border">
         <Fold title="Voir chaque étape">
           <div className="pb-5">

@@ -4,13 +4,13 @@ import { useEffect, useMemo, Suspense, useRef } from "react"
 import { useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
-import { ArrowLeft, Eye, FileCheck2, Save } from "lucide-react"
+import { ArrowLeft, Eye, Save } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { WizardProgress } from "@/components/wizard/wizard-progress"
 import { AccountDropdown } from "@/components/account-dropdown"
 import { ShowInMenu } from "@/components/dashboard/show-in-menu"
 import { AddDocument, type AddDocumentProps } from "@/components/documents/add-document"
-import { ImportCard, ImportLink } from "@/components/import/import-card"
+import { ImportCard } from "@/components/import/import-card"
 import { SaveConflict } from "@/components/results/save-conflict"
 import { SaveSimulationDialog } from "@/components/results/save-simulation-dialog"
 import { StepTaxYear } from "@/components/wizard/step-tax-year"
@@ -254,21 +254,21 @@ function WizardContent() {
       />
     )
 
+  const importedDocument = `déclaration${answers.importedYear ? ` ${answers.importedYear}` : ""}`
+  const filledText = !answers.importedSteps.length
+    ? null
+    : currentStepId !== "taxYear" && answers.importedSteps.includes(currentStepId)
+      ? `Déjà rempli, avec votre ${importedDocument} ou vos réponses. Vous pouvez encore changer la réponse.`
+      : `Votre ${importedDocument} est reprise.`
+
   const renderStep = () => {
     switch (currentStepId) {
       case "taxYear":
         return (
-          <>
-            {editingSimulationId || completedStepIds.length > 0 ? (
-              <ImportCard href={buildImportUrl()} isStarted />
-            ) : (
-              <ImportCard />
-            )}
-            <StepTaxYear
-              value={answers.taxYear}
-              onChange={(v) => setAnswer("taxYear", v)}
-            />
-          </>
+          <StepTaxYear
+            value={answers.taxYear}
+            onChange={(v) => setAnswer("taxYear", v)}
+          />
         )
       case "region":
         return (
@@ -572,14 +572,11 @@ function WizardContent() {
           </div>
         )}
 
-        {answers.importedSteps.includes(currentStepId) && currentStepId !== "taxYear" && (
-          <p className="mb-6 flex items-center gap-2 rounded-xl border border-accent/30 bg-accent/5 px-4 py-3 text-sm text-foreground">
-            <FileCheck2 className="h-4 w-4 shrink-0 text-accent" />
-            Déjà rempli, avec votre déclaration{answers.importedYear && ` ${answers.importedYear}`} ou vos réponses. Vous pouvez encore changer la réponse.
-          </p>
-        )}
         <div className="flex-1">
-          {currentStepId !== "taxYear" && <ImportLink href={buildImportUrl()} />}
+          <ImportCard
+            href={editingSimulationId || completedStepIds.length > 0 ? buildImportUrl() : "/import"}
+            filledText={filledText}
+          />
           {renderStep()}
         </div>
 

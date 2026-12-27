@@ -71,7 +71,13 @@ export const findSameDocument = (
       other.tax_year === year,
   )
 
-export async function addDocument(file: File, category: DocumentCategory, year: number | null): Promise<StoredDocument> {
+/** With an `id`, answers that already point to this document keep working */
+export async function addDocument(
+  file: File,
+  category: DocumentCategory,
+  year: number | null,
+  id?: string,
+): Promise<StoredDocument> {
   const problem = getFileProblem(file)
   if (problem) throw new Error(problem)
   const failure = new Error("Le fichier n'a pas été ajouté. Veuillez réessayer.")
@@ -95,7 +101,7 @@ export async function addDocument(file: File, category: DocumentCategory, year: 
 
   const { data, error } = await supabase
     .from("documents")
-    .insert({ category, tax_year: year, name: file.name.slice(-200), path, mime_type: mimeType, size: file.size })
+    .insert({ ...(id && { id }), category, tax_year: year, name: file.name.slice(-200), path, mime_type: mimeType, size: file.size })
     .select()
     .single()
   if (error) {

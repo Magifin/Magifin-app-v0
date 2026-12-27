@@ -10,7 +10,7 @@ import { PensionExample } from "@/components/results/pension-example"
 import { ResultAmount } from "@/components/results/result-amount"
 import { SaveConflict } from "@/components/results/save-conflict"
 import { PartnerTag } from "@/components/results/tag"
-import { BalanceAmount, KeyNumbers } from "@/components/results/tax-breakdown"
+import { BalanceAmount, TaxWaterfall } from "@/components/results/tax-breakdown"
 import {
   AccountButtons,
   LockedAdvantages,
@@ -195,7 +195,7 @@ export function ResultsContent() {
         <section className="divide-y divide-border rounded-2xl border border-border bg-card px-6 shadow-sm">
           <Fold title="Voir le calcul de mon impôt" aside={<BalanceAmount balance={result.refundOrBalance} />}>
             <div className="space-y-5 pb-6">
-              <KeyNumbers result={result} summary={report.summary} />
+              <TaxWaterfall result={result} summary={report.summary} />
               <p className="text-sm text-muted-foreground">
                 Le détail, étape par étape, est dans votre compte gratuit.
               </p>

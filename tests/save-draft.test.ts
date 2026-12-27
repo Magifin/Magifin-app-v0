@@ -101,7 +101,7 @@ describe("saving a simulation", () => {
     expect(store.hasUnsavedChanges()).toBe(true)
   })
 
-  it("moves the documents of a visitor to the account, and points the answers to them", async () => {
+  it("moves the documents of a visitor to the account, also when the first time fails", async () => {
     const file = new File(["%PDF"], "declaration.pdf")
     const waiting = [{ id: "waiting-1", file, category: "official", year: 2025, addedAt: Date.now() }]
     const removed: string[] = []
@@ -110,21 +110,23 @@ describe("saving a simulation", () => {
       removeWaitingFile: async (id: string) => void removed.push(id),
       tidyWaitingFiles: async () => {},
     }))
-    const addDocument = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue({ id: "document-1" })
+    const addDocument = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue({ id: "waiting-1" })
     vi.doMock("@/lib/documents", () => ({ addDocument, findSameDocument: () => undefined, listDocuments: async () => [] }))
     const { store, saveDraft } = await load()
     store.changeAnswers((answers) => ({ ...answers, keptDocuments: { taxReturn: ["waiting-1"] } }))
     store.markResultSeen()
-    server.mockResolvedValueOnce(saved("s1", "v1")).mockResolvedValueOnce(saved("s1", "v2"))
+    server.mockResolvedValueOnce(saved("s1", "v1"))
 
     // The answers are saved even when the document can't be, and it stays for the next time
     await saveDraft()
     expect(removed).toEqual([])
     expect(sent(0).wizard_answers.keptDocuments).toEqual({ taxReturn: ["waiting-1"] })
 
-    await saveDraft()
-    expect(addDocument).toHaveBeenLastCalledWith(file, "official", 2025)
-    expect(sent(1).wizard_answers.keptDocuments).toEqual({ taxReturn: ["document-1"] })
+    // It gets the id that the saved answers already have
+    const { moveWaitingFiles } = await import("@/lib/move-waiting-files")
+    await moveWaitingFiles()
+    expect(addDocument).toHaveBeenLastCalledWith(file, "official", 2025, "waiting-1")
+    expect(server).toHaveBeenCalledTimes(1)
     expect(removed).toEqual(["waiting-1"])
     expect(store.getSnapshot().resultSeen).toBe(true)
     vi.doUnmock("@/lib/waiting-files")

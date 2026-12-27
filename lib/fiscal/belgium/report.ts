@@ -33,7 +33,7 @@ function summarize(
   return {
     fromDocuments,
     fromAnswers,
-    now: part("now"),
+    now: { ...part("now"), rate: Math.max(0, ...found.map((item) => item.rate ?? 0)) },
     later: { count: toPay.length, max: part("later").max, payBefore, filingYear },
   }
 }

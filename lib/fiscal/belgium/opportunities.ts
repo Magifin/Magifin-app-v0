@@ -15,6 +15,8 @@ export interface FullOpportunity extends Opportunity {
   details: OpportunityDetails
   /** Most it can bring. Null when the law sets no maximum in euros for this household. */
   max: number | null
+  /** Without a maximum: which part of the expense comes back */
+  rate?: number
   /** Only for pension savings */
   example?: Pick<PensionExample, "people" | "isTopUp" | "options">
 }
@@ -69,6 +71,7 @@ function toDeclare(answers: WizardAnswers, input: HouseholdInput, rule: RuleBook
         title: "Dons à des associations",
         when: "now",
         max: null,
+        rate: gain / 100,
         details: {
           gain: `${euros(gain)} pour 100 € de dons`,
           why: `Vos dons réduisent votre impôt dès ${rule("donation_min")} € par association et par an. Les petits dons mensuels comptent aussi.`,
@@ -89,6 +92,7 @@ function toDeclare(answers: WizardAnswers, input: HouseholdInput, rule: RuleBook
         title: "Garderie, stages et camps de vos enfants",
         when: "now",
         max: null,
+        rate: gain / (days * rule("childcare_day_max")),
         details: {
           gain: `Jusqu'à ${euros(gain)} pour ${days} jours de garde`,
           why: `La crèche n'est pas la seule à compter : la garderie de l'école, les stages et les camps aussi, si l'organisme est agréé. Maximum ${euros(rule("childcare_day_max"))} par jour et par enfant de moins de 14 ans.`,
@@ -132,6 +136,7 @@ function toDeclare(answers: WizardAnswers, input: HouseholdInput, rule: RuleBook
         title: "Isolation de votre toit",
         when: "now",
         max: null,
+        rate: gain / invoice,
         details: {
           gain: `${euros(gain)} pour une facture de ${euros(invoice)}`,
           why: `${Math.round(rule("roof_insulation_rate") * 100)} % de la facture, avec un maximum de ${euros(rule("roof_insulation_max"))} par habitation. Le logement doit être occupé depuis au moins 5 ans.`,

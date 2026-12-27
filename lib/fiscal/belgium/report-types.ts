@@ -47,7 +47,12 @@ export interface AdvantageSummary {
   /** Value of the advantages the person filled in */
   fromAnswers: number
   /** Not used yet. The maximum only counts advantages with a legal ceiling. */
-  now: { count: number; max: number }
+  now: {
+    count: number
+    max: number
+    /** The highest part of an expense that comes back, for advantages without a ceiling in euros. 0 when there is none. */
+    rate: number
+  }
   later: { count: number; max: number; payBefore: number; filingYear: number }
 }
 

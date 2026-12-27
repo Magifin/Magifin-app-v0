@@ -1,47 +1,100 @@
+"use client"
+
+import { useRef, useState } from "react"
 import Link from "next/link"
-import { ArrowRight, FileUp } from "lucide-react"
+import { useRouter } from "next/navigation"
+import { ArrowRight, CircleCheck, FileText, FileUp, ListChecks } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { handOverTaxReturn } from "@/lib/tax-form/hand-over"
+import { cn } from "@/lib/utils"
 
 interface ImportCardProps {
-  href?: string
-  /** The simulation already has answers, so the document completes it */
-  isStarted?: boolean
+  /** The page that reads the document. Also explains where to find it. */
+  href: string
+  /** Text of a question that the document already answered, or null */
+  filledText: string | null
 }
 
-/** Offers to fill in the questionnaire from a tax return */
-export function ImportCard({ href = "/import", isStarted = false }: ImportCardProps) {
-  return (
-    <Link
-      href={href}
-      className="mb-8 flex items-center gap-4 rounded-xl border border-accent/40 bg-accent/5 p-5 transition-colors hover:border-accent"
-    >
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
-        <FileUp className="h-5 w-5" />
-      </div>
-      <div className="flex-1">
-        <p className="font-semibold text-foreground">
-          {isStarted ? "Ajouter ou remplacer votre déclaration" : "Gagnez du temps avec votre déclaration"}
-        </p>
-        <p className="text-sm text-muted-foreground">
-          {isStarted
-            ? "Déposez le PDF de MyMinfin. Vous vérifiez les montants avant qu'ils remplacent vos réponses. Le reste est gardé."
-            : "Déposez le PDF de MyMinfin, de cette année ou d'une année précédente. Nous remplissons ce que nous pouvons, vous vérifiez."}
-        </p>
-      </div>
-      <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-    </Link>
-  )
-}
+/** Offers, above each question, to fill in the questionnaire from a tax return: chosen or dropped right here */
+export function ImportCard({ href, filledText }: ImportCardProps) {
+  const router = useRouter()
+  const input = useRef<HTMLInputElement>(null)
+  const [isOver, setIsOver] = useState(false)
+  const choose = (file: File | undefined) => {
+    if (!file) return
+    handOverTaxReturn(file)
+    router.push(href)
+  }
+  const open = () => input.current?.click()
 
-/** The same way in, small enough to stand above every question */
-export function ImportLink({ href }: { href: string }) {
   return (
-    <Link
-      href={href}
-      className="mb-8 flex min-h-12 items-center gap-3 rounded-xl border border-accent/40 bg-accent/5 px-4 py-2 text-sm font-medium text-foreground transition-colors hover:border-accent"
+    <div
+      onDragOver={(e) => {
+        e.preventDefault()
+        setIsOver(true)
+      }}
+      onDragLeave={() => setIsOver(false)}
+      onDrop={(e) => {
+        e.preventDefault()
+        setIsOver(false)
+        choose(e.dataTransfer.files[0])
+      }}
+      className={cn(
+        "mb-8 rounded-2xl border bg-card transition-colors",
+        isOver ? "border-primary" : "border-border",
+        filledText ? "px-4 py-3" : "p-5 shadow-sm",
+      )}
     >
-      <FileUp className="h-4 w-4 shrink-0 text-accent" />
-      <span className="flex-1">Ajouter ou remplacer votre déclaration MyMinfin (PDF)</span>
-      <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-    </Link>
+      {filledText ? (
+        <div className="flex items-center gap-3 text-sm">
+          <CircleCheck className="h-5 w-5 shrink-0 text-accent" aria-hidden />
+          <p className="flex-1 text-foreground">{filledText}</p>
+          <button
+            type="button"
+            onClick={open}
+            className="shrink-0 cursor-pointer font-medium text-primary underline underline-offset-4"
+          >
+            Remplacer le PDF
+          </button>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-5">
+          <div aria-hidden className="flex items-center gap-2 text-primary">
+            <span className="flex h-12 w-10 items-center justify-center rounded-md border-2 border-primary/30">
+              <FileText className="h-5 w-5" />
+            </span>
+            <ArrowRight className="h-4 w-4 text-muted-foreground" />
+            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-accent/15">
+              <ListChecks className="h-5 w-5" />
+            </span>
+          </div>
+          <div className="flex-1">
+            <p className="font-semibold text-foreground">Plus rapide avec votre PDF</p>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              Magifin lit le PDF de MyMinfin et remplit vos réponses.{" "}
+              <Link href={href} className="font-medium text-primary underline underline-offset-4">
+                Où le trouver ?
+              </Link>
+            </p>
+          </div>
+          <Button onClick={open} className="shrink-0">
+            <FileUp className="mr-2 h-4 w-4" aria-hidden />
+            Choisir mon PDF
+          </Button>
+        </div>
+      )}
+      <input
+        ref={input}
+        type="file"
+        accept="application/pdf,.pdf"
+        className="sr-only"
+        tabIndex={-1}
+        aria-label="Votre déclaration MyMinfin en PDF"
+        onChange={(e) => {
+          choose(e.target.files?.[0])
+          e.target.value = ""
+        }}
+      />
+    </div>
   )
 }

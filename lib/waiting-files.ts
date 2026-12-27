@@ -14,6 +14,13 @@ export interface WaitingFile {
   addedAt: number
 }
 
+/** What the browser stores: the bytes themselves. A `File` only points to the disk, and stops working once it is moved. */
+interface StoredFile extends Omit<WaitingFile, "file"> {
+  name: string
+  type: string
+  data: ArrayBuffer
+}
+
 const STORE = "waiting"
 const MAX_AGE = 24 * 60 * 60 * 1000
 
@@ -44,13 +51,18 @@ function run<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDB
 
 /** Returns the id to put in the answers, or null when the file can't be kept */
 export async function keepWaiting(file: File, category: DocumentCategory, year: number): Promise<string | null> {
-  const waiting: WaitingFile = { id: crypto.randomUUID(), file, category, year, addedAt: Date.now() }
+  const data = await file.arrayBuffer().catch(() => null)
+  if (!data) return null
+  const { name, type } = file
+  const waiting: StoredFile = { id: crypto.randomUUID(), name, type, data, category, year, addedAt: Date.now() }
   return (await run("readwrite", (store) => store.put(waiting))) === null ? null : waiting.id
 }
 
 export async function listWaitingFiles(): Promise<WaitingFile[]> {
-  const files = (await run<WaitingFile[]>("readonly", (store) => store.getAll())) ?? []
-  return files.filter(({ addedAt }) => Date.now() - addedAt < MAX_AGE)
+  const files = (await run<StoredFile[]>("readonly", (store) => store.getAll())) ?? []
+  return files
+    .filter(({ data, addedAt }) => data && Date.now() - addedAt < MAX_AGE)
+    .map(({ name, type, data, ...rest }) => ({ ...rest, file: new File([data], name, { type }) }))
 }
 
 export async function removeWaitingFile(id: string): Promise<void> {

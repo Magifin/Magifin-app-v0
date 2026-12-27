@@ -121,12 +121,12 @@ export function NextStages({ report, taxYear }: VisitorAdvantagesProps) {
     {
       title: "Votre compte",
       price: "Gratuit",
-      items: ["Vos avantages à vérifier", "Le calcul, étape par étape", `Vos réponses et ${FREE_DOCUMENTS} documents gardés`],
+      items: ["Les avantages encore possibles pour vous", "Le calcul, étape par étape", `Vos réponses et ${FREE_DOCUMENTS} documents gardés`],
     },
     {
       title: `Votre déclaration ${taxYear}`,
       price: `${PRICES.declaration}\u00A0€`,
-      items: ["Le montant et la preuve de chaque avantage", "Chaque ligne à compléter dans MyMinfin"],
+      items: ["Le montant et la preuve de chaque avantage", "Votre déclaration finale préparée, ligne par ligne"],
     },
   ]
   return (

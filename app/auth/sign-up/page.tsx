@@ -3,7 +3,8 @@
 import { useState, Suspense } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
-import { ArrowLeft, ArrowRight, Mail, Lock, User, Sparkles } from "lucide-react"
+import { ArrowRight, Mail, Lock, User, Sparkles } from "lucide-react"
+import { AuthHeader } from "@/components/auth-header"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -99,23 +100,7 @@ function SignUpForm() {
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <header className="border-b border-border/50 px-6 py-4">
-        <div className="mx-auto flex max-w-3xl items-center justify-between">
-          <Link
-            href="/"
-            className="flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Retour
-          </Link>
-          <Link href="/" className="flex items-center gap-2">
-            <span className="font-[family-name:var(--font-heading)] text-lg font-bold tracking-tight text-foreground">
-              Magifin
-            </span>
-          </Link>
-          <div className="w-16" />
-        </div>
-      </header>
+      <AuthHeader redirectTo={redirectTo} />
 
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center px-6 py-16">
         <div className="mb-8 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-primary">

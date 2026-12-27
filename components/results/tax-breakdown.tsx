@@ -27,93 +27,90 @@ export function BalanceAmount({ balance }: { balance: number }) {
   )
 }
 
-interface KeyNumbersProps {
+interface TaxWaterfallProps {
   result: TaxResult
   summary: AdvantageSummary
 }
 
-/** The calculation in at most four numbers: the first two, minus the third, give the last one. Zeros are left out. */
-export function KeyNumbers({ result, summary }: KeyNumbersProps) {
+/**
+ * The calculation as a picture, read from top to bottom: the advantages make the tax lower, and what was
+ * already paid is then compared with that tax. All bars have the same scale. Zeros are left out.
+ */
+export function TaxWaterfall({ result, summary }: TaxWaterfallProps) {
+  const due = dueOf(result)
+  const paid = result.taxesAlreadyPaid
   const balance = result.refundOrBalance
   const advantages = summary.fromDocuments + summary.fromAnswers
-  const numbers = [
-    {
-      label: result.socialContribution ? "Impôt et cotisation avant avantages" : "Impôt avant avantages",
-      value: formatCents(dueOf(result) + advantages),
-    },
+  const before = due + advantages
+  const name = result.socialContribution ? "Impôt et cotisation" : "Impôt"
+  const rows = [
+    { label: `${name} avant avantages`, value: formatCents(before), from: 0, to: before, isShown: !!advantages },
     {
       label: "Vos avantages",
       value: signed(-advantages),
-      color: advantages > 0 ? GOOD : undefined,
-      isEmpty: !advantages,
+      from: due,
+      to: before,
+      bar: "bg-accent",
+      text: advantages > 0 ? GOOD : undefined,
+      isShown: !!advantages,
     },
-    { label: "Déjà payé ou retenu", value: formatCents(result.taxesAlreadyPaid), isEmpty: !result.taxesAlreadyPaid },
+    {
+      label: `${name} à votre charge`,
+      value: `${due < 0 ? "− " : ""}${formatCents(due)}`,
+      from: 0,
+      to: due,
+      isTotal: true,
+      isShown: !!advantages || paid > 0,
+    },
+    { label: "Déjà payé ou retenu", value: formatCents(paid), from: 0, to: paid, isShown: paid > 0 },
     {
       label: balanceLabel(balance),
-      value: balance ? formatCents(balance) : formatCents(0),
-      color: balance < 0 ? TO_PAY : GOOD,
-      box: balance < 0 ? "border-foreground/30" : "border-accent/40 bg-accent/10",
+      value: formatCents(balance),
+      from: due,
+      to: paid,
+      bar: balance < 0 ? "bg-amber-400" : "bg-accent",
+      text: balance < 0 ? TO_PAY : GOOD,
+      isTotal: true,
+      isShown: true,
     },
-  ].filter((number) => !number.isEmpty)
+  ].filter((row) => row.isShown)
+  const scale = Math.max(before, due, paid, 1)
+  const position = (amount: number) => (Math.min(Math.max(amount, 0), scale) / scale) * 100
+
   return (
-    <dl className="grid grid-cols-2 gap-3 sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none">
-      {numbers.map(({ label, value, color, box }) => (
-        <div key={label} className={cn("flex flex-col justify-between gap-1 rounded-xl border border-border p-4", box)}>
-          <dt className="text-sm leading-snug text-muted-foreground">{label}</dt>
-          <dd
+    <dl>
+      {rows.map(({ label, value, from, to, bar = "bg-muted-foreground/35", text, isTotal }) => {
+        const [start, end] = [position(Math.min(from, to)), position(Math.max(from, to))]
+        return (
+          <div
+            key={label}
             className={cn(
-              "font-[family-name:var(--font-heading)] text-lg font-bold whitespace-nowrap text-card-foreground",
-              color,
+              "grid grid-cols-[1fr_auto] items-center gap-x-5 gap-y-2 py-3 sm:grid-cols-[17rem_1fr_7.5rem]",
+              isTotal && "border-t border-border last:pb-0",
             )}
           >
-            {value}
-          </dd>
-        </div>
-      ))}
+            <dt className={cn("text-sm", isTotal ? "font-semibold text-card-foreground" : "text-muted-foreground")}>
+              {label}
+            </dt>
+            <dd
+              className={cn(
+                "text-right font-[family-name:var(--font-heading)] font-bold whitespace-nowrap tabular-nums text-card-foreground sm:order-last",
+                isTotal && "text-lg",
+                text,
+              )}
+            >
+              {value}
+            </dd>
+            <div aria-hidden="true" className="col-span-2 h-3 sm:col-span-1">
+              <div
+                className={cn("h-full min-w-1 rounded-sm", bar)}
+                style={{ marginLeft: `${start}%`, width: `${end - start}%` }}
+              />
+            </div>
+          </div>
+        )
+      })}
     </dl>
-  )
-}
-
-/** What was already paid, next to the tax that is due */
-export function PaidBar({ result }: { result: TaxResult }) {
-  const due = Math.max(0, dueOf(result))
-  const paid = result.taxesAlreadyPaid
-  const balance = result.refundOrBalance
-  if (paid <= 0) return null
-  const isRefund = balance >= 0
-  const parts = isRefund
-    ? [
-        { label: "Impôt dû", value: due, bar: "bg-muted-foreground/40", text: "" },
-        { label: "Il vous revient", value: balance, bar: "bg-accent", text: GOOD },
-      ]
-    : [
-        { label: "Déjà payé", value: paid, bar: "bg-muted-foreground/40", text: "" },
-        { label: "Reste à payer", value: -balance, bar: "bg-amber-400", text: TO_PAY },
-      ]
-  return (
-    <figure>
-      <figcaption className="text-sm font-semibold text-card-foreground">
-        {isRefund ? `Où vont les ${formatCents(paid)} déjà payés` : `Votre impôt de ${formatCents(due)}`}
-      </figcaption>
-      <div aria-hidden="true" className="mt-3 flex h-4 gap-1">
-        {parts
-          .filter((part) => part.value > 0)
-          .map((part) => (
-            <span
-              key={part.label}
-              className={cn("min-w-1 rounded-sm first:rounded-l-full last:rounded-r-full", part.bar)}
-              style={{ flexGrow: part.value, flexBasis: 0 }}
-            />
-          ))}
-      </div>
-      <div className="mt-2 flex flex-wrap justify-between gap-x-6 gap-y-1 text-sm">
-        {parts.map((part) => (
-          <span key={part.label} className={part.text}>
-            {part.label} : <strong>{formatCents(part.value)}</strong>
-          </span>
-        ))}
-      </div>
-    </figure>
   )
 }
 

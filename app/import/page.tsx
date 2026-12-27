@@ -52,9 +52,13 @@ function ImportContent() {
 
   useEffect(() => {
     // The draft of another account is erased once the session is known
-    if (!isUpdate || isLoading || hasOpened.current) return
+    if (isLoading || hasOpened.current) return
     hasOpened.current = true
     const file = takeTaxReturn()
+    if (!isUpdate) {
+      setChosenFile(file)
+      return
+    }
     openSimulation(simulationId)
       .then((opened) => {
         // A refresh continues with the changes made since. A change of address would stop a click on "Retour".

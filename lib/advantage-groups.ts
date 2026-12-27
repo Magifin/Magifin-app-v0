@@ -3,7 +3,7 @@ import { formatCents, formatMoney } from "@/lib/formatMoney"
 import type { SavingItem } from "@/lib/optimisations"
 
 /** The same colour for the same group on every page */
-export const ADVANTAGE_COLORS = { counted: "bg-primary", now: "bg-amber-400", later: "bg-indigo-400" }
+export const ADVANTAGE_COLORS = { counted: "bg-primary", now: "bg-amber-400", later: "bg-later" }
 
 /** Already in the result, still possible for this declaration, and to do for the next one */
 export type AdvantageKind = "counted" | "now" | "later"
@@ -21,7 +21,11 @@ export interface AdvantageGroup {
 }
 
 const countText = (n: number) => `${n} avantage${n > 1 ? "s" : ""}`
-const possible = (max: number) => (max >= 1 ? `jusqu'à ${formatMoney(Math.floor(max))}` : "selon vos dépenses")
+const possible = (max: number, rate = 0) => {
+  if (max >= 1) return `jusqu'à ${formatMoney(Math.floor(max))}`
+  const percent = Math.floor(rate * 100)
+  return percent > 0 ? `jusqu'à ${percent}\u00A0% de vos dépenses` : "selon vos dépenses"
+}
 
 /**
  * The advantages in three groups. The first result, "Mon espace" and the tab "Avantages" all use these, so that
@@ -53,7 +57,7 @@ export function getAdvantageGroups(
       text: `${countText(now.count)} à vérifier pour votre déclaration ${taxYear}`,
       titles: nowTitles,
       amount: now.max,
-      value: now.count > 0 ? possible(now.max) : "",
+      value: now.count > 0 ? possible(now.max, now.rate) : "",
     },
     later: {
       label: `Optimiser votre déclaration ${later.filingYear}`,
