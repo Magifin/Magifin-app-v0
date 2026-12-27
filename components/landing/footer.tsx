@@ -13,7 +13,7 @@ export function Footer() {
               </span>
             </div>
             <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
-              {"La plateforme d'optimisation financière intelligente pour les contribuables belges."}
+              {"Estimez votre impôt et vérifiez votre déclaration avant de l'envoyer."}
             </p>
           </div>
 
@@ -29,9 +29,7 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="#" className="text-sm text-muted-foreground hover:text-foreground">
-                  Finance personnelle
-                </Link>
+                <span className="text-sm text-muted-foreground">Finance personnelle (en préparation)</span>
               </li>
               <li>
                 <a
@@ -63,9 +61,7 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="#" className="text-sm text-muted-foreground hover:text-foreground">
-                  {"Sécurité & données"}
-                </Link>
+                <span className="text-sm text-muted-foreground">Sécurité & données (en préparation)</span>
               </li>
             </ul>
           </div>
@@ -73,23 +69,17 @@ export function Footer() {
           {/* Column 3 — Légal */}
           <div>
             <h4 className="mb-4 text-sm font-semibold text-card-foreground">
-              {"Légal"}
+              Légal (en préparation)
             </h4>
             <ul className="flex flex-col gap-3">
               <li>
-                <Link href="#" className="text-sm text-muted-foreground hover:text-foreground">
-                  {"Politique de confidentialité"}
-                </Link>
+                <span className="text-sm text-muted-foreground">Politique de confidentialité</span>
               </li>
               <li>
-                <Link href="#" className="text-sm text-muted-foreground hover:text-foreground">
-                  {"Conditions d'utilisation"}
-                </Link>
+                <span className="text-sm text-muted-foreground">Conditions d&apos;utilisation</span>
               </li>
               <li>
-                <Link href="#" className="text-sm text-muted-foreground hover:text-foreground">
-                  RGPD
-                </Link>
+                <span className="text-sm text-muted-foreground">RGPD</span>
               </li>
             </ul>
           </div>

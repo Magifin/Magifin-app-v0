@@ -52,10 +52,10 @@ export function Header() {
             Produits
           </Link>
           <Link
-            href="/wizard?new=true"
+            href="/offres?from=home"
             className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
-            Optimisation fiscale
+            Prix
           </Link>
         </nav>
 
@@ -118,11 +118,11 @@ export function Header() {
               Produits
             </Link>
             <Link
-              href="/wizard?new=true"
+              href="/offres?from=home"
               className="text-sm font-medium text-muted-foreground"
               onClick={() => setMobileOpen(false)}
             >
-              Optimisation fiscale
+              Prix
             </Link>
             {!isAuthenticated && (
               <div className="flex flex-col gap-2 border-t border-border pt-4">
