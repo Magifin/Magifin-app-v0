@@ -24,6 +24,7 @@ import type { Simulation } from "@/lib/supabase/types"
 import { useCurrentSimulation } from "@/lib/use-current-simulation"
 import { useDocuments, type UserDocuments } from "@/lib/use-documents"
 import { useFilingProgress } from "@/lib/use-filing-progress"
+import { useInsuranceRequest } from "@/lib/use-insurance-request"
 import { useTaxResult } from "@/lib/use-tax-result"
 import { withDefaultAnswers, type ChangeAnswers } from "@/lib/wizard/answers"
 
@@ -68,6 +69,7 @@ function CurrentDeclaration({ simulation, tax, files, onAddDocument, onChange }:
   const { id, name, tax_year: taxYear, wizard_answers: saved } = simulation
   const { mapping, result, report } = tax
   const { progress, change, error, retry } = useFilingProgress(id, saved.filing)
+  const { request } = useInsuranceRequest()
   const answers = withDefaultAnswers(saved)
   const canSavePension = report?.opportunities.some((item) => item.id === "pension")
 
@@ -110,10 +112,13 @@ function CurrentDeclaration({ simulation, tax, files, onAddDocument, onChange }:
           hasForeignAccounts={progress.hasForeignAccounts}
           onForeignAccounts={(hasForeignAccounts) => change({ hasForeignAccounts })}
           pension={canSavePension && report ? report.summary.later : null}
+          hasRequest={!!request}
         />
         <MySimulations unlockedYears={report?.unlockedYears ?? []} />
       </div>
-      {report?.pensionExample && <MyInsurance example={report.pensionExample} />}
+      {(request || report?.pensionExample) && (
+        <MyInsurance example={report?.pensionExample ?? null} request={request} />
+      )}
     </div>
   )
 }

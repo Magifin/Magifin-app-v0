@@ -2,10 +2,11 @@ import Link from "next/link"
 import { CalendarClock, CheckCircle2, CircleAlert } from "lucide-react"
 import { SpaceCard, SpaceList, SpaceRow } from "@/components/dashboard/space-card"
 import { StatusLine } from "@/components/documents/document-status"
-import { PartnerButton } from "@/components/results/partner-button"
+import { RequestButton } from "@/components/insurance/request-button"
 import { PartnerTag } from "@/components/results/tag"
 import { Button } from "@/components/ui/button"
 import type { FilingProgress } from "@/lib/filing-progress"
+import { INSURANCE_URL } from "@/lib/offers"
 import type { IncompleteItem } from "@/lib/optimisations"
 import { buildResumeUrl } from "@/lib/resume-url"
 
@@ -17,6 +18,8 @@ interface NextActionsProps {
   onForeignAccounts: (value: boolean | null) => void
   /** Until when a payment for a pension counts. Null when it has no use for this person. */
   pension: { payBefore: number; filingYear: number } | null
+  /** An offer for an insurance contract was already asked */
+  hasRequest: boolean
 }
 
 /** What this person can do, most urgent first, in the same rows as the documents and the simulations */
@@ -26,6 +29,7 @@ export function NextActions({
   hasForeignAccounts,
   onForeignAccounts,
   pension,
+  hasRequest,
 }: NextActionsProps) {
   const isAnswered = hasForeignAccounts !== null
   return (
@@ -72,15 +76,25 @@ export function NextActions({
               </span>
             }
             status={
-              <StatusLine
-                icon={CalendarClock}
-                tone="todo"
-                label={`À verser avant le 31 décembre ${pension.payBefore}`}
-                className="text-xs"
-              />
+              hasRequest ? (
+                <StatusLine icon={CheckCircle2} tone="done" label="Demande enregistrée" className="text-xs" />
+              ) : (
+                <StatusLine
+                  icon={CalendarClock}
+                  tone="todo"
+                  label={`À verser avant le 31 décembre ${pension.payBefore}`}
+                  className="text-xs"
+                />
+              )
             }
           >
-            <PartnerButton source="dashboard" size="sm" label="Demander une offre" />
+            {hasRequest ? (
+              <Button variant="outline" size="sm" asChild>
+                <Link href={INSURANCE_URL}>Voir ma demande</Link>
+              </Button>
+            ) : (
+              <RequestButton product="pension" size="sm" label="Demander une offre" />
+            )}
           </SpaceRow>
         )}
         {isAnswered && (

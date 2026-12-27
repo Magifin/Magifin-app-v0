@@ -1,7 +1,7 @@
 "use client"
 
 import { cn } from "@/lib/utils"
-import { ShieldCheck, XCircle, ExternalLink, Check } from "lucide-react"
+import { ShieldCheck, XCircle, Check } from "lucide-react"
 import { MagiHint } from "@/components/wizard/magi-hint"
 import { Label } from "@/components/ui/label"
 import { AmountInput } from "@/components/wizard/amount-input"
@@ -20,9 +20,6 @@ interface StepMortgageInsuranceProps {
   onAnnualPremiumChange: (value: number | null) => void
   onLinkedToLoanChange: (value: boolean | null) => void
 }
-
-const PARTNER_URL =
-  "https://www.assurances-maron.be/devis-epargne-pension?utm_source=magifin&utm_medium=wizard&utm_campaign=mortgage_insurance"
 
 export function StepMortgageInsurance({
   value,
@@ -44,10 +41,6 @@ export function StepMortgageInsurance({
       onAnnualPremiumChange(null)
       onLinkedToLoanChange(null)
     }
-  }
-
-  const handleInsuranceCta = () => {
-    track("click_insurance_cta", { source: "mortgage_insurance_step" })
   }
 
   return (
@@ -229,18 +222,8 @@ export function StepMortgageInsurance({
                 </p>
               </div>
               <p className="text-sm leading-relaxed text-muted-foreground">
-                {"Comparez vos assurances et vérifiez gratuitement si vous pouvez améliorer votre couverture ou réduire vos coûts."}
+                {"En préparation dans Magifin : comparer vos assurances pour améliorer votre couverture ou réduire vos coûts."}
               </p>
-              <a
-                href={PARTNER_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={handleInsuranceCta}
-                className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-primary transition-colors hover:text-primary/80"
-              >
-                {"Analyser mes assurances"}
-                <ExternalLink className="h-3.5 w-3.5" />
-              </a>
             </div>
           )}
         </div>
@@ -256,18 +239,8 @@ export function StepMortgageInsurance({
             </p>
           </div>
           <p className="text-sm leading-relaxed text-muted-foreground">
-            {"Comparez vos assurances et vérifiez gratuitement si vous pouvez améliorer votre couverture ou réduire vos coûts."}
+            {"En préparation dans Magifin : comparer vos assurances pour améliorer votre couverture ou réduire vos coûts."}
           </p>
-          <a
-            href={PARTNER_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={handleInsuranceCta}
-            className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-primary transition-colors hover:text-primary/80"
-          >
-            {"Analyser mes assurances"}
-            <ExternalLink className="h-3.5 w-3.5" />
-          </a>
         </div>
       )}
     </div>

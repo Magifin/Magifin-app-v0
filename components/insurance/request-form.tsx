@@ -1,0 +1,331 @@
+"use client"
+
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react"
+import { ArrowLeft, ArrowRight, Check, CircleAlert, Lock } from "lucide-react"
+import { Pills } from "@/components/insurance/pills"
+import { RequestRecap } from "@/components/insurance/request-recap"
+import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import type { PensionExample } from "@/lib/fiscal/belgium/report-types"
+import { formatMoney } from "@/lib/formatMoney"
+import {
+  CALL_TIMES,
+  findProblem,
+  RHYTHMS,
+  STEPS,
+  WISHES,
+  type InsuranceProduct,
+  type InsuranceRequest,
+  type RequestStep,
+} from "@/lib/insurance-request"
+import { requestJson } from "@/lib/request-json"
+import { INSURANCE_REQUESTS_API } from "@/lib/use-insurance-request"
+import { cn } from "@/lib/utils"
+
+const HEADINGS: Record<RequestStep, { title: string; text: string }> = {
+  amount: { title: "Comment voulez-vous épargner ?", text: "Vous pourrez changer le montant chaque année." },
+  wish: {
+    title: "Qu'est-ce qui compte le plus pour vous ?",
+    text: "Maron prépare une offre dans ce sens. Rien n'est définitif.",
+  },
+  birth: {
+    title: "Quelle est votre date de naissance ?",
+    text: "Votre âge change la durée du contrat et l'impôt à la fin.",
+  },
+  contact: { title: "Comment Maron peut vous joindre ?", text: "Maron vous appelle pour présenter son offre." },
+  check: { title: "Vérifiez votre demande", text: "Voici tout ce que Maron recevra, et rien de plus." },
+}
+
+interface ChoiceProps {
+  name: string
+  title: string
+  text: string
+  isChosen: boolean
+  onChoose: () => void
+}
+
+const Choice = ({ name, title, text, isChosen, onChoose }: ChoiceProps) => (
+  <label
+    className={cn(
+      "flex cursor-pointer items-center gap-4 rounded-xl border p-4 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary",
+      isChosen ? "border-primary bg-primary/5" : "border-border hover:border-primary/40",
+    )}
+  >
+    <input type="radio" name={name} className="sr-only" checked={isChosen} onChange={onChoose} />
+    <span className="min-w-0 flex-1">
+      <span className="block font-semibold text-card-foreground">{title}</span>
+      <span className="mt-0.5 block text-sm text-muted-foreground">{text}</span>
+    </span>
+    <span
+      aria-hidden
+      className={cn(
+        "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2",
+        isChosen ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/40",
+      )}
+    >
+      {isChosen && <Check className="h-3.5 w-3.5" />}
+    </span>
+  </label>
+)
+
+interface RequestFormProps {
+  product: InsuranceProduct
+  year: number
+  /** What pension savings bring to this household, when it has something to gain */
+  example: PensionExample | null
+  /** Chosen on the page before, for each person */
+  amount: number | null
+  name: string
+  email: string
+  onSent: () => void
+}
+
+/** Four questions, then everything on one page before it is sent */
+export function RequestForm({ product, year, example, amount, name, email, onSent }: RequestFormProps) {
+  const [answers, setAnswers] = useState<Omit<InsuranceRequest, "wish"> & { wish?: InsuranceRequest["wish"] }>({
+    product,
+    year,
+    people: example?.people === 2 ? 2 : 1,
+    amount,
+    hasContract: !!example?.isTopUp,
+    rhythm: "month",
+    birthDate: "",
+    name,
+    phone: "",
+    callTime: "evening",
+  })
+  const [index, setIndex] = useState(0)
+  const [hasAgreed, setHasAgreed] = useState(false)
+  const [isSending, setIsSending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const isFirstView = useRef(true)
+
+  const step = STEPS[index]
+  const isLast = step === "check"
+  const chosen = example?.options.find(({ perPerson }) => perPerson === answers.amount)
+
+  useEffect(() => {
+    if (isFirstView.current) {
+      isFirstView.current = false
+      return
+    }
+    window.scrollTo(0, 0)
+    headingRef.current?.focus({ preventScroll: true })
+  }, [index])
+
+  const change = (next: Partial<InsuranceRequest>) => {
+    setAnswers((current) => ({ ...current, ...next }))
+    setError(null)
+  }
+  const open = (next: number) => {
+    setIndex(next)
+    setError(null)
+  }
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    const problem = findProblem(answers)
+    if (problem && STEPS.indexOf(problem.step) <= index) return setError(problem.message)
+    if (!isLast) return open(index + 1)
+    if (!hasAgreed) return setError("Cochez la case pour envoyer votre demande.")
+    setIsSending(true)
+    setError(null)
+    try {
+      await requestJson(INSURANCE_REQUESTS_API, "POST", { ...answers, consent: true })
+      onSent()
+    } catch (e) {
+      setError((e as Error).message)
+      setIsSending(false)
+    }
+  }
+
+  const together = answers.people === 2 ? " à deux" : ""
+  const monthly =
+    answers.amount !== null
+      ? `Environ ${formatMoney((answers.amount * answers.people) / 12)} par mois${together}, pour une année complète.`
+      : ""
+  const yearly = `En une fois, avant le 31 décembre ${year}.`
+
+  const questions: Record<RequestStep, ReactNode> = {
+    amount: (
+      <>
+        {example && answers.amount !== null && (
+          <div>
+            <Pills
+              legend={`Montant en ${year}${example.isTopUp ? ", au total" : ""}${example.people > 1 ? ", par personne" : ""}`}
+              name="amount"
+              options={example.options.map(({ perPerson }) => ({ value: perPerson, label: formatMoney(perPerson) }))}
+              value={answers.amount}
+              onChange={(value) => change({ amount: value })}
+            />
+            {chosen && (
+              <p aria-live="polite" className="mt-3 text-card-foreground">
+                <strong className="text-accent">{formatMoney(chosen.gain)} d&apos;impôt en moins</strong> dans votre
+                déclaration {example.filingYear}, si tout est versé avant le 31 décembre {year}
+              </p>
+            )}
+          </div>
+        )}
+        <fieldset className="flex flex-col gap-3">
+          <legend className="mb-2 text-sm font-semibold text-card-foreground">Quand voulez-vous verser ?</legend>
+          {(["month", "year"] as const).map((rhythm) => (
+            <Choice
+              key={rhythm}
+              name="rhythm"
+              title={RHYTHMS[rhythm]}
+              text={rhythm === "year" ? yearly : monthly || "Le montant est à voir avec Maron."}
+              isChosen={answers.rhythm === rhythm}
+              onChoose={() => change({ rhythm })}
+            />
+          ))}
+        </fieldset>
+      </>
+    ),
+    wish: (
+      <fieldset className="flex flex-col gap-3">
+        <legend className="sr-only">{HEADINGS.wish.title}</legend>
+        {(Object.keys(WISHES) as InsuranceRequest["wish"][]).map((wish) => (
+          <Choice
+            key={wish}
+            name="wish"
+            {...WISHES[wish]}
+            isChosen={answers.wish === wish}
+            onChoose={() => change({ wish })}
+          />
+        ))}
+      </fieldset>
+    ),
+    birth: (
+      <div className="max-w-xs">
+        <Label htmlFor="birthDate">Date de naissance</Label>
+        <Input
+          id="birthDate"
+          type="date"
+          autoComplete="bday"
+          className="mt-2 h-11"
+          value={answers.birthDate}
+          onChange={(event) => change({ birthDate: event.target.value })}
+        />
+      </div>
+    ),
+    contact: (
+      <>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <div>
+            <Label htmlFor="name">Prénom et nom</Label>
+            <Input
+              id="name"
+              autoComplete="name"
+              maxLength={120}
+              className="mt-2 h-11"
+              value={answers.name}
+              onChange={(event) => change({ name: event.target.value })}
+            />
+          </div>
+          <div>
+            <Label htmlFor="phone">Téléphone</Label>
+            <Input
+              id="phone"
+              type="tel"
+              autoComplete="tel"
+              maxLength={25}
+              className="mt-2 h-11"
+              value={answers.phone}
+              onChange={(event) => change({ phone: event.target.value })}
+            />
+          </div>
+        </div>
+        <Pills
+          legend="Le meilleur moment pour vous appeler"
+          name="callTime"
+          className="grid-cols-1 sm:grid-cols-3"
+          options={(Object.keys(CALL_TIMES) as InsuranceRequest["callTime"][]).map((value) => ({
+            value,
+            label: CALL_TIMES[value],
+          }))}
+          value={answers.callTime}
+          onChange={(callTime) => change({ callTime })}
+        />
+      </>
+    ),
+    check: (
+      <>
+        <RequestRecap
+          request={{ ...answers, wish: answers.wish ?? "advice", email }}
+          onEdit={(target) => open(STEPS.indexOf(target))}
+        />
+        <p className="flex gap-3 text-sm text-card-foreground">
+          <Lock className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
+          Vos revenus, votre déclaration et vos documents restent dans Magifin.
+        </p>
+        <div className="flex items-start gap-3">
+          <Checkbox
+            id="consent"
+            className="mt-0.5 size-5"
+            checked={hasAgreed}
+            onCheckedChange={(checked) => {
+              setHasAgreed(checked === true)
+              setError(null)
+            }}
+          />
+          <Label htmlFor="consent" className="block leading-relaxed font-normal">
+            J&apos;accepte que Magifin transmette ces informations à Assurances Maron pour recevoir une offre. Je peux
+            annuler ma demande à tout moment.
+          </Label>
+        </div>
+      </>
+    ),
+  }
+
+  return (
+    <form noValidate onSubmit={(event) => void submit(event)}>
+      <p className="text-sm font-semibold text-foreground">
+        {isLast ? "Dernière vérification" : `Question ${index + 1} sur ${STEPS.length - 1}`}
+      </p>
+      <div aria-hidden className="mt-2 flex gap-1.5">
+        {STEPS.map((name, i) => (
+          <span key={name} className={cn("h-1.5 flex-1 rounded-full", i <= index ? "bg-primary" : "bg-muted")} />
+        ))}
+      </div>
+      <section className="mt-6 flex flex-col gap-6 rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
+        <div>
+          <h1
+            ref={headingRef}
+            tabIndex={-1}
+            className="font-[family-name:var(--font-heading)] text-2xl font-bold text-balance text-card-foreground outline-none"
+          >
+            {HEADINGS[step].title}
+          </h1>
+          <p className="mt-1 text-muted-foreground">{HEADINGS[step].text}</p>
+        </div>
+        {questions[step]}
+        {error && (
+          <p role="alert" className="flex items-center gap-2 text-sm font-medium text-amber-800">
+            <CircleAlert className="h-4 w-4 shrink-0 text-amber-600" aria-hidden />
+            {error}
+          </p>
+        )}
+        <div className="flex flex-wrap-reverse justify-between gap-3">
+          {index > 0 ? (
+            <Button type="button" variant="outline" size="lg" onClick={() => open(index - 1)} disabled={isSending}>
+              <ArrowLeft className="mr-1 h-4 w-4" />
+              Question précédente
+            </Button>
+          ) : (
+            <span />
+          )}
+          <Button type="submit" size="lg" disabled={isSending}>
+            {isLast ? "Envoyer ma demande" : "Suivant"}
+            <ArrowRight className="ml-1 h-4 w-4" />
+          </Button>
+        </div>
+      </section>
+      <p className="mt-4 text-center text-xs text-muted-foreground">
+        L&apos;offre et le conseil viennent d&apos;Assurances Maron, courtier inscrit à la FSMA (048305).
+      </p>
+    </form>
+  )
+}

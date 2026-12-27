@@ -1,7 +1,7 @@
 "use client"
 
 import type { ReactNode } from "react"
-import { ExternalLink, PiggyBank, ShieldCheck } from "lucide-react"
+import { PiggyBank, ShieldCheck } from "lucide-react"
 import { PersonAmount, type PeopleProps } from "@/components/wizard/person-amounts"
 import { StepHeading } from "@/components/wizard/step-heading"
 import { YesNoChoice } from "@/components/wizard/yes-no-choice"
@@ -19,9 +19,6 @@ interface StepPensionProps {
   people: PeopleProps
   rules: FiscalRuleValues | null
 }
-
-const PARTNER_URL =
-  "https://www.assurances-maron.be/devis-epargne-pension?utm_source=magifin&utm_medium=wizard&utm_campaign=pension_savings"
 
 export function StepPension({ document, hasPension, onHasChange, people, rules }: StepPensionProps) {
   const ceilings =
@@ -54,19 +51,8 @@ export function StepPension({ document, hasPension, onHasChange, people, rules }
             <p className="text-sm font-semibold text-foreground">Astuce Magi</p>
           </div>
           <p className="text-sm leading-relaxed text-muted-foreground">
-            Une épargne pension peut réduire votre impôt. Vous pouvez aussi optimiser vos assurances
-            pour aller plus loin.
+            Une épargne pension peut réduire votre impôt. Votre résultat vous montre ce que vous pouvez gagner.
           </p>
-          <a
-            href={PARTNER_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => track("click_insurance_cta", { source: "pension_step" })}
-            className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-primary transition-colors hover:text-primary/80"
-          >
-            Optimiser mes assurances
-            <ExternalLink className="h-3.5 w-3.5" />
-          </a>
         </div>
       )}
 

@@ -34,5 +34,3 @@ export const SIGN_UP_URL = "/auth/sign-up?from=results"
 export const LOGIN_URL = "/auth/login?redirect=/results"
 /** The page about insurance in the personal space */
 export const INSURANCE_URL = "/dashboard/assurances"
-export const PARTNER_URL =
-  "https://www.assurances-maron.be/devis-epargne-pension?utm_source=magifin&utm_medium=results&utm_campaign=insurance"

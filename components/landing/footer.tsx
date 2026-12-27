@@ -32,14 +32,9 @@ export function Footer() {
                 <span className="text-sm text-muted-foreground">Finance personnelle (en préparation)</span>
               </li>
               <li>
-                <a
-                  href="https://www.assurances-maron.be/devis-epargne-pension?utm_source=magifin&utm_medium=footer&utm_campaign=insurance"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-sm text-muted-foreground hover:text-foreground"
-                >
+                <Link href="/#products" className="text-sm text-muted-foreground hover:text-foreground">
                   Assurances
-                </a>
+                </Link>
               </li>
             </ul>
           </div>

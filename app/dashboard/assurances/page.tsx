@@ -4,21 +4,18 @@ import { useState } from "react"
 import Link from "next/link"
 import { BackLink } from "@/components/dashboard/back-link"
 import { DashboardHeader } from "@/components/dashboard/header"
+import { InsuranceSteps } from "@/components/insurance/how-it-works"
 import { PensionYears } from "@/components/insurance/pension-years"
+import { RequestButton } from "@/components/insurance/request-button"
+import { RequestStatus } from "@/components/insurance/request-status"
 import { PensionCard } from "@/components/results/pension-example"
 import { Button } from "@/components/ui/button"
 import type { PensionExample } from "@/lib/fiscal/belgium/report-types"
 import { useCurrentSimulation } from "@/lib/use-current-simulation"
+import { useInsuranceRequest } from "@/lib/use-insurance-request"
 import { useTaxResult } from "@/lib/use-tax-result"
 
 const WIKIFIN = "https://www.wikifin.be/fr/pension-et-preparation-de-la-retraite/epargne-pension"
-
-const STEPS = [
-  { title: "Vous choisissez un montant", text: "Magifin calcule l'impôt en moins avec vos réponses." },
-  { title: "Vous demandez une offre", text: "Sur le site d'Assurances Maron, sans engagement." },
-  { title: "Vous signez chez Maron", text: "Seulement si le contrat vous convient." },
-  { title: "Votre impôt baisse", text: "Vous ajoutez l'attestation dans Magifin, l'avantage est compté." },
-]
 
 const FACTS = [
   {
@@ -36,12 +33,17 @@ const FACTS = [
 ]
 
 /** The choice of an amount, and what it brings over the years */
-function PensionPlan({ example }: { example: PensionExample }) {
+function PensionPlan({ example, hasRequest }: { example: PensionExample; hasRequest: boolean }) {
   const [index, setIndex] = useState(example.options.length - 1)
-  const { paid, gain } = example.options[index]
+  const { perPerson, paid, gain } = example.options[index]
   return (
     <div className="grid gap-6 xl:grid-cols-[6fr_5fr]">
-      <PensionCard example={example} index={index} onChange={setIndex} source="insurance" isMain />
+      <PensionCard
+        example={example}
+        index={index}
+        onChange={setIndex}
+        action={!hasRequest && <RequestButton product="pension" amount={perPerson} isMain />}
+      />
       <PensionYears paid={paid} gain={gain} isTopUp={example.isTopUp} />
     </div>
   )
@@ -62,11 +64,12 @@ const Notice = ({ title, text, href, action }: { title: string; text: string; hr
 /** "Assurances": for now pension savings, the contract that lowers the tax */
 export default function InsurancePage() {
   const { simulation, loading, failed } = useCurrentSimulation()
+  const { request, loading: isRequestLoading, setRequest } = useInsuranceRequest()
   const tax = useTaxResult(simulation?.wizard_answers ?? null)
   const example = tax.report?.pensionExample
 
   let plan = null
-  if (loading || tax.loading) {
+  if (loading || tax.loading || isRequestLoading) {
     plan = (
       <div role="status" aria-label="Chargement" className="flex justify-center py-20">
         <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
@@ -79,7 +82,7 @@ export default function InsurancePage() {
       </p>
     )
   } else if (example) {
-    plan = <PensionPlan example={example} />
+    plan = <PensionPlan example={example} hasRequest={!!request} />
   } else if (!simulation || !tax.report) {
     plan = (
       <Notice
@@ -109,22 +112,16 @@ export default function InsurancePage() {
         hasMainButton
       />
       <div className="flex flex-col gap-6">
+        {request && <RequestStatus request={request} onCancelled={() => setRequest(null)} />}
         {plan}
-        <section className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-          <h2 className="font-[family-name:var(--font-heading)] text-lg font-bold text-card-foreground">
-            Comment ça marche
-          </h2>
-          <ol className="mt-5 grid gap-x-4 gap-y-6 sm:grid-cols-2 xl:grid-cols-4">
-            {STEPS.map(({ title, text }, i) => (
-              <li key={title} className="border-t-4 border-primary pt-3">
-                <p className="text-sm font-semibold text-card-foreground">
-                  {i + 1}. {title}
-                </p>
-                <p className="mt-1 text-sm text-muted-foreground">{text}</p>
-              </li>
-            ))}
-          </ol>
-        </section>
+        {!request && (
+          <section className="rounded-2xl border border-border bg-card p-6 shadow-sm">
+            <h2 className="font-[family-name:var(--font-heading)] text-lg font-bold text-card-foreground">
+              Comment ça marche
+            </h2>
+            <InsuranceSteps />
+          </section>
+        )}
         <section className="rounded-2xl border border-border bg-card p-6 shadow-sm">
           <h2 className="font-[family-name:var(--font-heading)] text-lg font-bold text-card-foreground">
             Bon à savoir avant de commencer
