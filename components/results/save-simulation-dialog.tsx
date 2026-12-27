@@ -98,7 +98,7 @@ export function SaveSimulationDialog({
             {editingSimulationId ? "Mettre à jour la simulation" : "Sauvegarder cette simulation"}
           </DialogTitle>
           <DialogDescription>
-            {editingSimulationId ? "Mettez à jour les détails de votre simulation." : "Enregistrez votre simulation pour la retrouver dans votre dashboard."}
+            {editingSimulationId ? "Mettez à jour les détails de votre simulation." : "Enregistrez votre simulation pour la retrouver dans votre espace."}
           </DialogDescription>
         </DialogHeader>
 

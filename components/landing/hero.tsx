@@ -41,7 +41,7 @@ export function Hero() {
               <Button variant="outline" size="lg" className="h-12 px-8 text-base" asChild>
                 <Link href="/dashboard">
                   <LayoutDashboard className="mr-2 h-4 w-4" />
-                  Mon tableau de bord
+                  Mon espace
                 </Link>
               </Button>
             </>

@@ -11,6 +11,9 @@ export function buildResumeUrl(stepId?: string, simulationId?: string, returnTab
   return `/wizard?${params}`
 }
 
+/** A new simulation, with the year of the declaration already chosen when it is known */
+export const buildNewUrl = (taxYear?: number) => `/wizard?new=true${taxYear ? `&annee=${taxYear}` : ""}`
+
 /** The list of simulations, at one year */
 export const buildSimulationsUrl = (taxYear: number) => `/dashboard/simulations?annee=${taxYear}`
 
@@ -25,7 +28,7 @@ export function buildFolderUrl(simulationId: string, tab?: FolderTab): string {
   return `/dashboard/simulations/${encodeURIComponent(simulationId)}${tab ? `?tab=${tab}` : ""}`
 }
 
-const IMPORT_ORIGINS = ["documents", "folder", "folderDocuments"] as const
+const IMPORT_ORIGINS = ["dashboard", "documents", "folder", "folderDocuments"] as const
 /** The page that opened the import, to go back to. Without it, that is the questionnaire. */
 export type ImportOrigin = (typeof IMPORT_ORIGINS)[number]
 export const readImportOrigin = (value: unknown) => IMPORT_ORIGINS.find((origin) => origin === value)

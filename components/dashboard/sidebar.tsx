@@ -25,7 +25,7 @@ const NAV_GROUPS = [
   {
     title: "Mes impôts",
     items: [
-      { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+      { label: "Mon espace", href: "/dashboard", icon: LayoutDashboard },
       { label: "Mes simulations", href: SIMULATIONS, icon: FolderOpen },
       { label: "Optimisation fiscale", href: "/dashboard/optimisation", icon: Calculator },
       { label: "Documents", href: "/dashboard/documents", icon: FileText },

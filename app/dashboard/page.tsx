@@ -1,261 +1,168 @@
 "use client"
 
-import {
-  TrendingUp,
-  CheckCircle2,
-  FileText,
-  ArrowRight,
-  Plus,
-  Zap,
-} from "lucide-react"
+import { useState } from "react"
 import Link from "next/link"
-import { Button } from "@/components/ui/button"
-import { useAuth } from "@/lib/auth-context"
-import { useTaxResult } from "@/lib/use-tax-result"
-import { getChecklist, getNeededDocuments } from "@/lib/dashboard-items"
-import { getSavings } from "@/lib/optimisations"
-import { buildFolderUrl, buildResumeUrl } from "@/lib/resume-url"
-import { useCurrentSimulation } from "@/lib/use-current-simulation"
-import { useWizard } from "@/lib/wizard-store"
-import { formatDeclarationYear } from "@/lib/format-declaration-year"
-import { formatMoney } from "@/lib/formatMoney"
-import { DocumentStatus } from "@/components/documents/document-status"
-import { UnsavedSimulationBanner } from "@/components/unsaved-simulation-banner"
+import { useRouter } from "next/navigation"
+import { ArrowRight } from "lucide-react"
+import { DeclarationCard, DeclarationSteps } from "@/components/dashboard/declaration-card"
 import { DashboardHeader } from "@/components/dashboard/header"
+import { MyAdvantages } from "@/components/dashboard/my-advantages"
+import { MyDeclarations } from "@/components/dashboard/my-declarations"
+import { MyDocuments } from "@/components/dashboard/my-documents"
+import { TodoList } from "@/components/dashboard/todo-list"
+import { CertificateDialog } from "@/components/documents/certificate-dialog"
+import { Button } from "@/components/ui/button"
+import { UnsavedSimulationBanner } from "@/components/unsaved-simulation-banner"
+import { useAuth } from "@/lib/auth-context"
+import { changeSimulation } from "@/lib/change-simulation"
+import { getNeededDocuments } from "@/lib/dashboard-items"
+import { getNextStep } from "@/lib/next-step"
+import { getIncompleteItems, getSavings } from "@/lib/optimisations"
+import { buildImportUrl, buildResumeUrl } from "@/lib/resume-url"
+import type { Simulation } from "@/lib/supabase/types"
+import { useCurrentSimulation } from "@/lib/use-current-simulation"
+import { useDocuments, type UserDocuments } from "@/lib/use-documents"
+import { useFilingProgress } from "@/lib/use-filing-progress"
+import { useTaxResult } from "@/lib/use-tax-result"
+import { withDefaultAnswers } from "@/lib/wizard/answers"
 
-export default function DashboardPage() {
-  const { profile } = useAuth()
-  const { state } = useWizard()
-  const hasWizardData = state.completedStepIds.length > 0
-  const {
-    simulation: latestSimulation,
-    count: simulationCount,
-    loading: isLoadingSimulation,
-    failed,
-  } = useCurrentSimulation()
+/** For an account without any declaration: the two ways to start */
+const FirstDeclaration = () => (
+  <section className="rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
+    <div className="flex flex-col gap-7 lg:flex-row lg:items-center lg:justify-between">
+      <div className="max-w-md">
+        <h2 className="font-[family-name:var(--font-heading)] text-2xl font-bold text-card-foreground">
+          Commencez votre déclaration
+        </h2>
+        <p className="mt-2 text-card-foreground">
+          Ajoutez le PDF de votre déclaration MyMinfin. Magifin lit les montants, vous les vérifiez. C&apos;est gratuit.
+        </p>
+      </div>
+      <div className="flex flex-col gap-2 lg:w-80">
+        <Button size="lg" asChild>
+          <Link href="/import?from=dashboard">
+            Ajouter ma déclaration
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+        </Button>
+        <Button variant="outline" size="lg" asChild>
+          <Link href="/wizard?new=true">Répondre aux questions sans PDF</Link>
+        </Button>
+      </div>
+    </div>
+    <DeclarationSteps position={0} statuses={["À commencer", "Ensuite", "Ensuite", "Par vous, à la fin"]} />
+  </section>
+)
 
-  // Determine what to show: latest saved simulation or wizard data
-  const hasData = latestSimulation || hasWizardData
-  // Always calculated with the current rules, also for a simulation saved earlier
-  const { result: taxResult, report } = useTaxResult(
-    isLoadingSimulation
-      ? null
-      : (latestSimulation?.wizard_answers ?? (hasWizardData ? state.answers : null)),
-  )
-  const balance = taxResult?.refundOrBalance
+interface CurrentDeclarationProps {
+  simulation: Simulation
+  tax: ReturnType<typeof useTaxResult>
+  files: UserDocuments
+  onAddDocument: () => void
+}
 
-  const simulationId = latestSimulation?.id
-  const activeAnswers =
-    latestSimulation?.wizard_answers ?? (hasWizardData && !isLoadingSimulation ? state.answers : null)
-  const documents = activeAnswers ? getNeededDocuments(activeAnswers) : []
-  const checklist = activeAnswers
-    ? getChecklist(activeAnswers)
-    : { items: [{ label: "Répondre au questionnaire fiscal", done: false }], open: [] }
-  const optimisationCount = getSavings(taxResult).length + (report?.opportunities.length ?? 0)
-  const nextActions = [
-    ...checklist.open.slice(0, 2).map((item) => ({
-      title: item.label,
-      description: item.reason,
-      href: buildResumeUrl(item.stepId, simulationId),
-    })),
-    !activeAnswers
-      ? {
-          title: "Commencer votre simulation",
-          description: "Répondez au questionnaire pour voir votre estimation.",
-          href: "/wizard?new=true",
-        }
-      : {
-          title: "Voir vos optimisations",
-          description: "Les avantages déjà comptés et ceux que vous pouvez encore utiliser.",
-          href: simulationId ? `/dashboard/optimisation?simulationId=${simulationId}` : "/dashboard/optimisation",
-        },
-  ]
-
-  const greeting = profile?.first_name ? `Bonjour, ${profile.first_name}` : "Bonjour"
+/** Everything about the declaration opened or changed last */
+function CurrentDeclaration({ simulation, tax, files, onAddDocument }: CurrentDeclarationProps) {
+  const { id, name, tax_year: taxYear, wizard_answers: saved } = simulation
+  const { mapping, result, report } = tax
+  const { progress, change, error, retry } = useFilingProgress(id, saved.filing)
+  const answers = withDefaultAnswers(saved)
+  const canSavePension = report?.opportunities.some((item) => item.id === "pension")
 
   return (
-    <div>
-      <UnsavedSimulationBanner />
-
-      <DashboardHeader
-        title={greeting}
-        description="Voici un aperçu de votre optimisation fiscale."
+    <div className="flex flex-col gap-6">
+      <DeclarationCard
+        {...{ id, name, taxYear }}
+        balance={result?.refundOrBalance}
+        next={getNextStep({ id, taxYear, answers, mapping, report, progress })}
+        error={tax.error}
       />
+      {error && (
+        <p role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive">
+          {error}
+          <Button variant="outline" size="sm" onClick={() => void retry()}>
+            Réessayer
+          </Button>
+        </p>
+      )}
+      <div className="grid items-start gap-6 xl:grid-cols-2">
+        <TodoList
+          simulationId={id}
+          missing={getIncompleteItems(answers)}
+          hasForeignAccounts={progress.hasForeignAccounts}
+          onForeignAccounts={(hasForeignAccounts) => change({ hasForeignAccounts })}
+          pension={canSavePension && report ? report.summary.later : null}
+        />
+        <MyDocuments
+          simulationId={id}
+          answers={answers}
+          documents={getNeededDocuments(saved)}
+          files={files}
+          onAdd={onAddDocument}
+        />
+      </div>
+      {result && report && (
+        <MyAdvantages simulationId={id} taxYear={taxYear} savings={getSavings(result)} report={report} />
+      )}
+    </div>
+  )
+}
 
+/** "Mon espace": where the declaration stands, and the next thing to do */
+export default function DashboardPage() {
+  const router = useRouter()
+  const { profile } = useAuth()
+  const { simulation, loading, failed, update } = useCurrentSimulation()
+  // Always calculated with the current rules, also for a simulation saved earlier
+  const tax = useTaxResult(simulation?.wizard_answers ?? null)
+  const files = useDocuments()
+  const [isReaderOpen, setIsReaderOpen] = useState(false)
+
+  return (
+    <div className="mx-auto max-w-5xl">
+      <UnsavedSimulationBanner />
+      <DashboardHeader title={profile?.first_name ? `Bonjour, ${profile.first_name}` : "Bonjour"} hasMainButton />
+
+      {loading && (
+        <div role="status" aria-label="Chargement" className="flex justify-center py-20">
+          <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+        </div>
+      )}
       {failed && (
-        <p className="mb-6 rounded-lg border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive">
+        <p role="alert" className="mb-6 text-sm text-destructive">
           Vos simulations n&apos;ont pas pu être chargées. Rechargez la page pour réessayer.
         </p>
       )}
+      {!loading && !failed && (
+        <div className="flex flex-col gap-6">
+          {simulation ? (
+            <CurrentDeclaration
+              // New answers come with their own progress
+              key={`${simulation.id} ${simulation.updated_at}`}
+              simulation={simulation}
+              tax={tax}
+              files={files}
+              onAddDocument={() => setIsReaderOpen(true)}
+            />
+          ) : (
+            <FirstDeclaration />
+          )}
+          {simulation && <MyDeclarations unlockedYears={tax.report?.unlockedYears ?? []} />}
+        </div>
+      )}
 
-      {/* Estimated gain card */}
-      <div className="mb-8 rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
-        <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <div className="mb-1 flex items-center gap-2 text-sm text-muted-foreground">
-              <TrendingUp className="h-4 w-4 text-accent" />
-              {balance !== undefined && balance < 0 ? "Montant estimé à payer" : "Remboursement estimé"}
-            </div>
-            <div className="flex items-baseline gap-2">
-              <span className="font-[family-name:var(--font-heading)] text-4xl font-bold text-amount sm:text-5xl">
-                {balance !== undefined ? formatMoney(Math.abs(balance)) : "---"}
-              </span>
-            </div>
-            <p className="mt-2 text-sm text-muted-foreground">
-              {latestSimulation
-                ? `${formatDeclarationYear(latestSimulation.tax_year - 1)}, modifiée le ${new Date(latestSimulation.updated_at).toLocaleDateString("fr-BE")}`
-                : hasWizardData
-                ? "Estimation basée sur votre profil actuel"
-                : "Complétez le questionnaire pour voir votre estimation"}
-            </p>
-          </div>
-          <div className="flex flex-col gap-2">
-            <Button asChild>
-              <Link href={latestSimulation ? buildResumeUrl(undefined, latestSimulation.id) : "/wizard?new=true"}>
-                {hasData ? "Mettre à jour" : "Commencer"}
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </Link>
-            </Button>
-            {latestSimulation && (
-              <Button variant="outline" asChild>
-                <Link href={buildFolderUrl(latestSimulation.id)}>Voir mes résultats</Link>
-              </Button>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Grid */}
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {/* Quick actions */}
-        <div className="rounded-2xl border border-border bg-card p-6 shadow-sm lg:col-span-1">
-          <h2 className="mb-4 font-[family-name:var(--font-heading)] font-bold text-card-foreground">
-            Actions rapides
-          </h2>
-          <div className="flex flex-col gap-2">
-            <Button asChild className="w-full">
-              <Link href="/wizard?new=true">
-                <Plus className="mr-2 h-4 w-4" />
-                Nouvelle simulation
-              </Link>
-            </Button>
-            <Button variant="outline" asChild className="w-full">
-              <Link href="/dashboard/simulations">
-                <FileText className="mr-2 h-4 w-4" />
-                Voir mes simulations
-              </Link>
-            </Button>
-          </div>
-        </div>
-
-        {/* Status overview */}
-        <div className="rounded-2xl border border-border bg-card p-6 shadow-sm lg:col-span-1">
-          <h2 className="mb-4 font-[family-name:var(--font-heading)] font-bold text-card-foreground">
-            Aperçu
-          </h2>
-          <div className="flex flex-col gap-3">
-            <div>
-              <p className="text-xs text-muted-foreground">Simulations</p>
-              <p className="text-2xl font-bold text-foreground">{simulationCount}</p>
-            </div>
-            {latestSimulation && (
-              <div>
-                <p className="text-xs text-muted-foreground">Dernière mise à jour</p>
-                <p className="text-sm font-medium text-foreground">
-                  {new Date(latestSimulation.updated_at).toLocaleDateString("fr-BE")}
-                </p>
-              </div>
-            )}
-            <div className="flex items-center gap-2 rounded-lg border border-accent/20 bg-accent/5 px-3 py-2">
-              <Zap className="h-4 w-4 text-accent" />
-              <div className="flex-1">
-                <p className="text-xs text-muted-foreground">Optimisations</p>
-                <p className="text-sm font-medium text-foreground">
-                  {activeAnswers ? `${optimisationCount} dans cette simulation` : "Aucune simulation"}
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-        {/* Checklist */}
-        <div className="rounded-2xl border border-border bg-card p-6 shadow-sm lg:col-span-1">
-          <h2 className="mb-4 font-[family-name:var(--font-heading)] font-bold text-card-foreground">
-            Checklist optimisation
-          </h2>
-          <ul className="flex flex-col gap-3">
-            {checklist.items.map((item) => (
-              <li key={item.label} className="flex items-start gap-2.5">
-                <CheckCircle2
-                  className={`mt-0.5 h-4 w-4 shrink-0 ${
-                    item.done ? "text-accent" : "text-muted-foreground/30"
-                  }`}
-                />
-                <span
-                  className={`text-sm ${
-                    item.done
-                      ? "text-muted-foreground line-through"
-                      : "text-card-foreground"
-                  }`}
-                >
-                  {item.label}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        {/* Document status */}
-        <div className="rounded-2xl border border-border bg-card p-6 shadow-sm lg:col-span-1">
-          <h2 className="mb-4 font-[family-name:var(--font-heading)] font-bold text-card-foreground">
-            Statut des documents
-          </h2>
-          <ul className="flex flex-col gap-3">
-            {documents.length === 0 && (
-              <li className="text-sm text-muted-foreground">
-                La liste dépend de vos réponses. Commencez une simulation pour la voir.
-              </li>
-            )}
-            {documents.map((doc) => (
-              <li key={doc.id}>
-                <p className="text-sm text-card-foreground">{doc.name}</p>
-                <DocumentStatus state={doc.state} className="mt-0.5 text-xs" />
-              </li>
-            ))}
-          </ul>
-          <Button variant="outline" size="sm" className="mt-4 w-full" asChild>
-            <Link href="/dashboard/documents">
-              <FileText className="mr-2 h-3.5 w-3.5" />
-              {"Voir les documents"}
-            </Link>
-          </Button>
-        </div>
-
-        {/* Next actions */}
-        <div className="rounded-2xl border border-border bg-card p-6 shadow-sm lg:col-span-1">
-          <h2 className="mb-4 font-[family-name:var(--font-heading)] font-bold text-card-foreground">
-            Prochaines actions
-          </h2>
-          <div className="flex flex-col gap-4">
-            {nextActions.map((action) => (
-              <Link
-                key={action.title}
-                href={action.href}
-                className="group flex items-start gap-3 rounded-lg border border-border p-3 transition-colors hover:border-primary/30 hover:bg-primary/5"
-              >
-                <div className="flex-1">
-                  <p className="text-sm font-medium text-card-foreground">
-                    {action.title}
-                  </p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    {action.description}
-                  </p>
-                </div>
-                <ArrowRight className="mt-1 h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-              </Link>
-            ))}
-          </div>
-        </div>
-      </div>
+      {simulation && isReaderOpen && (
+        <CertificateDialog
+          answers={withDefaultAnswers(simulation.wizard_answers)}
+          taxYear={simulation.tax_year}
+          simulationId={simulation.id}
+          importUrl={buildImportUrl(simulation.id, "dashboard")}
+          onClose={() => setIsReaderOpen(false)}
+          onApply={async (next) => update(await changeSimulation(simulation, next))}
+          onOpenStep={(stepId) => router.push(buildResumeUrl(stepId, simulation.id))}
+          files={files}
+        />
+      )}
     </div>
   )
 }
