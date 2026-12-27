@@ -6,7 +6,7 @@ import Link from "next/link"
 import { ArrowRight, Edit3 } from "lucide-react"
 import { AnswerList } from "@/components/results/answer-list"
 import { AnswerLinks, EditAnswers } from "@/components/results/edit-answers"
-import { PartnerButton } from "@/components/results/partner-button"
+import { RequestButton } from "@/components/insurance/request-button"
 import { PensionExample } from "@/components/results/pension-example"
 import { ResultAmount } from "@/components/results/result-amount"
 import { SaveConflict } from "@/components/results/save-conflict"
@@ -222,7 +222,8 @@ export function ResultsContent() {
             </div>
           </Fold>
         </section>
-        {!pensionExample && (
+        {/* These contracts have to start before the age of 65 */}
+        {!pensionExample && answers.status !== "Retraite" && !answers.bothAged66 && (
           <section className="flex flex-col items-start gap-4 rounded-2xl border border-border bg-card p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between">
             <div className="max-w-md">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -235,7 +236,7 @@ export function ResultsContent() {
                 Assurances Maron, partenaire de Magifin, vous présente les produits.
               </p>
             </div>
-            <PartnerButton source="first_result" />
+            <RequestButton product="long_term" isVisitor />
           </section>
         )}
       </>

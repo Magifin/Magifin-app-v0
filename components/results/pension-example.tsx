@@ -1,8 +1,9 @@
 "use client"
 
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { PiggyBank } from "lucide-react"
-import { PartnerButton } from "@/components/results/partner-button"
+import { Pills } from "@/components/insurance/pills"
+import { RequestButton } from "@/components/insurance/request-button"
 import { PartnerTag } from "@/components/results/tag"
 import { IconCircle } from "@/components/ui/icon-circle"
 import type { PensionExample as Example } from "@/lib/fiscal/belgium/report-types"
@@ -15,7 +16,14 @@ const TAX_AT_60_URL =
 /** On the result of a visitor, starting with the highest amount */
 export function PensionExample({ example }: { example: Example }) {
   const [index, setIndex] = useState(example.options.length - 1)
-  return <PensionCard example={example} index={index} onChange={setIndex} source="first_result" />
+  return (
+    <PensionCard
+      example={example}
+      index={index}
+      onChange={setIndex}
+      action={<RequestButton product="pension" amount={example.options[index].perPerson} isVisitor />}
+    />
+  )
 }
 
 interface PensionCardProps {
@@ -23,14 +31,12 @@ interface PensionCardProps {
   /** The amount that is chosen, among the options of the example */
   index: number
   onChange: (index: number) => void
-  /** The page it is on, for the button of the partner */
-  source: string
-  /** The request is the main button of the page */
-  isMain?: boolean
+  /** The button to ask for an offer */
+  action?: ReactNode
 }
 
 /** What pension savings would change for this household. The amounts come from the tax engine. */
-export function PensionCard({ example, index, onChange, source, isMain }: PensionCardProps) {
+export function PensionCard({ example, index, onChange, action }: PensionCardProps) {
   const { options, payBefore, filingYear, people, isTopUp } = example
   const { paid, gain } = options[index]
   const cost = paid - gain
@@ -55,35 +61,21 @@ export function PensionCard({ example, index, onChange, source, isMain }: Pensio
       </div>
 
       {options.length > 1 && (
-        <fieldset className="mt-6">
-          <legend className="text-sm font-semibold text-card-foreground">
-            Combien mettre de côté en {payBefore}
-            {isTopUp && ", au total"}
-            {people > 1 && ", par personne"} ?
-          </legend>
-          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {options.map(({ perPerson }, i) => (
-              <label
-                key={perPerson}
-                className={cn(
-                  "cursor-pointer rounded-lg border px-3 py-2.5 text-center text-sm font-semibold transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary",
-                  i === index
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-border text-foreground hover:border-primary/40",
-                )}
-              >
-                <input
-                  type="radio"
-                  name="pension-amount"
-                  className="sr-only"
-                  checked={i === index}
-                  onChange={() => onChange(i)}
-                />
-                {formatMoney(perPerson)}
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        <div className="mt-6">
+          <Pills
+            legend={
+              <>
+                Combien mettre de côté en {payBefore}
+                {isTopUp && ", au total"}
+                {people > 1 && ", par personne"} ?
+              </>
+            }
+            name="pension-amount"
+            options={options.map(({ perPerson }, i) => ({ value: i, label: formatMoney(perPerson) }))}
+            value={index}
+            onChange={onChange}
+          />
+        </div>
       )}
 
       <div aria-live="polite" className="mt-6">
@@ -123,7 +115,7 @@ export function PensionCard({ example, index, onChange, source, isMain }: Pensio
         est retenue à 60 ans.
       </p>
       <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <PartnerButton source={source} isMain={isMain} />
+        {action}
         <p className="text-xs text-muted-foreground">Assurances Maron, partenaire de Magifin</p>
       </div>
     </section>

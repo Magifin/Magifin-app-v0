@@ -1,7 +1,8 @@
 import Link from "next/link"
-import { ArrowRight, ShieldCheck, TrendingUp, Lock, FileText, ExternalLink } from "lucide-react"
+import { ArrowRight, ShieldCheck, TrendingUp, Lock, FileText } from "lucide-react"
 import { AccountDropdown } from "@/components/account-dropdown"
 import { Button } from "@/components/ui/button"
+import { INSURANCE_URL } from "@/lib/offers"
 
 const recommendations = [
   {
@@ -12,17 +13,15 @@ const recommendations = [
     cta: "Voir mes optimisations",
     href: "/dashboard/optimisation",
     disabled: false,
-    external: false,
   },
   {
     icon: ShieldCheck,
     category: "Assurance",
     title: "Protection financière",
-    text: "Certaines assurances peuvent améliorer votre protection et votre fiscalite.",
+    text: "Certaines assurances peuvent améliorer votre protection et votre fiscalité.",
     cta: "Analyser mes assurances",
-    href: "https://www.assurances-maron.be/devis-epargne-pension?utm_source=magifin&utm_medium=welcome&utm_campaign=insurance",
+    href: INSURANCE_URL,
     disabled: false,
-    external: true,
   },
   {
     icon: TrendingUp,
@@ -32,7 +31,6 @@ const recommendations = [
     cta: "Construire mon plan",
     href: "#",
     disabled: true,
-    external: false,
   },
 ]
 
@@ -124,17 +122,6 @@ export default function WelcomePage() {
                   <span className="inline-flex h-9 items-center justify-center rounded-md bg-muted px-4 text-xs font-medium text-muted-foreground">
                     {rec.cta}
                   </span>
-                ) : rec.external ? (
-                  <Button size="sm" variant="outline" className="w-full" asChild>
-                    <a
-                      href={rec.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {rec.cta}
-                      <ExternalLink className="ml-2 h-3.5 w-3.5" />
-                    </a>
-                  </Button>
                 ) : (
                   <Button size="sm" variant="outline" className="w-full" asChild>
                     <Link href={rec.href}>

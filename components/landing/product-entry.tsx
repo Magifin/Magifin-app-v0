@@ -1,6 +1,5 @@
 import Link from "next/link"
 import { ArrowRight, Calculator, PiggyBank, ShieldCheck } from "lucide-react"
-import { PartnerButton } from "@/components/results/partner-button"
 import { Button } from "@/components/ui/button"
 import { IconCircle } from "@/components/ui/icon-circle"
 
@@ -22,7 +21,14 @@ const PRODUCTS = [
     icon: ShieldCheck,
     title: "Assurances",
     text: "Une épargne-pension peut réduire votre impôt. Notre partenaire Assurances Maron vous conseille et vous fait une offre.",
-    action: <PartnerButton source="home" />,
+    action: (
+      <Button variant="outline" asChild>
+        <Link href="/wizard?new=true">
+          Voir ce que je gagne
+          <ArrowRight className="ml-1 h-4 w-4" />
+        </Link>
+      </Button>
+    ),
   },
   {
     icon: PiggyBank,

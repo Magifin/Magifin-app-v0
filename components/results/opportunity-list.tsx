@@ -2,12 +2,13 @@ import Link from "next/link"
 import { ArrowRight, Lock, PiggyBank } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Fold } from "@/components/ui/fold"
+import { RequestButton } from "@/components/insurance/request-button"
 import { AdvantageSection } from "@/components/results/advantage-section"
-import { PartnerButton } from "@/components/results/partner-button"
 import { PartnerTag } from "@/components/results/tag"
 import { UnlockCard } from "@/components/results/unlock-card"
 import { getAdvantageGroups } from "@/lib/advantage-groups"
 import type { Opportunity, TaxReport } from "@/lib/fiscal/belgium/report-types"
+import { isInsuranceProduct } from "@/lib/insurance-request"
 import { buildResumeUrl } from "@/lib/resume-url"
 
 interface ItemProps {
@@ -52,7 +53,7 @@ function OpenItem({ item, simulationId, isExample }: ItemProps) {
             </Link>
           </Button>
         )}
-        {item.isPartner && <PartnerButton source={item.id} />}
+        {isInsuranceProduct(item.id) && <RequestButton product={item.id} />}
       </div>
     </Fold>
   )
@@ -81,6 +82,7 @@ export function OpportunityList({ report, taxYear, simulationId }: OpportunityLi
   const isFree = level === "free"
   const now = opportunities.filter((item) => item.when === "now")
   const later = opportunities.filter((item) => item.when === "later")
+  const partnerProduct = later.map((item) => item.id).find(isInsuranceProduct)
 
   return (
     <div className="space-y-6">
@@ -142,7 +144,7 @@ export function OpportunityList({ report, taxYear, simulationId }: OpportunityLi
             )}
             </ul>
           </AdvantageSection>
-          {later.some((item) => item.isPartner) && (
+          {partnerProduct && (
             <div className="flex flex-col items-start gap-5 rounded-2xl border border-border bg-card p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-start gap-4">
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent/15 text-primary">
@@ -158,7 +160,7 @@ export function OpportunityList({ report, taxYear, simulationId }: OpportunityLi
                   </p>
                 </div>
               </div>
-              <PartnerButton source={isFree ? "folder_free" : "folder_paid"} isMain />
+              <RequestButton product={partnerProduct} isMain />
             </div>
           )}
         </div>
