@@ -1,3 +1,4 @@
+import { FOREIGN_ACCOUNTS } from "@/lib/filing-progress"
 import { FILING_GUIDE_YEARS } from "@/lib/fiscal/tax-year"
 import type { WizardAnswers } from "@/lib/wizard/answers"
 import { hasLegalPartner, isCouple } from "@/lib/wizard/answers"
@@ -480,44 +481,54 @@ function manualParts(input: HouseholdInput, isApproximate: boolean): ManualPart[
   const any = (test: (p: PersonInput) => unknown) => input.people.some(test)
   const parts: (ManualPart | false)[] = [
     isApproximate && {
+      id: "approximateSalary",
       text: "Votre salaire vient d'une tranche, pas de votre fiche 281.10. Corrigez-le dans le questionnaire avant de recopier.",
     },
     any((p) => p.foreignSalary?.neighbour || p.foreignSalary?.other || p.unsupportedIncome?.foreignIncome) && {
+      id: "foreignIncome",
       text: "Vos revenus de l'étranger : cadre IV, rubrique O, ou le cadre du type de revenu.",
     },
     any((p) => p.unsupportedIncome?.investmentIncome) && {
+      id: "investmentIncome",
       text: "Vos autres revenus de placements : partie 1, page 8, cadre VII.",
       part: 1,
       page: 8,
     },
     any((p) => p.unsupportedIncome?.oldHousingLoan) && {
+      id: "oldHousingLoan",
       text: "Votre prêt : partie 1, pages 9 et 10, cadre IX.",
       part: 1,
       page: 9,
     },
     any((p) => p.oldHomeLoan || p.otherHomeLoan) && {
+      id: "loanCertificate",
       text: "Pour ce prêt, l'attestation 281.61 dit quelle partie du capital compte. Comparez-la avec les montants ci-dessus.",
     },
     any((p) => p.housingCheque || p.housingBonus || p.oldHomeLoan || p.longTermSavings) && {
+      id: "insuranceContract",
       text: "Si vous avez une assurance liée au prêt ou une assurance-vie, ajoutez le numéro du contrat et le nom de l'assureur dans le cadre IX.",
     },
     any((p) => p.businessLoanRecent || p.businessLoanOlder) && {
+      id: "businessLoan",
       text: "Vos prêts Coup de pouce : le solde au 1er janvier et au 31 décembre, partie 1, page 12, cadre XI.",
       part: 1,
       page: 12,
     },
     any((p) => p.starter) && {
+      id: "starter",
       text: `La date de début de votre activité : partie 2, page 21, cadre XXII, code ${printed(1552)}.`,
       part: 2,
       page: 21,
     },
     any((p) => p.businessProfit || p.professionIncome || p.directorPay) && {
+      id: "business",
       text: "Votre profession et votre numéro d'entreprise : partie 2, page 15, cadre XIV.",
       part: 2,
       page: 15,
     },
     {
-      text: "Vos comptes ou assurances-vie à l'étranger, si vous en avez : partie 1, page 12, cadre XIII.",
+      id: FOREIGN_ACCOUNTS,
+      text: "Vos comptes et assurances-vie à l'étranger : partie 1, page 12, cadre XIII.",
       part: 1,
       page: 12,
     },

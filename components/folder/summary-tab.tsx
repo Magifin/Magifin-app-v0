@@ -3,6 +3,7 @@ import { AdvantageOverview } from "@/components/results/advantage-overview"
 import { ResultAmount } from "@/components/results/result-amount"
 import { UnlockCard } from "@/components/results/unlock-card"
 import { Button } from "@/components/ui/button"
+import { countLines, type FilingProgress } from "@/lib/filing-progress"
 import type { NeededDocument } from "@/lib/dashboard-items"
 import type { WizardMapping } from "@/lib/fiscal/belgium/household/from-wizard"
 import type { TaxReport } from "@/lib/fiscal/belgium/report-types"
@@ -19,6 +20,7 @@ interface SummaryTabProps {
   report: TaxReport
   mapping: WizardMapping | null
   documents: NeededDocument[]
+  progress: FilingProgress
   simulationId: string
   onOpenTab: (tab: FolderTab) => void
 }
@@ -31,13 +33,14 @@ export function SummaryTab({
   report,
   mapping,
   documents,
+  progress,
   simulationId,
   onOpenTab,
 }: SummaryTabProps) {
   const { guide, level } = report
   const toCheck = report.summary.now.count
   const toComplete = documents.filter((doc) => !doc.filledIn).length
-  const lineCount = guide.status === "ready" ? guide.sections.flatMap((section) => section.lines).length : 0
+  const lines = countLines(guide, progress)
 
   const steps: { label: string; status: string; tab?: FolderTab; isLocked?: boolean }[] = [
     {
@@ -53,13 +56,16 @@ export function SummaryTab({
     {
       label: "Remplir ma déclaration",
       status:
-        guide.status === "ready"
-          ? `${plural(lineCount, "ligne")} à recopier`
-          : guide.status === "locked"
-            ? `${plural(guide.lineCount, "ligne prête", "lignes prêtes")}, à débloquer`
-            : "Pas encore disponible pour cette année",
+        guide.status === "unavailable"
+          ? "Pas encore disponible pour cette année"
+          : !progress.isChecked
+            ? `Relisez vos réponses, puis ${plural(lines.total, "ligne")} à recopier`
+            : guide.status === "locked"
+              ? `${plural(lines.total, "ligne prête", "lignes prêtes")}, à débloquer`
+              : `${lines.done} sur ${plural(lines.total, "ligne recopiée", "lignes recopiées")}`,
       tab: "remplir",
-      isLocked: guide.status === "locked",
+      // Reading the answers again is free
+      isLocked: guide.status === "locked" && progress.isChecked,
     },
     { label: "L'envoyer dans MyMinfin", status: "En dernier, par vous" },
   ]

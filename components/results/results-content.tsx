@@ -122,8 +122,9 @@ export function ResultsContent() {
   const openFolder = useCallback(async () => {
     setSaveError(null)
     try {
-      const { editingSimulationId: id } = wizardStore.getSnapshot()
-      router.replace(buildFolderUrl(id && !wizardStore.hasUnsavedChanges() ? id : await saveDraft()))
+      const { editingSimulationId: id, returnTab } = wizardStore.getSnapshot()
+      const folderId = id && !wizardStore.hasUnsavedChanges() ? id : await saveDraft()
+      router.replace(buildFolderUrl(folderId, returnTab ?? undefined))
     } catch (e) {
       setSaveError(e as Error)
     }

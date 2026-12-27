@@ -44,7 +44,7 @@ import {
 } from "@/lib/wizard-store"
 import { useAuth } from "@/lib/auth-context"
 import { hasIncome, mapWizardAnswers } from "@/lib/fiscal/belgium/household/from-wizard"
-import { buildFolderUrl, buildImportUrl } from "@/lib/resume-url"
+import { buildFolderUrl, buildImportUrl, readFolderTab } from "@/lib/resume-url"
 import { nextOpenStepId } from "@/lib/wizard/import"
 import { peopleOf } from "@/lib/wizard/people"
 import { needsDirectorStatus } from "@/lib/wizard/person-fields"
@@ -60,7 +60,9 @@ function WizardContent() {
   const { state, setAnswer, goToStep, markStepComplete, resetWizard, setCompletedStepIds } = useWizard()
   const { user: authUser, profile, isLoading: authLoading } = useAuth()
   const keyboardHeight = useKeyboardHeight()
-  const { answers, completedStepIds, editingSimulationId } = state
+  const { answers, completedStepIds, editingSimulationId, returnTab } = state
+  // Someone who came to correct one answer goes back to the list they were reading
+  const resultsLabel = returnTab === "remplir" ? "Revenir à ma relecture" : "Voir mes résultats"
 
   const availableSteps = getAvailableSteps(answers)
   // A question can disappear after another answer changes, for example in a saved draft
@@ -107,6 +109,7 @@ function WizardContent() {
         wizardStore.editSimulation(
           { id: simulationId, savedAt: updated_at, answers: { ...saved, taxYear: saved.taxYear ?? tax_year } },
           stepId,
+          readFolderTab(searchParams.get("retour")),
         )
       } else if (searchParams.get("new") === "true") {
         resetWizard()
@@ -470,7 +473,7 @@ function WizardContent() {
       {authUser ? (
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 pt-6 sm:px-6 lg:pt-8">
           <Link
-            href={editingSimulationId ? buildFolderUrl(editingSimulationId) : "/dashboard/simulations"}
+            href={editingSimulationId ? buildFolderUrl(editingSimulationId, returnTab ?? undefined) : "/dashboard/simulations"}
             className="flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="h-4 w-4 shrink-0" />
@@ -579,11 +582,11 @@ function WizardContent() {
               disabled={!canViewResults}
             >
               <Eye className="mr-2 h-4 w-4" />
-              Voir mes résultats
+              {resultsLabel}
             </Button>
           )}
           <Button onClick={handleNext} disabled={!canProceed()}>
-            {isLastStep ? "Voir mes résultats" : "Suivant"}
+            {isLastStep ? resultsLabel : "Suivant"}
           </Button>
         </div>
       </div>

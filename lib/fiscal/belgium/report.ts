@@ -1,3 +1,4 @@
+import { FOREIGN_ACCOUNTS } from "@/lib/filing-progress"
 import { isFromDocument } from "@/lib/optimisations"
 import type { WizardAnswers } from "@/lib/wizard/answers"
 import type { RuleBook } from "./household/rule-book"
@@ -95,7 +96,12 @@ export function buildTaxAnswer({
     ? { status: "unavailable" }
     : level === "paid"
       ? full
-      : { status: "locked", lineCount: sum(full.sections.map((section) => section.lines.length)) }
+      : {
+          status: "locked",
+          lineCount:
+            sum(full.sections.map((section) => section.lines.length)) +
+            full.manual.filter(({ id }) => id !== FOREIGN_ACCOUNTS).length,
+        }
   return {
     result: resultForLevel(result, level),
     report: {

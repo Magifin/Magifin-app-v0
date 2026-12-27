@@ -1,3 +1,4 @@
+import type { FilingProgress } from "@/lib/filing-progress"
 import type { WizardAnswers } from "@/lib/wizard-store"
 import type { TaxResult } from "@/lib/fiscal/belgium/types"
 
@@ -20,7 +21,7 @@ export interface Simulation {
   tax_year: number
   name: string
   description: string | null
-  wizard_answers: WizardAnswers
+  wizard_answers: WizardAnswers & { filing?: FilingProgress }
   tax_result: TaxResult
   /** Not used any more: the advantages come from the tax result */
   optimisations: unknown

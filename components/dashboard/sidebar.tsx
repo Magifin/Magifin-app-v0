@@ -162,7 +162,7 @@ export function DashboardSidebar() {
       </Link>
 
       {/* Navigation */}
-      <nav className="flex flex-1 flex-col gap-6 overflow-y-auto px-3 py-3">
+      <nav className="flex flex-1 flex-col gap-6 overflow-y-auto px-3 py-3 [scrollbar-color:oklch(1_0_0/0.3)_transparent] [scrollbar-width:thin]">
         {NAV_GROUPS.map(({ title, items }) => (
           <div key={title} className="flex flex-col gap-1">
             <p className="px-3 pb-1 text-xs font-medium text-sidebar-foreground/85">{title}</p>
