@@ -216,6 +216,13 @@ export function getNeededDocuments(saved: WizardAnswers): NeededDocument[] {
   }))
 }
 
+/** Links a kept copy to a paper that Magifin can't read. The amounts stay as they are. */
+export function linkPaper(answers: WizardAnswers, paperId: string, fileId: string): WizardAnswers {
+  const files: Record<string, string[] | undefined> = answers.keptDocuments
+  const others = files[paperId]?.filter((id) => id !== fileId) ?? []
+  return { ...answers, keptDocuments: { ...files, [paperId]: [...others, fileId] } }
+}
+
 export interface Proof {
   id: string
   name: string

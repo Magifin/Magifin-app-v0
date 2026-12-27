@@ -104,7 +104,7 @@ export function getNextStep({ id, taxYear, answers, mapping, report, progress }:
     return {
       position: 2,
       text: `Il reste ${left} ${left > 1 ? "lignes" : "ligne"} à recopier dans MyMinfin.`,
-      label: done > 0 ? "Continuer à recopier" : "Recopier les montants",
+      label: "Finaliser ma déclaration",
       href: buildFolderUrl(id, "remplir"),
       statuses: [...before, LAST],
     }

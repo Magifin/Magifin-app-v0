@@ -16,7 +16,7 @@ interface YearList {
 }
 
 /** Every declaration year, with the simulations made for it */
-export function MyDeclarations({ unlockedYears }: { unlockedYears: number[] }) {
+export function MySimulations({ unlockedYears }: { unlockedYears: number[] }) {
   const [lists, setLists] = useState<Record<number, YearList>>({})
   const [failed, setFailed] = useState(false)
 
@@ -36,10 +36,17 @@ export function MyDeclarations({ unlockedYears }: { unlockedYears: number[] }) {
   }, [])
 
   return (
-    <SpaceCard title="Mes déclarations">
+    <SpaceCard
+      title="Mes simulations"
+      footer={
+        <Button variant="outline" className="w-full" asChild>
+          <Link href="/dashboard/simulations">Voir toutes mes simulations</Link>
+        </Button>
+      }
+    >
       {failed && (
         <p role="alert" className="mb-4 text-sm text-destructive">
-          Vos déclarations n&apos;ont pas pu être chargées. Rechargez la page pour réessayer.
+          Vos simulations n&apos;ont pas pu être chargées. Rechargez la page pour réessayer.
         </p>
       )}
       <ul className="flex flex-col gap-5">

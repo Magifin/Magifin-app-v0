@@ -11,11 +11,12 @@ interface PdfDropzoneProps {
   onFile: (file: File) => void
   /** Also accepts a photo. On a phone, the camera is then one of the choices. */
   withPhotos?: boolean
+  busyText?: string
   className?: string
 }
 
 /** One document, dropped or chosen */
-export function PdfDropzone({ label, isReading, onFile, withPhotos = false, className }: PdfDropzoneProps) {
+export function PdfDropzone({ label, isReading, onFile, withPhotos = false, busyText, className }: PdfDropzoneProps) {
   const input = useRef<HTMLInputElement>(null)
   const [isOver, setIsOver] = useState(false)
   const choose = (file: File | undefined) => {
@@ -46,7 +47,7 @@ export function PdfDropzone({ label, isReading, onFile, withPhotos = false, clas
         <FileUp className="h-8 w-8 text-primary" />
       )}
       <p className="font-medium text-foreground" aria-live="polite">
-        {isReading ? "Lecture de votre document…" : withPhotos ? "Déposez votre PDF ou votre photo ici" : "Déposez votre PDF ici"}
+        {isReading ? (busyText ?? "Lecture de votre document…") : withPhotos ? "Déposez votre PDF ou votre photo ici" : "Déposez votre PDF ici"}
       </p>
       <Button onClick={() => input.current?.click()} disabled={isReading}>
         Choisir un fichier

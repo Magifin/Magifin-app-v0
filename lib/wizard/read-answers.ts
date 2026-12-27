@@ -10,7 +10,7 @@ import {
   VOUCHERS_FIELD,
   type PersonDetails,
 } from "@/lib/wizard/person-fields"
-import { defaultAnswers, WIZARD_STEPS, type WizardAnswers } from "@/lib/wizard/answers"
+import { defaultAnswers, PAPER_IDS, WIZARD_STEPS, type WizardAnswers } from "@/lib/wizard/answers"
 import { CERTIFICATE_IDS } from "@/lib/wizard/certificate"
 
 const DOCUMENT_ID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i
@@ -101,7 +101,7 @@ export function readAnswers(value: unknown): WizardAnswers | null {
     if (key === "keptDocuments") {
       if (!isObject(answer)) return null
       const kept: WizardAnswers["keptDocuments"] = {}
-      for (const id of ["taxReturn", ...CERTIFICATE_IDS] as const) {
+      for (const id of ["taxReturn", ...CERTIFICATE_IDS, ...PAPER_IDS] as const) {
         const files = answer[id]
         if (!Array.isArray(files)) continue
         const ids = files.filter((file) => typeof file === "string" && DOCUMENT_ID.test(file)).slice(-MAX_KEPT_DOCUMENTS)

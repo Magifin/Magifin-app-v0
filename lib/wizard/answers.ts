@@ -32,6 +32,24 @@ export type YesNo = "Oui" | "Non" | null
 
 export type MortgageBorrowers = "both" | "you" | "partner" | null
 
+/** Papers that Magifin keeps, but can't read */
+export const PAPER_IDS = [
+  "accounts",
+  "contributions",
+  "advancePayments",
+  "childcare",
+  "vouchers",
+  "mortgage",
+  "loanInsurance",
+  "dividends",
+  "longTermSavings",
+  "aleCheques",
+  "donations",
+  "roof",
+] as const
+
+export type PaperId = (typeof PAPER_IDS)[number]
+
 export interface WizardAnswers {
   taxYear: number | null
   region: Region
@@ -99,8 +117,8 @@ export interface WizardAnswers {
   documentSteps: string[]
   /** Income or saving of each tax certificate that Magifin read, such as "salary" */
   readCertificates: string[]
-  /** Files in the user's documents, by what they are: the tax return, or the income or saving of a certificate */
-  keptDocuments: Partial<Record<"taxReturn" | PersonFieldId, string[]>>
+  /** Files in the user's documents, by what they are: the tax return, the income or saving of a certificate, or another paper */
+  keptDocuments: Partial<Record<"taxReturn" | PersonFieldId | PaperId, string[]>>
 }
 
 /** Married or legal cohabitants */

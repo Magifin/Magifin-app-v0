@@ -7,6 +7,7 @@ import { ArrowLeft, ClipboardList, FileSearch, FileText, FileUp, Folder, Landmar
 import { AdvantageHints } from "@/components/documents/advantage-hints"
 import { CertificateDialog } from "@/components/documents/certificate-dialog"
 import { DocumentStatus } from "@/components/documents/document-status"
+import { KeepPaper } from "@/components/documents/keep-paper"
 import { OpenFiles, PaperName, isWithoutFile, stateWithFile } from "@/components/documents/open-files"
 import { MyFiles } from "@/components/documents/my-files"
 import { DashboardHeader } from "@/components/dashboard/header"
@@ -116,7 +117,7 @@ export default function DocumentsPage() {
         </PaperName>
       }
       text={doc.category}
-      isAdded={["certificate", "return"].includes(stateOf(doc))}
+      isAdded={["certificate", "return", "kept"].includes(stateOf(doc))}
     >
       <DocumentStatus state={stateOf(doc)} />
       <div className="flex flex-wrap gap-2">
@@ -130,6 +131,16 @@ export default function DocumentsPage() {
           >
             {stateOf(doc) === "certificate" ? "Ajouter une autre fiche" : "Ajouter la fiche"}
           </Button>
+        )}
+        {simulation && (
+          <KeepPaper
+            paper={doc}
+            files={files}
+            taxYear={simulation.tax_year}
+            simulationId={simulation.id}
+            onChange={change}
+            variant="outline"
+          />
         )}
         {doc.state === "missing" && (
           <Button variant="outline" size="sm" asChild>

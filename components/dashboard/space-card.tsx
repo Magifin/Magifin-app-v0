@@ -1,17 +1,18 @@
 import type { ReactNode } from "react"
-import { cn } from "@/lib/utils"
 
 interface SpaceCardProps {
   title: string
-  className?: string
+  /** Buttons at the bottom, on one line with those of the block next to it */
+  footer?: ReactNode
   children: ReactNode
 }
 
-/** One block of the page "Mon espace" */
-export const SpaceCard = ({ title, className, children }: SpaceCardProps) => (
-  <section className={cn("rounded-2xl border border-border bg-card p-6 shadow-sm", className)}>
+/** One block of the page "Mon espace". It is as high as the block next to it. */
+export const SpaceCard = ({ title, footer, children }: SpaceCardProps) => (
+  <section className="flex h-full flex-col rounded-2xl border border-border bg-card p-6 shadow-sm">
     <h2 className="mb-5 font-[family-name:var(--font-heading)] text-lg font-bold text-card-foreground">{title}</h2>
     {children}
+    {footer && <div className="mt-auto flex flex-wrap gap-2 pt-6">{footer}</div>}
   </section>
 )
 

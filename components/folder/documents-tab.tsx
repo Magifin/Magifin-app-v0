@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation"
 import { ArrowRight } from "lucide-react"
 import { CertificateDialog } from "@/components/documents/certificate-dialog"
 import { DocumentStatus } from "@/components/documents/document-status"
+import { KeepPaper } from "@/components/documents/keep-paper"
 import { OpenFiles, PaperName, isWithoutFile, stateWithFile } from "@/components/documents/open-files"
 import { Button } from "@/components/ui/button"
 import type { NeededDocument } from "@/lib/dashboard-items"
@@ -117,6 +118,12 @@ export function DocumentsTab({ answers, documents, simulationId, onChangeAnswers
                     Ajouter la fiche
                   </Button>
                 )}
+                <KeepPaper
+                  paper={doc}
+                  {...{ files, taxYear, simulationId }}
+                  onChange={onChangeAnswers}
+                  variant="outline"
+                />
                 {doc.state === "missing" && (
                   <Button variant="outline" size="sm" asChild>
                     <Link href={buildResumeUrl(doc.stepId, simulationId)} aria-label={`Saisir le montant : ${doc.name}`}>

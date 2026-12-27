@@ -72,10 +72,10 @@ describe("the next step of a declaration", () => {
 
   it("follows the lines that were copied", () => {
     const copied = lines.map(lineKey)
-    expect(next(ready, { isChecked: true })).toMatchObject({ position: 2, label: "Recopier les montants" })
+    expect(next(ready, { isChecked: true })).toMatchObject({ position: 2, label: "Finaliser ma déclaration" })
     expect(next(ready, { isChecked: true, copied: copied.slice(1) })).toMatchObject({
       position: 2,
-      label: "Continuer à recopier",
+      label: "Finaliser ma déclaration",
       text: "Il reste 1 ligne à recopier dans MyMinfin.",
     })
     expect(next(ready, { isChecked: true, copied })).toMatchObject({ position: 3, label: "Ouvrir MyMinfin" })

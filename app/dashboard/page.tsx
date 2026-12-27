@@ -7,8 +7,8 @@ import { ArrowRight } from "lucide-react"
 import { DeclarationCard, DeclarationSteps } from "@/components/dashboard/declaration-card"
 import { DashboardHeader } from "@/components/dashboard/header"
 import { MyAdvantages } from "@/components/dashboard/my-advantages"
-import { MyDeclarations } from "@/components/dashboard/my-declarations"
 import { MyDocuments } from "@/components/dashboard/my-documents"
+import { MySimulations } from "@/components/dashboard/my-simulations"
 import { TodoList } from "@/components/dashboard/todo-list"
 import { CertificateDialog } from "@/components/documents/certificate-dialog"
 import { Button } from "@/components/ui/button"
@@ -24,7 +24,7 @@ import { useCurrentSimulation } from "@/lib/use-current-simulation"
 import { useDocuments, type UserDocuments } from "@/lib/use-documents"
 import { useFilingProgress } from "@/lib/use-filing-progress"
 import { useTaxResult } from "@/lib/use-tax-result"
-import { withDefaultAnswers } from "@/lib/wizard/answers"
+import { withDefaultAnswers, type ChangeAnswers } from "@/lib/wizard/answers"
 
 /** For an account without any declaration: the two ways to start */
 const FirstDeclaration = () => (
@@ -59,10 +59,11 @@ interface CurrentDeclarationProps {
   tax: ReturnType<typeof useTaxResult>
   files: UserDocuments
   onAddDocument: () => void
+  onChange: ChangeAnswers
 }
 
 /** Everything about the declaration opened or changed last */
-function CurrentDeclaration({ simulation, tax, files, onAddDocument }: CurrentDeclarationProps) {
+function CurrentDeclaration({ simulation, tax, files, onAddDocument, onChange }: CurrentDeclarationProps) {
   const { id, name, tax_year: taxYear, wizard_answers: saved } = simulation
   const { mapping, result, report } = tax
   const { progress, change, error, retry } = useFilingProgress(id, saved.filing)
@@ -85,7 +86,7 @@ function CurrentDeclaration({ simulation, tax, files, onAddDocument }: CurrentDe
           </Button>
         </p>
       )}
-      <div className="grid items-start gap-6 xl:grid-cols-2">
+      <div className="grid gap-6 xl:grid-cols-2">
         <TodoList
           simulationId={id}
           missing={getIncompleteItems(answers)}
@@ -93,17 +94,23 @@ function CurrentDeclaration({ simulation, tax, files, onAddDocument }: CurrentDe
           onForeignAccounts={(hasForeignAccounts) => change({ hasForeignAccounts })}
           pension={canSavePension && report ? report.summary.later : null}
         />
+        <MyAdvantages
+          simulationId={id}
+          taxYear={taxYear}
+          savings={getSavings(result)}
+          report={result && report}
+        />
         <MyDocuments
           simulationId={id}
+          taxYear={taxYear}
           answers={answers}
           documents={getNeededDocuments(saved)}
           files={files}
           onAdd={onAddDocument}
+          onChange={onChange}
         />
+        <MySimulations unlockedYears={report?.unlockedYears ?? []} />
       </div>
-      {result && report && (
-        <MyAdvantages simulationId={id} taxYear={taxYear} savings={getSavings(result)} report={report} />
-      )}
     </div>
   )
 }
@@ -117,6 +124,10 @@ export default function DashboardPage() {
   const tax = useTaxResult(simulation?.wizard_answers ?? null)
   const files = useDocuments()
   const [isReaderOpen, setIsReaderOpen] = useState(false)
+
+  const change: ChangeAnswers = async (next) => {
+    if (simulation) update(await changeSimulation(simulation, next))
+  }
 
   return (
     <div className="mx-auto max-w-5xl">
@@ -143,11 +154,11 @@ export default function DashboardPage() {
               tax={tax}
               files={files}
               onAddDocument={() => setIsReaderOpen(true)}
+              onChange={change}
             />
           ) : (
             <FirstDeclaration />
           )}
-          {simulation && <MyDeclarations unlockedYears={tax.report?.unlockedYears ?? []} />}
         </div>
       )}
 
@@ -158,7 +169,7 @@ export default function DashboardPage() {
           simulationId={simulation.id}
           importUrl={buildImportUrl(simulation.id, "dashboard")}
           onClose={() => setIsReaderOpen(false)}
-          onApply={async (next) => update(await changeSimulation(simulation, next))}
+          onApply={change}
           onOpenStep={(stepId) => router.push(buildResumeUrl(stepId, simulation.id))}
           files={files}
         />
