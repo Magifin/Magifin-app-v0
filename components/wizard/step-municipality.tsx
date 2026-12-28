@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Check } from "lucide-react"
+import { Check, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   Command,
@@ -34,7 +34,7 @@ const percent = (rate: number) =>
 export function StepMunicipality({ taxYear, value, suggested, onChange }: StepMunicipalityProps) {
   const [municipalities, setMunicipalities] = useState<Municipality[] | null>(null)
   const [failed, setFailed] = useState(false)
-  const [listOpen, setListOpen] = useState(value === null)
+  const [listOpen, setListOpen] = useState(value === null && suggested.length === 0)
   const [search, setSearch] = useState("")
   const year = taxYear ?? getDefaultTaxYear()
 
@@ -106,6 +106,16 @@ export function StepMunicipality({ taxYear, value, suggested, onChange }: StepMu
         <p className="mt-6 text-sm text-destructive">
           La liste des communes n&apos;a pas pu être chargée. Rechargez la page pour réessayer.
         </p>
+      ) : !listOpen && inDocument.length > 0 ? (
+        // Closed, so that the municipality of the document is the first thing to look at
+        <button
+          type="button"
+          onClick={() => setListOpen(true)}
+          className="mt-6 flex h-11 w-full cursor-text items-center gap-2 rounded-xl border border-border bg-card px-3 text-left text-sm text-muted-foreground transition-colors hover:border-primary/40 focus-visible:outline-2 focus-visible:outline-primary"
+        >
+          <Search className="h-4 w-4 shrink-0" aria-hidden />
+          Code postal, commune ou village
+        </button>
       ) : listOpen || (municipalities && !selected) ? (
         <Command
           className="mt-6 h-auto rounded-xl border border-border"

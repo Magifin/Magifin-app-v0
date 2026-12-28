@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { ArrowRight, Edit3 } from "lucide-react"
 import { AnswerList } from "@/components/results/answer-list"
-import { AnswerLinks, EditAnswers } from "@/components/results/edit-answers"
+import { EditAnswers } from "@/components/results/edit-answers"
 import { RequestButton } from "@/components/insurance/request-button"
 import { PensionExample } from "@/components/results/pension-example"
 import { ResultAmount } from "@/components/results/result-amount"
@@ -213,13 +213,8 @@ export function ResultsContent() {
               </p>
             </div>
           </Fold>
-          <Fold title="Voir toutes les réponses utilisées">
+          <Fold title="Voir et modifier mes réponses">
             <AnswerList answers={answers} />
-          </Fold>
-          <Fold title="Modifier mes réponses">
-            <div className="pb-6">
-              <AnswerLinks answers={answers} />
-            </div>
           </Fold>
         </section>
         {/* These contracts have to start before the age of 65 */}

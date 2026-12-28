@@ -77,6 +77,18 @@ describe("the address in a tax return", () => {
     expect(readAnswers(answers)).toEqual(answers)
   })
 
+  it("is settled once the person confirmed it with the rest of the document", () => {
+    const { answers, openSteps } = confirmImport(imported, 2026, [], [], null, HERVE)
+    expect(answers).toMatchObject({ municipality: HERVE, documentMunicipalities: [] })
+    expect(openSteps).not.toContain("municipality")
+  })
+
+  it("is asked again, without the suggestion, when the person says it is wrong", () => {
+    const { answers, openSteps } = confirmImport(imported, 2026, [], ["municipality"], null, HERVE)
+    expect(answers).toMatchObject({ municipality: null, documentMunicipalities: [] })
+    expect(openSteps).toContain("municipality")
+  })
+
   it("does not question a municipality that was already chosen", () => {
     const answers = withDefaultAnswers({ taxYear: 2026, region: "Wallonie", municipality: LIEGE })
     const started = { answers, answeredSteps: ["municipality"], isSaved: false }

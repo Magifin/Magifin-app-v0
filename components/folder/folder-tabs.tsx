@@ -63,7 +63,7 @@ export function FolderTabs({
     avantages: <AdvantagesTab {...{ answers, result, report, simulationId }} />,
     documents: <DocumentsTab {...{ answers, documents, simulationId, onChangeAnswers }} onOpenTab={openTab} />,
     remplir: <FilingTab {...{ answers, result, report, simulationId, filing, onChangeAnswers }} />,
-    calcul: <CalculationTab answers={answers} result={result} report={report} />,
+    calcul: <CalculationTab simulationId={simulationId} answers={answers} result={result} report={report} />,
   }
 
   return (

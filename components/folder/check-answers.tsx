@@ -9,25 +9,9 @@ import type { AmountEdit, EditAmount } from "@/lib/answer-edit"
 import { reviewAnswers, type ReviewRow } from "@/lib/answer-review"
 import { formatCents } from "@/lib/formatMoney"
 import { buildResumeUrl } from "@/lib/resume-url"
+import { useMunicipalityName } from "@/lib/use-municipality-name"
 import { isCouple, type WizardAnswers } from "@/lib/wizard-store"
 import { cn } from "@/lib/utils"
-
-/** The answers only hold the code of the municipality */
-function useMunicipalityName({ municipality, taxYear }: WizardAnswers): string | undefined {
-  const [name, setName] = useState<string>()
-  useEffect(() => {
-    if (!municipality || !taxYear) return
-    const controller = new AbortController()
-    fetch(`/api/tax/municipalities?year=${taxYear}`, { signal: controller.signal })
-      .then((res) => res.json())
-      .then((data: { municipalities?: { ins_code: string; name: string }[] }) =>
-        setName(data.municipalities?.find(({ ins_code }) => ins_code === municipality)?.name),
-      )
-      .catch(() => {}) // The rest of the list is still useful
-    return () => controller.abort()
-  }, [municipality, taxYear])
-  return name
-}
 
 const COLUMNS = "grid-cols-[minmax(0,1fr)_4.75rem_4.75rem_2.75rem] sm:grid-cols-[minmax(0,1fr)_9rem_9rem_2.75rem]"
 
@@ -243,7 +227,7 @@ export function CheckAnswers({
   onEditAmount,
   onConfirm,
 }: CheckAnswersProps) {
-  const topics = reviewAnswers(answers, useMunicipalityName(answers))
+  const topics = reviewAnswers(answers, useMunicipalityName(answers.municipality, answers.taxYear))
   const [savedRow, setSavedRow] = useState<string | null>(null)
   const balanceLabel = balance < 0 ? "montant estimé à payer" : "remboursement estimé"
   const headingClass = "font-[family-name:var(--font-heading)] text-lg font-bold text-foreground"
