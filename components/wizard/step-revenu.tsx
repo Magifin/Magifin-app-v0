@@ -23,6 +23,8 @@ interface StepRevenuProps {
   noIncome: NoIncomeProps | null
   /** Self-employed as the main status: the salary is then an extra */
   isSelfEmployed: boolean
+  /** The pension itself was asked on the page before */
+  isPensioner: boolean
   isCouple: boolean
   alsoSelfEmployed: boolean
   onAlsoSelfEmployedChange: (value: boolean) => void
@@ -43,6 +45,7 @@ export function StepRevenu({
   people,
   noIncome,
   isSelfEmployed,
+  isPensioner,
   isCouple,
   alsoSelfEmployed,
   onAlsoSelfEmployedChange,
@@ -57,12 +60,15 @@ export function StepRevenu({
   return (
     <div>
       <StepHeading
+        hintTitle="Où trouver ces montants ?"
         hint="Prenez la fiche fiscale 281.10 de votre employeur. Vous y trouverez ces trois montants."
-        title="Votre salaire et les impôts déjà retenus"
+        title={isPensioner ? "L'impôt déjà retenu sur votre pension" : "Votre salaire et les impôts déjà retenus"}
         text={
           isSelfEmployed
-            ? "N'indiquez pas vos revenus d'indépendant ici. Pour une pension ou une allocation, remplissez seulement l'impôt déjà retenu : son montant vient à l'étape suivante."
-            : "Plus vos montants sont exacts, plus l'estimation est précise."
+            ? "N'indiquez pas vos revenus d'indépendant ici. Pour une pension ou une allocation, remplissez seulement l'impôt déjà retenu : son montant vient avec vos autres revenus."
+            : isPensioner
+              ? "Il est sur la fiche 281.11 de votre pension. Remplissez aussi le salaire si vous en avez encore eu un, sinon laissez-le vide."
+              : "Plus vos montants sont exacts, plus l'estimation est précise."
         }
         document={document}
       />
@@ -104,7 +110,7 @@ export function StepRevenu({
                 {isCouple ? "L'un de nous a une activité d'indépendant" : "J'ai aussi une activité d'indépendant"}
               </span>
               <span className="mt-0.5 block text-xs text-muted-foreground">
-                Même complémentaire. Les montants sont demandés à l&apos;étape suivante.
+                Même complémentaire. Les montants sont demandés à la page suivante.
               </span>
             </span>
           </label>

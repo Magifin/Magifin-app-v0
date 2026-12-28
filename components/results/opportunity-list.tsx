@@ -25,7 +25,7 @@ const ItemTitle = ({ item }: { item: Opportunity }) => (
 )
 
 function OpenItem({ item, simulationId, isExample }: ItemProps) {
-  const { gain, why, todo, proof, stepId } = item.details!
+  const { gain, why, conditions, todo, proof, stepId, topicId } = item.details!
   return (
     <Fold
       defaultOpen={isExample}
@@ -40,6 +40,9 @@ function OpenItem({ item, simulationId, isExample }: ItemProps) {
       <div className="max-w-2xl space-y-3 pb-5 text-sm leading-relaxed text-muted-foreground">
         <p>{why}</p>
         <p>
+          <strong className="text-card-foreground">Conditions :</strong> {conditions}
+        </p>
+        <p>
           <strong className="text-card-foreground">À faire :</strong> {todo}
         </p>
         <p>
@@ -47,7 +50,7 @@ function OpenItem({ item, simulationId, isExample }: ItemProps) {
         </p>
         {item.when === "now" && stepId && (
           <Button asChild>
-            <Link href={buildResumeUrl(stepId, simulationId)}>
+            <Link href={buildResumeUrl(stepId, simulationId, undefined, topicId)}>
               C&apos;est mon cas
               <ArrowRight className="ml-2 h-4 w-4" />
             </Link>

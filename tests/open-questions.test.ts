@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { defaultAnswers, type WizardAnswers } from "@/lib/wizard/answers"
-import { countBeforeResult, getFirstOpenStepId, getSkippedSteps } from "@/lib/wizard/open-questions"
+import { getFirstOpenStepId, getSkippedSteps } from "@/lib/wizard/open-questions"
+import { countBeforeResult } from "@/lib/wizard/pages"
 
 /** What a MyMinfin declaration fills in. The commune is not in it. */
 const imported: WizardAnswers = {
@@ -10,8 +11,9 @@ const imported: WizardAnswers = {
   status: "Salarie",
   householdSituation: "Isole",
   annualGrossIncome: 45000,
+  importedSteps: ["taxYear", "region", "status", "situation", "revenu"],
 }
-const completed = ["taxYear", "region", "status", "situation", "revenu"]
+const completed = imported.importedSteps
 
 describe("going straight to the result", () => {
   it("waits for the commune, then opens on the question itself", () => {
@@ -19,8 +21,18 @@ describe("going straight to the result", () => {
     expect(countBeforeResult({ ...imported, municipality: "63035" }, completed, "municipality")).toBe(0)
   })
 
-  it("does not count a required question nobody has opened", () => {
+  it("counts every page with a required question nobody has opened", () => {
     expect(countBeforeResult({ ...imported, municipality: "63035" }, ["taxYear", "region"], "municipality")).toBe(3)
+    // The commune is on the same page as the region
+    expect(countBeforeResult(imported, [], "taxYear")).toBe(4)
+  })
+
+  it("also counts the optional questions on the way, for someone who answers them one by one", () => {
+    const typed = { ...imported, municipality: "63035", importedSteps: [] }
+    expect(countBeforeResult(typed, ["taxYear", "region", "municipality", "status"], "status")).toBe(3)
+    expect(countBeforeResult(typed, ["taxYear", "region", "municipality", "status", "situation"], "children")).toBe(1)
+    // Never between someone and a result that is ready
+    expect(countBeforeResult(typed, [...completed, "municipality"], "revenu")).toBe(0)
   })
 })
 
@@ -39,6 +51,7 @@ describe("the questions that were skipped", () => {
 
   it("opens the first one again, before an amount that is missing in an answered question", () => {
     const answers: WizardAnswers = { ...imported, municipality: "63035", childcare: "Oui", children: 1 }
-    expect(getFirstOpenStepId(answers, [...completed, "municipality"])).toBe("otherIncome")
+    expect(getFirstOpenStepId(answers, [...completed, "municipality"])).toBe("children")
+    expect(getFirstOpenStepId(answers, [...completed, "municipality", "children"])).toBe("otherIncome")
   })
 })

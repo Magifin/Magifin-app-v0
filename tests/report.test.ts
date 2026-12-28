@@ -272,3 +272,16 @@ describe("the filing guide", () => {
     ])
   })
 })
+
+describe("the conditions of an advantage", () => {
+  const { report } = answerFor("paid", family)
+  it("are given for each one", () => {
+    expect(report.opportunities.length).toBeGreaterThan(3)
+    for (const { details } of report.opportunities) expect(details?.conditions).toBeTruthy()
+  })
+  it("name the minimum and the maximum of donations, and open their card", () => {
+    const donations = report.opportunities.find(({ id }) => id === "donations")?.details
+    expect(donations?.conditions).toMatch(/40 €.*10 %/)
+    expect(donations?.topicId).toBe("donations")
+  })
+})

@@ -28,6 +28,10 @@ const SAVINGS: Record<string, { title: string; reason: string }> = {
     title: "Autres personnes à charge",
     reason: "Une plus grande partie de vos revenus n'est pas imposée.",
   },
+  disability: {
+    title: "Handicap reconnu",
+    reason: "Une plus grande partie de vos revenus n'est pas imposée.",
+  },
   childcare: { title: "Frais de garde d'enfants", reason: "Réduction d'impôt sur les frais de garde." },
   housing: {
     title: "Prêt hypothécaire",
@@ -62,6 +66,7 @@ const SAVINGS: Record<string, { title: string; reason: string }> = {
 const SAVING_STEPS: Record<string, string> = {
   children: "children",
   dependants: "children",
+  disability: "situation",
   childcare: "childcare",
   housing: "mortgage",
   pensionSavings: "pension",

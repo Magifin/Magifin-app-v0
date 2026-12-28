@@ -2,20 +2,26 @@
 
 import { Minus, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { InfoTip } from "@/components/wizard/info-tip"
+import type { Explanation } from "@/lib/wizard/explanations"
 
 interface CounterProps {
   label: string
   help?: string
+  info?: Explanation
   value: number
   max?: number
   onChange: (value: number) => void
 }
 
-export function Counter({ label, help, value, max = 10, onChange }: CounterProps) {
+export function Counter({ label, help, info, value, max = 10, onChange }: CounterProps) {
   return (
     <div className="flex items-center justify-between gap-4 p-4">
       <div>
-        <p className="text-sm font-medium text-foreground">{label}</p>
+        <div className="flex items-center gap-1">
+          <p className="text-sm font-medium text-foreground">{label}</p>
+          {info && <InfoTip {...info} />}
+        </div>
         {help && <p className="text-xs text-muted-foreground">{help}</p>}
       </div>
       <div className="flex shrink-0 items-center gap-2">

@@ -88,7 +88,7 @@ describe("from the wizard to the tax engine", () => {
     expect(steps({ status: "Independant" })).not.toContain("revenu")
     const both = steps({ status: "Independant", alsoSalary: "Oui" })
     expect(both.indexOf("revenu")).toBe(both.indexOf("activity") + 1)
-    expect(both.indexOf("activity")).toBe(both.indexOf("situation") + 1)
+    expect(both.indexOf("activity")).toBe(both.indexOf("children") + 1)
     const employee = steps({ alsoSelfEmployed: true })
     expect(employee.indexOf("activity")).toBe(employee.indexOf("revenu") + 1)
   })
@@ -172,6 +172,14 @@ describe("result", () => {
     const { baseTax, estimatedTax, savings = [] } = result(family)
     expect(savings.map((s) => s.id)).toEqual(["children", "childcare", "pensionSavings", "donations"])
     expect(baseTax - savings.reduce((sum, s) => sum + s.amount, 0)).toBeCloseTo(estimatedTax, 6)
+  })
+  it("a recognised handicap has a line of its own, apart from the children", () => {
+    const savings = (changes: Partial<WizardAnswers>) => result(changes).savings ?? []
+    const amount = (changes: Partial<WizardAnswers>, id: string) => savings(changes).find((s) => s.id === id)?.amount
+    const handicap = amount({ children: 2, childrenDisabled: 1, you: { severeDisability: true } }, "disability")
+    expect(handicap).toBeGreaterThan(amount({ children: 2, childrenDisabled: 1 }, "disability")!)
+    expect(amount({ children: 2, childrenDisabled: 1 }, "children")).toBeCloseTo(amount({ children: 2 }, "children")!, 6)
+    expect(amount({ children: 2 }, "disability")).toBeUndefined()
   })
   it("the balance is what was withheld minus what is due", () => {
     const { taxesAlreadyPaid, estimatedTax, socialContribution = 0, refundOrBalance } = result(family)

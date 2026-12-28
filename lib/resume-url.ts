@@ -1,13 +1,15 @@
 /**
  * Opens the wizard at one question: of a saved simulation, or of the draft in this browser.
  * `returnTab` is the tab of the folder to come back to afterwards.
+ * `topicId` is the card to open, on a page with cards to choose from.
  * The answers themselves never go in the address, because addresses end up in history and logs.
  */
-export function buildResumeUrl(stepId?: string, simulationId?: string, returnTab?: FolderTab): string {
+export function buildResumeUrl(stepId?: string, simulationId?: string, returnTab?: FolderTab, topicId?: string): string {
   const params = new URLSearchParams()
   if (stepId) params.set("step", stepId)
   if (simulationId) params.set("simulationId", simulationId)
   if (returnTab) params.set("retour", returnTab)
+  if (topicId) params.set("carte", topicId)
   return `/wizard?${params}`
 }
 

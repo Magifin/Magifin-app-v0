@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { LEGAL_LINKS } from "@/lib/company"
+import { PUBLIC_INSURANCE_URL } from "@/lib/offers"
 
 export function Footer() {
   return (
@@ -33,7 +34,7 @@ export function Footer() {
                 <span className="text-sm text-muted-foreground">Finance personnelle (en préparation)</span>
               </li>
               <li>
-                <Link href="/#products" className="text-sm text-muted-foreground hover:text-foreground">
+                <Link href={PUBLIC_INSURANCE_URL} className="text-sm text-muted-foreground hover:text-foreground">
                   Assurances
                 </Link>
               </li>

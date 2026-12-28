@@ -13,10 +13,12 @@ interface ImportCardProps {
   href: string
   /** Text of a question that the document already answered, or null */
   filledText: string | null
+  /** One line of text, next to the questions */
+  isShort?: boolean
 }
 
-/** Offers, above each question, to fill in the questionnaire from a tax return: chosen or dropped right here */
-export function ImportCard({ href, filledText }: ImportCardProps) {
+/** Offers, next to each question, to fill in the questionnaire from a tax return: chosen or dropped right here */
+export function ImportCard({ href, filledText, isShort }: ImportCardProps) {
   const router = useRouter()
   const input = useRef<HTMLInputElement>(null)
   const [isOver, setIsOver] = useState(false)
@@ -40,12 +42,28 @@ export function ImportCard({ href, filledText }: ImportCardProps) {
         choose(e.dataTransfer.files[0])
       }}
       className={cn(
-        "mb-8 rounded-2xl border bg-card transition-colors",
-        isOver ? "border-primary" : "border-border",
-        filledText ? "px-4 py-3" : "p-5 shadow-sm",
+        "rounded-2xl border transition-colors",
+        isOver ? "border-primary" : isShort ? "border-transparent" : "border-border",
+        isShort ? "py-2 @4xl:px-6" : filledText ? "bg-card px-4 py-3" : "bg-card p-5 shadow-sm",
       )}
     >
-      {filledText ? (
+      {isShort ? (
+        <>
+          <p className="text-sm text-muted-foreground">Vous avez le PDF de MyMinfin ?</p>
+          <p className="mt-1 flex flex-wrap items-center gap-x-4 text-sm">
+            <button
+              type="button"
+              onClick={open}
+              className="min-h-8 cursor-pointer font-semibold text-primary underline-offset-4 hover:underline"
+            >
+              Remplir avec mon PDF
+            </button>
+            <Link href={href} className="text-muted-foreground underline underline-offset-4 hover:text-foreground">
+              Où le trouver ?
+            </Link>
+          </p>
+        </>
+      ) : filledText ? (
         <div className="flex items-center gap-3 text-sm">
           <CircleCheck className="h-5 w-5 shrink-0 text-accent" aria-hidden />
           <p className="flex-1 text-foreground">{filledText}</p>

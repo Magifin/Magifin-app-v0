@@ -31,12 +31,14 @@ interface PensionCardProps {
   /** The amount that is chosen, among the options of the example */
   index: number
   onChange: (index: number) => void
+  /** The general rule, not a calculation for this person */
+  isGeneral?: boolean
   /** The button to ask for an offer */
   action?: ReactNode
 }
 
-/** What pension savings would change for this household. The amounts come from the tax engine. */
-export function PensionCard({ example, index, onChange, action }: PensionCardProps) {
+/** What pension savings would change: for this household with the tax engine, or in general */
+export function PensionCard({ example, index, onChange, isGeneral, action }: PensionCardProps) {
   const { options, payBefore, filingYear, people, isTopUp } = example
   const { paid, gain } = options[index]
   const cost = paid - gain
@@ -56,7 +58,9 @@ export function PensionCard({ example, index, onChange, action }: PensionCardPro
             </h2>
             <PartnerTag />
           </div>
-          <p className="text-sm text-muted-foreground">Un avantage calculé pour vous, déclaration {filingYear}</p>
+          <p className="text-sm text-muted-foreground">
+            {isGeneral ? "La règle générale" : "Un avantage calculé pour vous"}, déclaration {filingYear}
+          </p>
         </div>
       </div>
 
@@ -103,6 +107,7 @@ export function PensionCard({ example, index, onChange, action }: PensionCardPro
       </div>
 
       <p className="mt-5 text-sm leading-relaxed text-muted-foreground">
+        {isGeneral && "Vous récupérez 30 % de ce que vous versez, si vous payez assez d'impôt. "}
         L&apos;argent reste à vous, bloqué pour votre pension. À verser avant le 31 décembre {payBefore}. En général, une{" "}
         <a
           href={TAX_AT_60_URL}

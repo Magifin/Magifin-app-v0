@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { INSURANCE_URL, PUBLIC_INSURANCE_URL } from '@/lib/offers'
 import { USER_DATABASE_KEY, USER_DATABASE_URL } from '@/lib/supabase/config'
 
 const DASHBOARD_CACHE_CONTROL = 'private, no-store'
@@ -68,10 +69,11 @@ export async function updateSession(request: NextRequest) {
     return redirectWithCookies(loginUrl, supabaseResponse)
   }
 
-  // Someone who is signed in starts in the personal space, not on the page for visitors
-  if (pathname === '/' && user) {
+  // Someone who is signed in goes to the personal space, not to the page for visitors
+  const signedInPath = { '/': '/dashboard', [PUBLIC_INSURANCE_URL]: INSURANCE_URL }[pathname]
+  if (signedInPath && user) {
     const dashboardUrl = request.nextUrl.clone()
-    dashboardUrl.pathname = '/dashboard'
+    dashboardUrl.pathname = signedInPath
     return redirectWithCookies(dashboardUrl, supabaseResponse)
   }
 

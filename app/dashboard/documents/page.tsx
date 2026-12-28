@@ -11,6 +11,7 @@ import { KeepPaper } from "@/components/documents/keep-paper"
 import { OpenFiles, PaperName, isWithoutFile, stateWithFile } from "@/components/documents/open-files"
 import { MyFiles } from "@/components/documents/my-files"
 import { BackLink } from "@/components/dashboard/back-link"
+import { UnsavedSimulationBanner } from "@/components/unsaved-simulation-banner"
 import { DashboardHeader } from "@/components/dashboard/header"
 import { Button } from "@/components/ui/button"
 import { changeSimulation } from "@/lib/change-simulation"
@@ -157,6 +158,7 @@ export default function DocumentsPage() {
 
   return (
     <div>
+      <UnsavedSimulationBanner />
       {simulation ? (
         <BackLink href={buildFolderUrl(simulation.id, "documents")}>{`Retour à « ${simulation.name} »`}</BackLink>
       ) : (

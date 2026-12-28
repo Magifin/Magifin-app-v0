@@ -34,3 +34,5 @@ export const SIGN_UP_URL = "/auth/sign-up?from=results"
 export const LOGIN_URL = "/auth/login?redirect=/results"
 /** The page about insurance in the personal space */
 export const INSURANCE_URL = "/dashboard/assurances"
+/** The same page for a visitor. Someone who is signed in is sent to the personal space. */
+export const PUBLIC_INSURANCE_URL = "/assurances"

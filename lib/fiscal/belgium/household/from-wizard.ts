@@ -221,7 +221,8 @@ export function mapWizardAnswers(answers: WizardAnswers): WizardMapping {
   })
 
   if (!hasIncome(answers) && !answers.noIncome) {
-    return incomplete(hasActivity(answers) ? "activity" : "revenu", "Indiquez vos revenus, ou confirmez que vous n'en avez pas eu.")
+    const stepId = hasActivity(answers) ? "activity" : answers.status === "Retraite" ? "otherIncome" : "revenu"
+    return incomplete(stepId, "Indiquez vos revenus, ou confirmez que vous n'en avez pas eu.")
   }
 
   const people = detailsOf(answers).map((d) => person(onlyWhatApplies(d)))

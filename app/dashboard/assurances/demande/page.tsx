@@ -8,6 +8,7 @@ import { RequestForm } from "@/components/insurance/request-form"
 import { useAuth } from "@/lib/auth-context"
 import { readChange, REQUEST_DETAILS_URL } from "@/lib/insurance-request"
 import { INSURANCE_URL } from "@/lib/offers"
+import { generalPensionExample } from "@/lib/pension-rule"
 import { useCurrentSimulation } from "@/lib/use-current-simulation"
 import { useInsuranceDraft } from "@/lib/use-insurance-draft"
 import { useInsuranceRequest } from "@/lib/use-insurance-request"
@@ -38,9 +39,11 @@ function Questions() {
   }
 
   const product = request?.product ?? (params.get("produit") === "long_term" ? "long_term" : "pension")
-  const example = product === "pension" ? (tax.report?.pensionExample ?? null) : null
-  const amounts = example?.options.map(({ perPerson }) => perPerson) ?? []
   const year = request?.year ?? tax.report?.summary.later.payBefore ?? new Date().getFullYear()
+  const isGeneral = !tax.report
+  const known = tax.report ? tax.report.pensionExample : generalPensionExample(year)
+  const example = product === "pension" ? known : null
+  const amounts = example?.options.map(({ perPerson }) => perPerson) ?? []
   const started = draft?.product === product && draft.year === year ? draft : null
   // Just chosen on the page before, or in the questions that were started
   const amount = [Number(params.get("montant")), started?.answers.amount].find((value) => amounts.includes(value ?? 0))
@@ -49,6 +52,7 @@ function Questions() {
       product={product}
       year={year}
       example={example}
+      isGeneral={isGeneral}
       amount={amount ?? amounts.at(-1) ?? null}
       name={[profile?.first_name, profile?.last_name].filter(Boolean).join(" ")}
       email={user.email ?? ""}

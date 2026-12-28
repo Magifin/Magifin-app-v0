@@ -1,102 +1,78 @@
 "use client"
 
-import { Check } from "lucide-react"
 import { cn } from "@/lib/utils"
-import type { WizardStep } from "@/lib/wizard-store"
+import type { WizardPage } from "@/lib/wizard/pages"
 
 interface WizardProgressProps {
-  steps: WizardStep[]
-  currentStepId: string
+  pages: WizardPage[]
+  /** Undefined on the page between the two groups */
+  currentPageId?: string
   completedStepIds: string[]
-  /** Every question can be opened, because there is a result already */
+  /** Every page can be opened, because there is a result already */
   isFree: boolean
-  onStepClick: (stepId: string) => void
+  onOpen: (stepId: string) => void
 }
 
-export function WizardProgress({
-  steps,
-  currentStepId,
-  completedStepIds,
-  isFree,
-  onStepClick,
-}: WizardProgressProps) {
-  const currentIndex = steps.findIndex((s) => s.id === currentStepId)
-  const progress = ((currentIndex + 1) / steps.length) * 100
-
-  const isStepClickable = (stepId: string) =>
-    isFree || completedStepIds.includes(stepId) || stepId === currentStepId
+/** The two groups of questions, with one bar for each page */
+export function WizardProgress({ pages, currentPageId, completedStepIds, isFree, onOpen }: WizardProgressProps) {
+  const isDone = (page: WizardPage) => page.stepIds.every((id) => completedStepIds.includes(id))
+  const groups = (["main", "secondary"] as const).map((group) => ({
+    group,
+    pages: pages.filter((page) => page.group === group),
+  }))
 
   return (
-    <div className="mx-auto mt-5 w-full max-w-6xl px-4 sm:px-6">
-      <div className="rounded-3xl border border-border bg-card px-5 py-5 shadow-sm">
-        {/* Progress bar */}
-        <div className="mb-4 h-1.5 w-full overflow-hidden rounded-full bg-muted">
-          <div
-            className="h-full rounded-full bg-primary transition-all duration-500 ease-out"
-            style={{ width: `${progress}%` }}
-          />
-        </div>
-
-        {/* Step labels - hidden on mobile, shown on desktop */}
-        <div className="hidden items-start sm:flex">
-          {steps.map((step, i) => {
-            const isCompleted = completedStepIds.includes(step.id)
-            const isCurrent = step.id === currentStepId
-            const clickable = isStepClickable(step.id)
-
-            return (
-              <button
-                key={step.id}
-                onClick={() => clickable && onStepClick(step.id)}
-                disabled={!clickable}
-                className={cn(
-                  "flex min-w-0 flex-1 flex-col items-center gap-1.5 rounded-md py-1 transition-colors",
-                  clickable
-                    ? "cursor-pointer hover:bg-muted/50"
-                    : "cursor-not-allowed opacity-60"
-                )}
-                title={step.title}
-              >
-                <div
-                  className={cn(
-                    "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-medium transition-colors",
-                    isCurrent && "ring-2 ring-primary ring-offset-2 ring-offset-card",
-                    isCompleted
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-muted text-muted-foreground"
-                  )}
-                >
-                  {isCompleted ? (
-                    <Check className="h-3 w-3" />
-                  ) : (
-                    i + 1
-                  )}
-                </div>
-                <span
-                  className={cn(
-                    "text-center leading-tight text-foreground",
-                    // Long questionnaires have less room for each name
-                    steps.length > 13 ? "text-[11px]" : "text-xs min-[1360px]:text-[13px]",
-                    isCurrent ? "font-bold text-primary" : "hidden font-medium lg:inline",
-                  )}
-                >
-                  {step.shortTitle}
-                </span>
-              </button>
-            )
-          })}
-        </div>
-
-        {/* Mobile: current step name + count */}
-        <div className="flex items-center justify-between sm:hidden">
-          <span className="text-sm font-medium text-foreground">
-            {steps[currentIndex]?.title || ""}
-          </span>
-          <span className="text-sm text-muted-foreground">
-            {currentIndex + 1} / {steps.length}
-          </span>
-        </div>
-      </div>
-    </div>
+    <nav aria-label="Étapes du questionnaire" className="flex items-end gap-4 sm:gap-8">
+      {groups.map(({ group, pages: ofGroup }) => {
+        const isCurrentGroup = ofGroup.some(({ id }) => id === currentPageId)
+        return (
+          <div key={group} className="min-w-0" style={{ flex: `${ofGroup.length} 1 0` }}>
+            <p className="text-xs sm:text-sm">
+              <strong className={cn("font-semibold", isCurrentGroup ? "text-foreground" : "text-muted-foreground")}>
+                {group === "main" ? "Questions principales" : "Questions secondaires"}
+              </strong>
+              <span className="ml-2 hidden text-muted-foreground lg:inline">
+                {group === "main" ? `${ofGroup.filter(isDone).length} sur ${ofGroup.length}` : "au choix"}
+              </span>
+            </p>
+            <ol className="mt-1 flex gap-1.5">
+              {ofGroup.map((page) => {
+                const isCurrent = page.id === currentPageId
+                const isOpen = isFree || isCurrent || page.stepIds.some((id) => completedStepIds.includes(id))
+                return (
+                  <li key={page.id} className="min-w-0 flex-1">
+                    <button
+                      type="button"
+                      aria-label={page.name}
+                      aria-current={isCurrent ? "step" : undefined}
+                      disabled={!isOpen}
+                      onClick={() => onOpen(page.stepIds[0])}
+                      className="group flex min-h-8 w-full cursor-pointer flex-col justify-center gap-2 rounded-sm text-left disabled:cursor-default"
+                    >
+                      <span
+                        aria-hidden
+                        className={cn(
+                          "block h-1.5 w-full rounded-full transition-colors",
+                          isDone(page) ? "bg-primary" : isCurrent ? "bg-possible" : "bg-border",
+                        )}
+                      />
+                      <span
+                        className={cn(
+                          "hidden text-[13px] leading-tight md:block",
+                          isCurrent ? "font-bold text-primary" : "text-foreground",
+                          isOpen ? "group-hover:underline" : "text-muted-foreground",
+                        )}
+                      >
+                        {page.name}
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ol>
+          </div>
+        )
+      })}
+    </nav>
   )
 }

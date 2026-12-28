@@ -17,6 +17,14 @@ const ADVANTAGES: { id: string; remove: (input: HouseholdInput) => HouseholdInpu
     id: "dependants",
     remove: (i) => ({ ...i, dependants66: 0, otherDependants: 0 }),
   },
+  {
+    id: "disability",
+    remove: (i) => ({
+      ...mapPeople(i, (p) => ({ ...p, severeDisability: false })),
+      children: i.children && { ...i.children, severeDisability: 0 },
+      sharedChildren: i.sharedChildren && { ...i.sharedChildren, severeDisability: 0 },
+    }),
+  },
   { id: "childcare", remove: (i) => ({ ...i, childcare: undefined }) },
   {
     id: "housing",
