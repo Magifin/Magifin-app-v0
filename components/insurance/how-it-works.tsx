@@ -1,30 +1,46 @@
 import { Check } from "lucide-react"
 import { cn } from "@/lib/utils"
 
+/** True for everyone who sees them, also a visitor who has not filled in anything yet */
 const STEPS = [
-  { title: "Vous choisissez un montant", text: "Vous voyez tout de suite l'impôt en moins." },
-  { title: "Vous répondez à 4 questions", text: "Sans engagement, avec votre compte gratuit." },
+  { title: "Vous choisissez un montant", text: "Magifin calcule pour vous l'impôt en moins." },
+  { title: "Vous répondez à 4 questions", text: "Cela ne prend qu'une minute." },
   { title: "Maron vous appelle", text: "Vous signez chez Maron seulement si l'offre vous convient." },
-  { title: "Votre impôt baisse", text: "Vous ajoutez l'attestation dans Magifin, l'avantage est compté." },
+  {
+    title: "Votre impôt baisse",
+    text: "En général, le montant versé est déjà dans votre déclaration MyMinfin. Magifin le lit pour vous.",
+  },
 ]
 
-/** From the choice of an amount to the lower tax. Only a step that is done is green. */
+/** From the choice of an amount to the lower tax. Only what is done is green, on the line and in the circles. */
 export const InsuranceSteps = ({ hasRequest }: { hasRequest?: boolean }) => (
-  <ol className="mt-5 grid gap-x-4 gap-y-6 sm:grid-cols-2 xl:grid-cols-4">
+  <ol className="mt-6 xl:grid xl:grid-cols-4">
     {STEPS.map(({ title, text }, i) => {
       const isDone = hasRequest && i < 2
+      const isLast = i === STEPS.length - 1
       return (
-        <li key={title} className="flex gap-3">
-          <span
-            className={cn(
-              "flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-sm font-semibold",
-              isDone ? "border-primary bg-primary text-primary-foreground" : "border-border text-card-foreground",
+        <li key={title} className="flex gap-3 xl:block">
+          <div className="flex flex-col items-center gap-2 xl:flex-row">
+            <span
+              className={cn(
+                "flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-sm font-semibold",
+                isDone ? "border-primary bg-primary text-primary-foreground" : "border-border text-card-foreground",
+              )}
+            >
+              {isDone ? <Check className="h-4 w-4" aria-label="Fait" /> : i + 1}
+            </span>
+            {!isLast && (
+              <span
+                aria-hidden
+                className={cn(
+                  "w-1 flex-1 rounded-full xl:mr-2 xl:h-1 xl:w-auto",
+                  isDone ? "bg-primary" : "bg-border",
+                )}
+              />
             )}
-          >
-            {isDone ? <Check className="h-4 w-4" aria-label="Fait" /> : i + 1}
-          </span>
-          <div>
-            <p className="pt-1.5 text-sm font-semibold text-card-foreground">{title}</p>
+          </div>
+          <div className={cn("xl:pr-6", !isLast && "pb-6 xl:pb-0")}>
+            <p className="pt-1.5 text-sm font-semibold text-card-foreground xl:pt-3">{title}</p>
             <p className="mt-1 text-sm text-muted-foreground">{text}</p>
           </div>
         </li>
