@@ -1,12 +1,12 @@
 import Link from "next/link"
-import { ArrowRight, Calculator, PiggyBank, ShieldCheck } from "lucide-react"
+import { ArrowRight } from "lucide-react"
+import { FinanceDrawing, InsuranceDrawing, TaxDrawing } from "@/components/landing/drawings"
 import { Button } from "@/components/ui/button"
-import { IconCircle } from "@/components/ui/icon-circle"
 import { PUBLIC_INSURANCE_URL } from "@/lib/offers"
 
 const PRODUCTS = [
   {
-    icon: Calculator,
+    Drawing: TaxDrawing,
     title: "Impôts",
     text: "Estimez votre impôt, trouvez les avantages à vérifier et complétez votre déclaration.",
     action: (
@@ -19,7 +19,7 @@ const PRODUCTS = [
     ),
   },
   {
-    icon: ShieldCheck,
+    Drawing: InsuranceDrawing,
     title: "Assurances",
     text: "Voyez combien une épargne-pension fait baisser votre impôt. Notre partenaire Assurances Maron vous conseille et vous fait une offre.",
     action: (
@@ -32,7 +32,7 @@ const PRODUCTS = [
     ),
   },
   {
-    icon: PiggyBank,
+    Drawing: FinanceDrawing,
     title: "Finances personnelles",
     text: "Votre budget, votre épargne et vos objectifs, avec vos impôts et vos assurances.",
     action: <p className="py-2 text-center text-sm font-medium text-muted-foreground">En préparation</p>,
@@ -42,16 +42,18 @@ const PRODUCTS = [
 export const ProductEntry = () => (
   <section id="products" className="scroll-mt-20 border-t border-border/50 bg-card px-6 py-20">
     <div className="mx-auto max-w-6xl">
-      <h2 className="font-[family-name:var(--font-heading)] text-3xl font-bold tracking-tight text-card-foreground sm:text-4xl">
+      <h2 className="text-center font-[family-name:var(--font-heading)] text-3xl font-bold tracking-tight text-card-foreground text-balance sm:text-4xl">
         Vos impôts, vos assurances et vos finances au même endroit
       </h2>
       <div className="mt-10 grid gap-6 md:grid-cols-3">
-        {PRODUCTS.map(({ icon, title, text, action }) => (
-          <section key={title} className="flex flex-col rounded-2xl border border-border bg-background p-6 shadow-sm">
-            <IconCircle icon={icon} tone="done" />
-            <h3 className="mt-5 text-lg font-semibold text-foreground">{title}</h3>
-            <p className="mt-2 mb-6 leading-relaxed text-muted-foreground">{text}</p>
-            <div className="mt-auto">{action}</div>
+        {PRODUCTS.map(({ Drawing, title, text, action }) => (
+          <section key={title} className="flex flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-sm">
+            <Drawing />
+            <div className="flex flex-1 flex-col p-6">
+              <h3 className="text-lg font-semibold text-foreground">{title}</h3>
+              <p className="mt-2 mb-6 leading-relaxed text-muted-foreground">{text}</p>
+              <div className="mt-auto">{action}</div>
+            </div>
           </section>
         ))}
       </div>
