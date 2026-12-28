@@ -51,7 +51,9 @@ export function ChooseDocument({ onRead, isSignedIn, isStarted, file }: ChooseDo
     setError(null)
     setIsReading(true)
     try {
-      onRead(await requestJson<ImportedAnswers>("/api/tax-form", "POST", await readTaxFormPdf(file)), file)
+      const { content, municipalities } = await readTaxFormPdf(file)
+      const imported = await requestJson<ImportedAnswers>("/api/tax-form", "POST", content)
+      onRead({ ...imported, municipalities }, file)
     } catch (e) {
       setError(e instanceof Error ? e.message : "Ce document n'a pas pu être lu.")
     } finally {

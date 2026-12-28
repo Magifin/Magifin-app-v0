@@ -41,6 +41,8 @@ export interface ImportedAnswers {
   notUsed: number[]
   /** How many values could not be read with certainty */
   unsure: number
+  /** INS codes found in the addresses, by the browser. Only a suggestion. */
+  municipalities?: string[]
 }
 
 /** A line of the screen "Is this correct?" */
@@ -170,6 +172,7 @@ export function confirmImport(
     return stepId === "taxYear" || imported.facts.some((fact) => fact.stepId === stepId) || ofStep.length > 0
   })
   answers.importedYear = imported.filingYear
+  answers.documentMunicipalities = answers.municipality ? [] : (imported.municipalities ?? [])
   answers.importedSteps = importedSteps
   answers.documentSteps = available.filter((stepId) =>
     lines.some((line) => line.stepId === stepId && line.value > 0 && line.current === line.value),

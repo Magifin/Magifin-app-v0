@@ -45,6 +45,10 @@ export default function TermsPage() {
                 Pour une année dont les règles ne sont pas encore toutes officielles, Magifin indique que
                 l&apos;estimation est provisoire.
               </p>
+              <p>
+                La liste des codes postaux et des villages vient des adresses officielles BeST Address du SPF BOSA (licence
+                CC BY 4.0), complétée par Magifin.
+              </p>
             </>
           ),
         },

@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/command"
 import { StepHeading } from "@/components/wizard/step-heading"
 import { getDefaultTaxYear } from "@/lib/fiscal/tax-year"
+import { searchMunicipalities } from "@/lib/postal-places"
 
 interface Municipality {
   ins_code: string
@@ -22,23 +23,19 @@ interface Municipality {
 interface StepMunicipalityProps {
   taxYear: number | null
   value: string | null
+  /** INS codes found in the tax return of the user */
+  suggested: string[]
   onChange: (value: string) => void
 }
 
 const percent = (rate: number) =>
   `${(rate * 100).toLocaleString("fr-BE", { maximumFractionDigits: 2 })} %`
 
-/** "Liege" must find "Liège" */
-const plain = (text: string) =>
-  text
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-
-export function StepMunicipality({ taxYear, value, onChange }: StepMunicipalityProps) {
+export function StepMunicipality({ taxYear, value, suggested, onChange }: StepMunicipalityProps) {
   const [municipalities, setMunicipalities] = useState<Municipality[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [listOpen, setListOpen] = useState(value === null)
+  const [search, setSearch] = useState("")
   const year = taxYear ?? getDefaultTaxYear()
 
   useEffect(() => {
@@ -57,6 +54,12 @@ export function StepMunicipality({ taxYear, value, onChange }: StepMunicipalityP
   }, [year])
 
   const selected = municipalities?.find((m) => m.ins_code === value)
+  const inDocument = value === null ? (municipalities ?? []).filter((m) => suggested.includes(m.ins_code)) : []
+  const choose = (municipality: Municipality) => {
+    onChange(municipality.ins_code)
+    setListOpen(false)
+    setSearch("")
+  }
 
   return (
     <div>
@@ -65,6 +68,24 @@ export function StepMunicipality({ taxYear, value, onChange }: StepMunicipalityP
         title="Dans quelle commune habitez-vous ?"
         text={`Choisissez la commune où vous étiez domicilié(e) le 1er janvier ${year}.`}
       />
+
+      {inDocument.length > 0 && (
+        <div className="mt-6 rounded-xl border border-border bg-card p-4">
+          <p className="text-sm font-semibold text-foreground">
+            {inDocument.length === 1
+              ? `Votre déclaration mentionne ${inDocument[0].name}. Y étiez-vous domicilié(e) le 1er janvier ${year} ?`
+              : `Votre déclaration mentionne ces communes. Où étiez-vous domicilié(e) le 1er janvier ${year} ?`}
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {inDocument.map((m) => (
+              <Button key={m.ins_code} size="sm" onClick={() => choose(m)}>
+                {inDocument.length === 1 ? `Oui, ${m.name}` : m.name}
+              </Button>
+            ))}
+            <p className="text-sm text-muted-foreground">Sinon, cherchez votre commune ci-dessous.</p>
+          </div>
+        </div>
+      )}
 
       {selected && (
         <div className="mt-6 flex items-center gap-3 rounded-xl border border-primary bg-primary/5 px-4 py-3">
@@ -88,27 +109,29 @@ export function StepMunicipality({ taxYear, value, onChange }: StepMunicipalityP
       ) : listOpen || (municipalities && !selected) ? (
         <Command
           className="mt-6 h-auto rounded-xl border border-border"
-          filter={(name, search) => {
-            const at = plain(name).indexOf(plain(search))
-            return at === 0 ? 1 : at > 0 ? 0.5 : 0
-          }}
+          shouldFilter={false}
         >
-          <CommandInput autoFocus placeholder="Cherchez votre commune" />
+          <CommandInput
+            autoFocus
+            placeholder="Code postal, commune ou village"
+            aria-label="Code postal, commune ou village"
+            value={search}
+            onValueChange={setSearch}
+          />
           <CommandList>
             <CommandEmpty>
-              {municipalities ? "Aucune commune trouvée." : "Chargement des communes…"}
+              {municipalities ? "Aucune commune wallonne trouvée." : "Chargement des communes…"}
             </CommandEmpty>
-            {municipalities?.map((m) => (
+            {searchMunicipalities(municipalities ?? [], search).map(({ municipality, detail }) => (
               <CommandItem
-                key={m.ins_code}
-                value={m.name}
-                onSelect={() => {
-                  onChange(m.ins_code)
-                  setListOpen(false)
-                }}
+                key={municipality.ins_code}
+                value={municipality.name}
+                onSelect={() => choose(municipality)}
+                className="rounded-lg px-3 py-2.5 data-[selected=true]:bg-primary/10 data-[selected=true]:text-foreground"
               >
-                <Check className={m.ins_code === value ? "opacity-100" : "opacity-0"} />
-                {m.name}
+                <Check className={municipality.ins_code === value ? "opacity-100" : "opacity-0"} />
+                <span className="shrink-0">{municipality.name}</span>
+                {detail && <span className="min-w-0 truncate text-muted-foreground">{detail}</span>}
               </CommandItem>
             ))}
           </CommandList>

@@ -55,6 +55,8 @@ export interface WizardAnswers {
   region: Region
   /** INS code of the municipality, for example "92094" */
   municipality: string | null
+  /** Municipalities in the addresses of the tax return, until the user has chosen one */
+  documentMunicipalities: string[]
   status: Status
   householdSituation: HouseholdSituation
   incomeBracket: IncomeBracket
@@ -253,6 +255,7 @@ export const defaultAnswers: WizardAnswers = {
   taxYear: null,
   region: null,
   municipality: null,
+  documentMunicipalities: [],
   status: null,
   householdSituation: null,
   incomeBracket: null,
