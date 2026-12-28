@@ -52,11 +52,11 @@ export const CheckDeclaration = () => (
         <p className="mt-4 text-lg leading-relaxed text-muted-foreground text-pretty">
           Trois points à regarder avant de l&apos;accepter&nbsp;:
         </p>
-        <ul className="mt-6 grid gap-4 sm:grid-cols-3">
+        <ul className="mt-6 grid grid-cols-3 gap-3 sm:gap-4">
           {TO_CHECK.map(({ icon, label }) => (
-            <li key={label} className="flex items-center gap-3 sm:flex-col sm:items-start">
+            <li key={label} className="flex flex-col items-center gap-3 rounded-2xl border border-border bg-background px-2 py-5 text-center">
               <IconCircle icon={icon} tone="done" />
-              <span className="font-medium text-card-foreground">{label}</span>
+              <span className="text-sm font-medium text-card-foreground text-balance sm:text-base">{label}</span>
             </li>
           ))}
         </ul>

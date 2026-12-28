@@ -59,6 +59,21 @@ describe("reading the codes", () => {
   })
 })
 
+describe("a recognised handicap", () => {
+  it("is ticked for the person, the partner and the children", () => {
+    const { answers: both } = accept([1002, "X"], [1028, "X"], [2028, "X"], [1030, "2"], [1031, "1"])
+    expect(both.you.severeDisability).toBe(true)
+    expect(both.partner.severeDisability).toBe(true)
+    expect(both.childrenDisabled).toBe(1)
+  })
+
+  it("is only ticked for the one who has it", () => {
+    const { answers: partner } = accept([1002, "X"], [2028, "X"])
+    expect(partner.you.severeDisability).toBeFalsy()
+    expect(partner.partner.severeDisability).toBe(true)
+  })
+})
+
 describe("finding the values on the page", () => {
   const at = (text: string, x: number, y: number): PlacedText => ({ text, x, y, width: text.length * 4 })
   const dots = (x: number, y: number) => at("...........", x, y)
