@@ -79,6 +79,8 @@ interface RequestFormProps {
   year: number
   /** What pension savings bring to this household, when it has something to gain */
   example: PensionExample | null
+  /** The example is the general rule: Magifin does not know the income yet */
+  isGeneral: boolean
   /** Chosen on the page before, for each person */
   amount: number | null
   name: string
@@ -97,6 +99,7 @@ export function RequestForm({
   product,
   year,
   example,
+  isGeneral,
   amount,
   name,
   email,
@@ -216,6 +219,7 @@ export function RequestForm({
               <p aria-live="polite" className="mt-3 text-card-foreground">
                 <strong className="text-accent">{formatMoney(chosen.gain)} d&apos;impôt en moins</strong> dans votre
                 déclaration {example.filingYear}, si tout est versé avant le 31 décembre {year}
+                {isGeneral && " et si vous payez assez d'impôt"}
               </p>
             )}
           </div>

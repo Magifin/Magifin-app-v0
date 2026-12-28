@@ -3,9 +3,10 @@
 import { BackLink } from "@/components/dashboard/back-link"
 import { DashboardHeader } from "@/components/dashboard/header"
 import { DraftNotice } from "@/components/insurance/draft-notice"
-import { GoodToKnow, HowItWorks, InsuranceNotice, PensionPlan } from "@/components/insurance/overview"
+import { GoodToKnow, HowItWorks, InsuranceNotice, OwnCalculation, PensionPlan } from "@/components/insurance/overview"
 import { RequestStatus } from "@/components/insurance/request-status"
 import { UnsavedSimulationBanner } from "@/components/unsaved-simulation-banner"
+import { generalPensionExample } from "@/lib/pension-rule"
 import { useCurrentSimulation } from "@/lib/use-current-simulation"
 import { useInsuranceDraft } from "@/lib/use-insurance-draft"
 import { useInsuranceRequest } from "@/lib/use-insurance-request"
@@ -37,12 +38,18 @@ export default function InsurancePage() {
     plan = <PensionPlan example={example} action={request ? null : draft ? "other" : "main"} />
   } else if (!simulation || !tax.report) {
     plan = (
-      <InsuranceNotice
-        title="Voyez ce qu'une épargne pension vous rapporte"
-        text="Magifin a besoin de vos revenus pour calculer l'impôt en moins."
-        href={simulation ? "/dashboard" : "/wizard?new=true"}
-        action={simulation ? "Compléter mes réponses" : "Répondre aux questions"}
-      />
+      <>
+        <PensionPlan
+          example={generalPensionExample(new Date().getFullYear())}
+          action={request ? null : draft ? "other" : "main"}
+          isGeneral
+        />
+        {simulation ? (
+          <OwnCalculation href="/dashboard" action="Compléter mes réponses" />
+        ) : (
+          <OwnCalculation href="/wizard?new=true" />
+        )}
+      </>
     )
   } else {
     plan = (

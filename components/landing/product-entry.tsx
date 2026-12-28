@@ -10,7 +10,7 @@ const PRODUCTS = [
     title: "Impôts",
     text: "Estimez votre impôt, trouvez les avantages à vérifier et complétez votre déclaration.",
     action: (
-      <Button asChild>
+      <Button variant="outline" className="w-full" asChild>
         <Link href="/wizard?new=true">
           Estimer mon impôt
           <ArrowRight className="ml-1 h-4 w-4" />
@@ -21,9 +21,9 @@ const PRODUCTS = [
   {
     icon: ShieldCheck,
     title: "Assurances",
-    text: "Une épargne-pension peut réduire votre impôt. Notre partenaire Assurances Maron vous conseille et vous fait une offre.",
+    text: "Voyez combien une épargne-pension fait baisser votre impôt. Notre partenaire Assurances Maron vous conseille et vous fait une offre.",
     action: (
-      <Button variant="outline" asChild>
+      <Button variant="outline" className="w-full" asChild>
         <Link href={PUBLIC_INSURANCE_URL}>
           Voir les assurances
           <ArrowRight className="ml-1 h-4 w-4" />
@@ -34,8 +34,8 @@ const PRODUCTS = [
   {
     icon: PiggyBank,
     title: "Finances personnelles",
-    text: "Votre budget, votre épargne et vos objectifs, au même endroit que vos impôts.",
-    action: <p className="py-2 text-sm font-medium text-muted-foreground">En préparation</p>,
+    text: "Votre budget, votre épargne et vos objectifs, avec vos impôts et vos assurances.",
+    action: <p className="py-2 text-center text-sm font-medium text-muted-foreground">En préparation</p>,
   },
 ]
 
@@ -43,7 +43,7 @@ export const ProductEntry = () => (
   <section id="products" className="scroll-mt-20 border-t border-border/50 bg-card px-6 py-20">
     <div className="mx-auto max-w-6xl">
       <h2 className="font-[family-name:var(--font-heading)] text-3xl font-bold tracking-tight text-card-foreground sm:text-4xl">
-        Vos impôts d&apos;abord, vos finances ensuite
+        Vos impôts, vos assurances et vos finances au même endroit
       </h2>
       <div className="mt-10 grid gap-6 md:grid-cols-3">
         {PRODUCTS.map(({ icon, title, text, action }) => (

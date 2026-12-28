@@ -20,10 +20,16 @@ import { useStartedDraft } from "@/lib/use-started-draft"
 import { cn } from "@/lib/utils"
 import { useWizard } from "@/lib/wizard-store"
 
+interface UnsavedSimulationBannerProps {
+  className?: string
+  /** On a page about something else, which has its own green button */
+  isSecondary?: boolean
+}
+
 /**
  * A declaration that was started and not saved. It stays on every page until the person finishes or deletes it.
  */
-export function UnsavedSimulationBanner({ className }: { className?: string }) {
+export function UnsavedSimulationBanner({ className, isSecondary }: UnsavedSimulationBannerProps) {
   const { resetWizard } = useWizard()
   const isSaving = useIsSavingDraft()
   const draft = useStartedDraft()
@@ -64,7 +70,7 @@ export function UnsavedSimulationBanner({ className }: { className?: string }) {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-        <Button asChild>
+        <Button variant={isSecondary ? "outline" : "default"} asChild>
           <Link href={resumeUrl}>
             {resumeLabel}
             <ArrowRight className="h-4 w-4" aria-hidden />

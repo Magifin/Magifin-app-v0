@@ -33,7 +33,7 @@ export function PensionYears({ paid, gain, isTopUp }: PensionYearsProps) {
         <span className="text-card-foreground">d&apos;impôt en moins en {years} ans</span>
       </p>
 
-      <div aria-hidden="true" className="mt-5 flex h-28 items-end gap-0.5">
+      <div aria-hidden="true" className="mt-5 flex min-h-28 flex-1 items-end gap-0.5">
         {Array.from({ length: MAX_YEARS }, (_, i) => i + 1).map((year) => (
           <span
             key={year}
@@ -56,7 +56,7 @@ export function PensionYears({ paid, gain, isTopUp }: PensionYearsProps) {
         />
       </label>
 
-      <p className="mt-auto pt-5 text-sm leading-relaxed text-muted-foreground">
+      <p className="pt-5 text-sm leading-relaxed text-muted-foreground">
         Vous aurez versé {formatMoney(paid * years)}
         {isTopUp && " de plus"}. Ce que vous recevrez à la pension dépend du rendement et des frais
         du contrat.

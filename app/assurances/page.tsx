@@ -8,6 +8,9 @@ export const metadata: Metadata = {
   description: "Ce qu'une épargne pension change à votre impôt, et comment demander une offre à notre partenaire.",
 }
 
+/** The year in the example has to follow the calendar */
+export const revalidate = 3600
+
 /** Someone who is signed in goes to the same page in the personal space: see the middleware */
 export default function PublicInsurancePage() {
   return (
@@ -18,7 +21,7 @@ export default function PublicInsurancePage() {
           Assurances
         </h1>
         <p className="mt-3 mb-8 text-lg text-muted-foreground">Préparez votre pension et payez moins d&apos;impôt.</p>
-        <VisitorInsurance />
+        <VisitorInsurance year={new Date().getFullYear()} />
       </main>
       <Footer />
     </div>

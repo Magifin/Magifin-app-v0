@@ -1,13 +1,17 @@
 "use client"
 
-import { HowItWorks, GoodToKnow, InsuranceNotice, PensionPlan } from "@/components/insurance/overview"
+import { HowItWorks, GoodToKnow, InsuranceNotice, OwnCalculation, PensionPlan } from "@/components/insurance/overview"
 import { UnsavedSimulationBanner } from "@/components/unsaved-simulation-banner"
+import { generalPensionExample } from "@/lib/pension-rule"
 import { useStartedDraft } from "@/lib/use-started-draft"
 import { useTaxResult } from "@/lib/use-tax-result"
 import { useWizard } from "@/lib/wizard-store"
 
-/** Insurance for a visitor: with the answers of this browser, the same calculation as in the personal space */
-export function VisitorInsurance() {
+/**
+ * Insurance for a visitor. The general rule comes first, so nobody has to do a declaration to see it.
+ * With enough answers in this browser, it is the same calculation as in the personal space.
+ */
+export function VisitorInsurance({ year }: { year: number }) {
   const { state } = useWizard()
   const draft = useStartedDraft()
   const tax = useTaxResult(draft ? state.answers : null)
@@ -37,21 +41,14 @@ export function VisitorInsurance() {
         action="Voir mes résultats"
       />
     )
-  } else if (!draft) {
-    plan = (
-      <InsuranceNotice
-        title="Voyez ce qu'une épargne pension vous rapporte"
-        text="Répondez à quelques questions : Magifin calcule l'impôt en moins pour vous. C'est gratuit et sans compte."
-        href="/wizard?new=true"
-        action="Répondre aux questions"
-      />
-    )
+  } else {
+    plan = <PensionPlan example={generalPensionExample(year)} action="main" isVisitor isGeneral />
   }
 
   return (
     <div className="flex flex-col gap-6">
-      <UnsavedSimulationBanner className="mb-0" />
       {plan}
+      {draft ? <UnsavedSimulationBanner className="mb-0" isSecondary /> : <OwnCalculation href="/wizard?new=true" />}
       <HowItWorks />
       <GoodToKnow />
     </div>
