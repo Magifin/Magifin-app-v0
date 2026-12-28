@@ -19,8 +19,8 @@ export const InsuranceSteps = ({ hasRequest }: { hasRequest?: boolean }) => (
       const isDone = hasRequest && i < 2
       const isLast = i === STEPS.length - 1
       return (
-        <li key={title} className="flex gap-3 xl:block">
-          <div className="flex flex-col items-center gap-2 xl:flex-row">
+        <li key={title} className="relative flex gap-3 xl:flex-col xl:items-center xl:text-center">
+          <div className="flex flex-col items-center gap-2">
             <span
               className={cn(
                 "flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-sm font-semibold",
@@ -33,14 +33,15 @@ export const InsuranceSteps = ({ hasRequest }: { hasRequest?: boolean }) => (
               <span
                 aria-hidden
                 className={cn(
-                  "w-1 flex-1 rounded-full xl:mr-2 xl:h-1 xl:w-auto",
+                  // On a wide screen: from the circle in the middle of this step to the one of the next step
+                  "w-1 flex-1 rounded-full xl:absolute xl:top-3.5 xl:left-[calc(50%+1.5rem)] xl:h-1 xl:w-[calc(100%-3rem)]",
                   isDone ? "bg-primary" : "bg-border",
                 )}
               />
             )}
           </div>
-          <div className={cn("xl:pr-6", !isLast && "pb-6 xl:pb-0")}>
-            <p className="pt-1.5 text-sm font-semibold text-card-foreground xl:pt-3">{title}</p>
+          <div className={cn("xl:px-4 xl:text-balance", !isLast && "pb-6 xl:pb-0")}>
+            <p className="pt-1.5 text-sm font-semibold text-card-foreground xl:pt-0">{title}</p>
             <p className="mt-1 text-sm text-muted-foreground">{text}</p>
           </div>
         </li>
