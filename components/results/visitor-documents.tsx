@@ -22,7 +22,7 @@ const Row = ({ name, text, children }: { name: string; text: string; children: R
   <li className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-4">
     <div className="min-w-0 flex-1 basis-60">
       <p className="text-sm font-medium text-card-foreground">{name}</p>
-      <p className="truncate text-sm text-muted-foreground">{text}</p>
+      <p className="text-sm break-words text-muted-foreground">{text}</p>
     </div>
     <div className="flex flex-wrap items-center gap-3">{children}</div>
   </li>
@@ -37,9 +37,9 @@ export function VisitorDocuments({ answers }: { answers: WizardAnswers }) {
   const importUrl = buildImportUrl(undefined, "results")
 
   return (
-    <div className="py-5">
-      <h2 className="font-semibold text-card-foreground">Vos documents</h2>
-      <ul className="divide-y divide-border">
+    <section className="rounded-2xl border border-border bg-card p-6 shadow-sm">
+      <h2 className="font-[family-name:var(--font-heading)] text-lg font-bold text-card-foreground">Vos documents</h2>
+      <ul className="mt-1 divide-y divide-border">
         {!hasTaxReturn && (
           <Row
             name={TAX_RETURN}
@@ -79,6 +79,6 @@ export function VisitorDocuments({ answers }: { answers: WizardAnswers }) {
           {files.length > 1 ? "ces documents y seront ajoutés" : "ce document y sera ajouté"} automatiquement.
         </p>
       )}
-    </div>
+    </section>
   )
 }

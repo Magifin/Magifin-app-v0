@@ -214,11 +214,11 @@ export function ResultsContent() {
               </p>
             </div>
           </Fold>
-          <VisitorDocuments answers={answers} />
           <Fold title="Voir et modifier mes réponses">
             <AnswerList answers={answers} />
           </Fold>
         </section>
+        <VisitorDocuments answers={answers} />
         {/* These contracts have to start before the age of 65 */}
         {!pensionExample && answers.status !== "Retraite" && !answers.bothAged66 && (
           <section className="flex flex-col items-start gap-4 rounded-2xl border border-border bg-card p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between">
