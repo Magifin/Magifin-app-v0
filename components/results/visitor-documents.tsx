@@ -5,18 +5,12 @@ import Link from "next/link"
 import { CircleAlert, ExternalLink, FileCheck2 } from "lucide-react"
 import { StatusLine } from "@/components/documents/document-status"
 import { Button } from "@/components/ui/button"
+import { openFile } from "@/lib/open-file"
 import { buildImportUrl } from "@/lib/resume-url"
 import { useWaitingFiles } from "@/lib/use-waiting-files"
 import type { WizardAnswers } from "@/lib/wizard-store"
 
 const TAX_RETURN = "Votre déclaration MyMinfin"
-
-/** The file is only in this browser, so there is no address to link to */
-function openFile(file: File) {
-  const url = URL.createObjectURL(file)
-  window.open(url, "_blank")
-  setTimeout(() => URL.revokeObjectURL(url), 60_000)
-}
 
 const Row = ({ name, text, children }: { name: string; text: string; children: ReactNode }) => (
   <li className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-4">

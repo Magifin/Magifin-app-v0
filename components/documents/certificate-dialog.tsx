@@ -14,6 +14,7 @@ import { AmountInput } from "@/components/wizard/amount-input"
 import { formatAmount } from "@/lib/amount"
 import { MONTH_NAMES } from "@/lib/months"
 import { MYMINFIN_URL } from "@/lib/myminfin"
+import { openFile } from "@/lib/open-file"
 import { getIncompleteItems } from "@/lib/optimisations"
 import { requestJson } from "@/lib/request-json"
 import { buildFolderUrl, buildNewUrl } from "@/lib/resume-url"
@@ -225,13 +226,6 @@ export function CertificateDialog({
       },
     )
 
-  const openFile = () => {
-    if (!file) return
-    const url = URL.createObjectURL(file)
-    window.open(url, "_blank", "noopener")
-    setTimeout(() => URL.revokeObjectURL(url), 60_000)
-  }
-
   const found = read?.amounts.filter((amount) => !toComplete.has(amount.id)) ?? []
   const open = read?.amounts.filter((amount) => toComplete.has(amount.id)) ?? []
   const amountRow = (amount: CertificateAmount) => {
@@ -432,7 +426,7 @@ export function CertificateDialog({
               <Warning>Ces montants viennent d&apos;une image. Comparez chaque chiffre avec votre document.</Warning>
             )}
             {file && (
-              <Button variant="outline" size="sm" onClick={openFile} className="justify-self-start">
+              <Button variant="outline" size="sm" onClick={() => openFile(file)} className="justify-self-start">
                 <ExternalLink className="mr-2 h-4 w-4" />
                 Ouvrir mon document
               </Button>
@@ -487,6 +481,7 @@ export function CertificateDialog({
                 onChange={changePayslip}
                 year={year}
                 taxYear={taxYear}
+                extraFiles={extraFiles}
                 onExtraFile={(id, paper) => setExtraFiles((files) => ({ ...files, [id]: paper }))}
               />
             )}

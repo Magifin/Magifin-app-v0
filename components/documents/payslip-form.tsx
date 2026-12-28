@@ -65,12 +65,14 @@ interface PayslipFormProps {
   onChange: (answers: PayslipAnswers) => void
   year: PayslipYear | { missing: string }
   taxYear: number
+  /** The payslips of holiday pay and of a bonus that were added */
+  extraFiles: Partial<Record<ExtraId, File>>
   /** The payslip of a bonus or holiday pay was read, to keep it with the other one */
   onExtraFile: (id: ExtraId, file: File) => void
 }
 
 /** The amounts of one payslip, and the few questions that turn a month into a year */
-export function PayslipForm({ payslip, answers, onChange, year, taxYear, onExtraFile }: PayslipFormProps) {
+export function PayslipForm({ payslip, answers, onChange, year, taxYear, extraFiles, onExtraFile }: PayslipFormProps) {
   const incomeYear = taxYear - 1
   const set = (change: Partial<PayslipAnswers>) => onChange({ ...answers, ...change })
   const setAmount = (id: PayslipAmountId, value: number | null) => set({ amounts: { ...answers.amounts, [id]: value } })
@@ -119,6 +121,7 @@ export function PayslipForm({ payslip, answers, onChange, year, taxYear, onExtra
           incomeYear={incomeYear}
           usual={answers.amounts}
           canHoldSalary={!isFund}
+          file={extraFiles[id]}
           isRead={answers[id].isRead === true}
           onRead={(amounts) => set({ [id]: { isPaid: true, isRead: amounts.taxable !== null, ...amounts } })}
           onFile={(file) => onExtraFile(id, file)}
