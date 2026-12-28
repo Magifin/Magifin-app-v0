@@ -1,5 +1,6 @@
 import { extractTaxForm, type PlacedText, type TaxFormContent } from "./extract"
 import { extractCertificate, extractScannedCertificate, isTaxReturn, type CertificateContent } from "./extract-certificate"
+import { extractPayslip, extractScannedPayslip, type Payslip } from "./extract-payslip"
 import { findMunicipalities } from "./find-municipalities"
 import { recognisePages, SCAN_SIZE } from "./recognise-text"
 
@@ -90,7 +91,7 @@ export async function readTaxFormPdf(file: File): Promise<ReadTaxForm> {
 }
 
 const NOT_A_CERTIFICATE =
-  "Magifin n'a reconnu ni une fiche fiscale, ni une déclaration. Le titre d'une fiche contient « 281 », par exemple 281.10 pour un salaire. Une fiche de paie du mois ne suffit pas."
+  "Magifin n'a reconnu ni une fiche fiscale, ni une déclaration. Le titre d'une fiche contient « 281 », par exemple 281.10 pour un salaire."
 
 /** A tax return was chosen where a certificate is expected */
 export class TaxReturnError extends TaxFormError {
@@ -99,36 +100,38 @@ export class TaxReturnError extends TaxFormError {
   }
 }
 
-export interface ReadCertificate {
-  content: CertificateContent
+/** A tax certificate of a whole year, or the payslip of one month */
+export type ReadIncomePaper = ({ content: CertificateContent } | { payslip: Payslip }) & {
   /** Read from an image, where a digit can be wrong */
   isScan: boolean
 }
 
-async function readScan(pictures: (HTMLCanvasElement | ImageBitmap)[]): Promise<ReadCertificate> {
+async function readScan(pictures: (HTMLCanvasElement | ImageBitmap)[]): Promise<ReadIncomePaper> {
   const readings = await recognisePages(pictures).catch(() => {
     throw new TaxFormError("Cette image n'a pas pu être lue. Vérifiez votre connexion, puis réessayez.")
   })
   if (readings.some(isTaxReturn)) throw new TaxReturnError()
   const content = extractScannedCertificate(...readings)
-  if (!content) {
-    throw new TaxFormError(
-      "Nous n'avons pas reconnu de fiche fiscale sur cette image. Prenez la page entière, bien droite et bien éclairée. Une fiche de paie du mois ne suffit pas.",
-    )
-  }
-  return { content, isScan: true }
+  if (content) return { content, isScan: true }
+  const payslip = extractScannedPayslip(...readings)
+  if (payslip) return { payslip, isScan: true }
+  throw new TaxFormError(
+    "Nous n'avons pas reconnu de fiche sur cette image. Prenez la page entière, bien droite et bien éclairée.",
+  )
 }
 
-/** Reads a certificate from a PDF, a scan or a photo */
-export async function readCertificateFile(file: File): Promise<ReadCertificate> {
+/** Reads a certificate or a payslip from a PDF, a scan or a photo */
+export async function readIncomePaper(file: File): Promise<ReadIncomePaper> {
   const data = await readBytes(file)
   if (isPdf(data)) {
     return withPdf(data, "reçu de votre employeur, ou téléchargé sur MyMinfin", async ({ pages, render }) => {
       if (!hasText(pages)) return readScan(await render())
       if (isTaxReturn(pages)) throw new TaxReturnError()
       const content = extractCertificate(pages)
-      if (!content) throw new TaxFormError(NOT_A_CERTIFICATE)
-      return { content, isScan: false }
+      if (content) return { content, isScan: false }
+      const payslip = extractPayslip(pages)
+      if (payslip) return { payslip, isScan: false }
+      throw new TaxFormError(NOT_A_CERTIFICATE)
     })
   }
   // Also turns a photo the right way up

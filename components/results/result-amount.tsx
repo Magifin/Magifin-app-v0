@@ -9,6 +9,8 @@ import { formatCents } from "@/lib/formatMoney"
 import { getIncompleteItems, getMissingParts } from "@/lib/optimisations"
 import { buildResumeUrl } from "@/lib/resume-url"
 import type { WizardAnswers } from "@/lib/wizard-store"
+import { isCouple } from "@/lib/wizard/answers"
+import { isEstimatedSalary } from "@/lib/wizard/certificate"
 import { getSkippedSteps } from "@/lib/wizard/open-questions"
 import { cn } from "@/lib/utils"
 
@@ -42,6 +44,7 @@ export function ResultAmount({ answers, result, mapping, simulationId, completed
   const missingParts = getMissingParts(result)
   const isWithheldMissing = incomplete.some((item) => item.id === "tax_withheld")
   const isApproximate = mapping?.status === "ready" && mapping.approximate
+  const hasEstimatedSalary = isEstimatedSalary(answers, "you") || (isCouple(answers) && isEstimatedSalary(answers, "partner"))
   const label = labelOf(balance, isWithheldMissing)
   const isToPay = balance < 0 && !isWithheldMissing
 
@@ -110,6 +113,12 @@ export function ResultAmount({ answers, result, mapping, simulationId, completed
         <p className="mt-3 text-sm text-muted-foreground">
           Résultat approximatif, calculé à partir d&apos;une tranche de salaire. Indiquez votre salaire imposable pour un
           résultat plus précis.
+        </p>
+      )}
+      {hasEstimatedSalary && (
+        <p className="mt-3 text-sm text-muted-foreground">
+          Votre salaire est estimé avec votre fiche de paie. Ajoutez votre fiche annuelle 281.10 dès que vous la recevez :
+          elle remplace cette estimation.
         </p>
       )}
       {isProvisionalTaxYear(taxYear) && (
