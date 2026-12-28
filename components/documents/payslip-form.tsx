@@ -2,6 +2,7 @@
 
 import { ChevronDown } from "lucide-react"
 import { Choice } from "@/components/documents/choice"
+import { ExtraPaper } from "@/components/documents/extra-paper"
 import { InfoTip } from "@/components/wizard/info-tip"
 import { AmountInput } from "@/components/wizard/amount-input"
 import { formatAmount } from "@/lib/amount"
@@ -22,6 +23,7 @@ const YES_NO = [
 ]
 const toChoice = (value: boolean | null) => (value === null ? null : value ? "yes" : "no")
 
+const EXTRA_NAMES = { holidayPay: "un pécule de vacances", bonus: "une prime de fin d'année" }
 const PART_NAMES = { salary: "Salaire", holidayPay: "Pécule de vacances", bonus: "Prime de fin d'année" }
 
 interface MonthSelectProps {
@@ -63,10 +65,12 @@ interface PayslipFormProps {
   onChange: (answers: PayslipAnswers) => void
   year: PayslipYear | { missing: string }
   taxYear: number
+  /** The payslip of a bonus or holiday pay was read, to keep it with the other one */
+  onExtraFile: (id: ExtraId, file: File) => void
 }
 
 /** The amounts of one payslip, and the few questions that turn a month into a year */
-export function PayslipForm({ payslip, answers, onChange, year, taxYear }: PayslipFormProps) {
+export function PayslipForm({ payslip, answers, onChange, year, taxYear, onExtraFile }: PayslipFormProps) {
   const incomeYear = taxYear - 1
   const set = (change: Partial<PayslipAnswers>) => onChange({ ...answers, ...change })
   const setAmount = (id: PayslipAmountId, value: number | null) => set({ amounts: { ...answers.amounts, [id]: value } })
@@ -81,10 +85,12 @@ export function PayslipForm({ payslip, answers, onChange, year, taxYear }: Paysl
       <div className="mt-3 rounded-xl border border-border p-3">
         <p className="text-sm text-muted-foreground">
           {isEstimate
-            ? "Montants estimés par Magifin. Vous avez déjà la fiche de ce paiement ? Mettez ses montants."
-            : isFund
-              ? "Prenez les montants sur le décompte de votre caisse de vacances."
-              : "Prenez les montants sur la fiche de ce paiement."}
+            ? "Montants estimés par Magifin. Vous avez déjà la fiche de ce paiement ? Ajoutez-la, ou mettez ses montants."
+            : answers[id].isRead
+              ? "Lus sur votre fiche, sans le salaire du mois. À vérifier."
+              : isFund
+                ? "Ajoutez le décompte de votre caisse de vacances, ou mettez ses montants."
+                : "Ajoutez la fiche de ce paiement, ou mettez ses montants."}
         </p>
         <div className="mt-3 flex flex-wrap gap-x-6 gap-y-3">
           <div>
@@ -106,6 +112,17 @@ export function PayslipForm({ payslip, answers, onChange, year, taxYear }: Paysl
             />
           </div>
         </div>
+        <ExtraPaper
+          label={isFund ? "Ajouter ce décompte" : "Ajouter la fiche de ce paiement"}
+          name={name}
+          id={id}
+          incomeYear={incomeYear}
+          usual={answers.amounts}
+          canHoldSalary={!isFund}
+          isRead={answers[id].isRead === true}
+          onRead={(amounts) => set({ [id]: { isPaid: true, isRead: amounts.taxable !== null, ...amounts } })}
+          onFile={(file) => onExtraFile(id, file)}
+        />
       </div>
     )
   }
@@ -152,6 +169,16 @@ export function PayslipForm({ payslip, answers, onChange, year, taxYear }: Paysl
         </div>
       </section>
 
+      {payslip?.extra && (
+        <p className="text-sm text-foreground">
+          Cette fiche contient aussi {payslip.extra.id ? EXTRA_NAMES[payslip.extra.id] : "un paiement exceptionnel"} de{" "}
+          {formatAmount(payslip.extra.taxable)} € imposables.{" "}
+          {payslip.extra.id
+            ? "Ce montant est compté à part de votre salaire habituel."
+            : "Il n'est pas compté dans votre salaire habituel. Si c'est votre pécule ou votre prime, ajoutez cette même fiche plus bas."}
+        </p>
+      )}
+
       <div>
         <Choice
           legend="Cette fiche montre-t-elle un mois complet, avec votre salaire habituel ?"
@@ -195,12 +222,12 @@ export function PayslipForm({ payslip, answers, onChange, year, taxYear }: Paysl
           { value: "official", label: "Fonctionnaire nommé" },
         ]}
         value={answers.worker}
-        // The extra payments are calculated in another way: what was typed belongs to the other answer
+        // The estimate changes: what was typed belongs to the other answer, but what was read stays true
         onChange={(worker) =>
           set({
             worker,
-            holidayPay: { isPaid: answers.holidayPay.isPaid },
-            bonus: { isPaid: answers.bonus.isPaid },
+            holidayPay: answers.holidayPay.isRead ? answers.holidayPay : { isPaid: answers.holidayPay.isPaid },
+            bonus: answers.bonus.isRead ? answers.bonus : { isPaid: answers.bonus.isPaid },
           })
         }
       />

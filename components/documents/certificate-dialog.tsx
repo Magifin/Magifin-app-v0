@@ -38,9 +38,11 @@ import {
 } from "@/lib/wizard/certificate"
 import {
   estimateYear,
+  EXTRA_IDS,
   readsPayslips,
   startPayslip,
   toCertificateAmounts,
+  type ExtraId,
   type PayslipAnswers,
 } from "@/lib/wizard/payslip"
 import { cn } from "@/lib/utils"
@@ -93,11 +95,14 @@ export function CertificateDialog({
   const [toComplete, setToComplete] = useState<Set<string>>(new Set())
   const [isScan, setIsScan] = useState(false)
   const [isLeaving, setIsLeaving] = useState(false)
-  const [isKept, setIsKept] = useState(false)
+  /** How many of the files are in the space of the person. Null for a visitor. */
+  const [kept, setKept] = useState<{ count: number; of: number } | null>(null)
   const [read, setRead] = useState<Certificate | null>(null)
   /** For a payslip of one month: what was read, and the answers that make a whole year of it */
   const [payslip, setPayslip] = useState<Payslip | null>(null)
   const [payslipAnswers, setPayslipAnswers] = useState<PayslipAnswers | null>(null)
+  /** The payslips of holiday pay and of a bonus */
+  const [extraFiles, setExtraFiles] = useState<Partial<Record<ExtraId, File>>>({})
   /** A payslip for a declaration that already has its yearly certificate */
   const [isPayslipRefused, setIsPayslipRefused] = useState(false)
   const [owner, setOwner] = useState<CertificateOwner | null>(null)
@@ -130,6 +135,7 @@ export function CertificateDialog({
     setRead({ name: `Fiche de paie${period}`, year: payslip?.year ?? null, mainId: "salary", amounts: [], notRead: [] })
     setPayslip(payslip)
     setPayslipAnswers(startPayslip(payslip))
+    setExtraFiles({})
     setToComplete(new Set())
     setIsScan(isImage)
     setFile(chosen)
@@ -197,12 +203,17 @@ export function CertificateDialog({
         throw new Error("Indiquez au moins un montant. Vous le trouvez sur votre document.")
       }
       const category = certificate.mainId === "pensionSavings" ? "advantages" : "income"
-      const copyId = file && (await copy.keep(file, category, certificate.year ?? incomeYear))
+      const extras = EXTRA_IDS.flatMap((id) => (payslipAnswers?.[id].isPaid && extraFiles[id]) || [])
+      // The salary and the bonus can be on the same payslip
+      const papers = [...(file ? [file] : []), ...extras].filter(
+        (paper, index, all) => all.findIndex((other) => other.name === paper.name && other.size === paper.size) === index,
+      )
+      const copyIds = await copy.keepAll(papers, category, certificate.year ?? incomeYear)
       await onApply((current) => {
         const next = addCertificate(current, certificate.amounts, owner, mode, payslipAnswers !== null)
-        return copyId ? linkCopy(next, certificate, copyId, mode) : next
+        return copyIds.length > 0 ? linkCopy(next, certificate, copyIds, mode) : next
       })
-      setIsKept(copyId !== null && !copy.isVisitor)
+      setKept(copy.isVisitor ? null : { count: copyIds.length, of: papers.length })
       setIsSaved(true)
     }, "Les montants n'ont pas pu être enregistrés.")
 
@@ -284,9 +295,13 @@ export function CertificateDialog({
                   : "L'administration peut demander ce document pendant 7 ans."}
               </DialogDescription>
             </DialogHeader>
-            {isKept && (
+            {kept !== null && kept.count > 0 && (
               <p role="status" className="text-sm text-foreground">
-                Le document est dans votre espace. Vous pouvez l&apos;ouvrir quand vous voulez.
+                {kept.count < kept.of
+                  ? `Documents gardés dans votre espace : ${kept.count} sur ${kept.of}, il n'y avait pas de place pour tout. Les montants sont tous repris.`
+                  : kept.count > 1
+                    ? `Vos ${kept.count} documents sont dans votre espace. Vous pouvez les ouvrir quand vous voulez.`
+                    : "Le document est dans votre espace. Vous pouvez l'ouvrir quand vous voulez."}
               </p>
             )}
             {incomplete.length > 0 && (
@@ -466,7 +481,14 @@ export function CertificateDialog({
             )}
 
             {payslipAnswers && year && (
-              <PayslipForm payslip={payslip} answers={payslipAnswers} onChange={changePayslip} year={year} taxYear={taxYear} />
+              <PayslipForm
+                payslip={payslip}
+                answers={payslipAnswers}
+                onChange={changePayslip}
+                year={year}
+                taxYear={taxYear}
+                onExtraFile={(id, paper) => setExtraFiles((files) => ({ ...files, [id]: paper }))}
+              />
             )}
             {found.length > 0 && (
               <section>

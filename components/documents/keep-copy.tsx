@@ -26,7 +26,22 @@ export function useKeepCopy(files: UserDocuments | undefined) {
     }
   }
 
-  return { isVisitor: files === undefined, isFull, isFree: unlockedYears?.length === 0, keep }
+  /** Several files of one calculation: the ids of those there was room for */
+  const keepAll = async (papers: File[], category: DocumentCategory, year: number): Promise<string[]> => {
+    const ids: string[] = []
+    let room = files && unlockedYears ? maxDocuments(unlockedYears) - (files.documents?.length ?? 0) : Infinity
+    for (const file of papers) {
+      const isKept = findSameDocument(files?.documents ?? [], file, category, year) !== undefined
+      if (!isKept && room <= 0) continue
+      const id = await keep(file, category, year)
+      if (!id) continue
+      if (!isKept) room--
+      ids.push(id)
+    }
+    return ids
+  }
+
+  return { isVisitor: files === undefined, isFull, isFree: unlockedYears?.length === 0, keep, keepAll }
 }
 
 /** Says what happens to the document, next to the button that confirms its amounts */

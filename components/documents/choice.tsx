@@ -4,6 +4,8 @@ import { cn } from "@/lib/utils"
 
 interface ChoiceProps<T extends string> {
   legend: string
+  /** When the same question can be on the page twice */
+  name?: string
   /** An "i" next to the question */
   info?: ReactNode
   options: { value: T; label: string }[]
@@ -12,7 +14,7 @@ interface ChoiceProps<T extends string> {
 }
 
 /** One question with a few answers next to each other */
-export function Choice<T extends string>({ legend, info, options, value, onChange }: ChoiceProps<T>) {
+export function Choice<T extends string>({ legend, name = legend, info, options, value, onChange }: ChoiceProps<T>) {
   return (
     <fieldset>
       <legend className="text-sm font-medium text-foreground">
@@ -43,7 +45,7 @@ export function Choice<T extends string>({ legend, info, options, value, onChang
             )}
             <input
               type="radio"
-              name={legend}
+              name={name}
               className="sr-only"
               checked={option.value === value}
               onChange={() => onChange(option.value)}

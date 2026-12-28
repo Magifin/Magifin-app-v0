@@ -1,5 +1,5 @@
 import payroll2026 from "@/lib/fiscal/belgium/data/payroll-2026.json"
-import type { Payslip, PayslipAmountId, WorkerKind } from "@/lib/tax-form/extract-payslip"
+import type { Payslip, PayslipAmountId, PayslipExtra, WorkerKind } from "@/lib/tax-form/extract-payslip"
 import type { CertificateAmount } from "@/lib/wizard/certificate"
 
 /** From the payslip of one month to an estimate of the whole year, until the certificate 281.10 is there */
@@ -20,6 +20,8 @@ type Typed = number | null | undefined
 
 export interface ExtraPay {
   isPaid: boolean | null
+  /** From the payslip of this payment, so not an estimate of Magifin */
+  isRead?: boolean
   taxable?: Typed
   withheld?: Typed
 }
@@ -41,6 +43,9 @@ export interface PayslipAnswers {
 export const EXTRA_IDS = ["holidayPay", "bonus"] as const
 export type ExtraId = (typeof EXTRA_IDS)[number]
 
+const readExtra = (id: ExtraId, extra: PayslipExtra | null | undefined): ExtraPay =>
+  extra?.id === id ? { isPaid: true, isRead: true, taxable: extra.taxable, withheld: extra.withheld } : { isPaid: null }
+
 export const startPayslip = (payslip: Payslip | null): PayslipAnswers => ({
   amounts: {
     gross: payslip?.amounts.gross.value ?? null,
@@ -53,11 +58,34 @@ export const startPayslip = (payslip: Payslip | null): PayslipAnswers => ({
   isWholeYear: null,
   firstMonth: null,
   lastMonth: null,
-  holidayPay: { isPaid: null },
-  bonus: { isPaid: null },
+  holidayPay: readExtra("holidayPay", payslip?.extra),
+  bonus: readExtra("bonus", payslip?.extra),
 })
 
 const toCents = (value: number) => Math.round(value * 100) / 100
+
+/**
+ * The amounts of a bonus or holiday pay on its own payslip. When the salary of the month is in the same total,
+ * the amounts of a usual month go off. Null: not read with certainty, so the person fills them in.
+ */
+export function amountsOfPaper(
+  paper: Payslip,
+  withSalary: boolean,
+  usual: PayslipAnswers["amounts"],
+): { taxable: number | null; withheld: number | null } {
+  if (paper.extra) return { taxable: paper.extra.taxable, withheld: paper.extra.withheld }
+  const without = (total: number | null, month: number | null) => {
+    if (!withSalary || total === null) return total
+    const rest = month === null ? null : toCents(total - month)
+    return rest !== null && rest >= 0 ? rest : null
+  }
+  const taxable = without(paper.amounts.taxable.value, usual.taxable)
+  const withheld = without(paper.amounts.withheld.value, usual.withheld)
+  // Nothing left, or more tax than income: the salary was not on this payslip, or the amounts are not right
+  const isWrong = taxable === null ? withSalary : withheld !== null && withheld >= taxable
+  if (isWrong) return { taxable: null, withheld: null }
+  return { taxable, withheld }
+}
 
 /** Null until the question about the year is answered */
 export function monthsWorked({ isWholeYear, firstMonth, lastMonth }: PayslipAnswers): number | null {

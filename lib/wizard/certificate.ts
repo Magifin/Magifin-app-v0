@@ -136,10 +136,10 @@ export function addCertificate(
 export function linkCopy(
   answers: WizardAnswers,
   { mainId }: Certificate,
-  documentId: string,
+  documentIds: string[],
   mode: CertificateMode,
 ): WizardAnswers {
   const before = mode === "replace" && !isCouple(answers) ? [] : (answers.keptDocuments[mainId] ?? [])
-  const files = [...before.filter((id) => id !== documentId), documentId]
+  const files = [...before.filter((id) => !documentIds.includes(id)), ...documentIds]
   return { ...answers, keptDocuments: { ...answers.keptDocuments, [mainId]: files } }
 }
