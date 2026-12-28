@@ -1,5 +1,6 @@
 import { extractTaxForm, type PlacedText, type TaxFormContent } from "./extract"
 import { extractCertificate, extractScannedCertificate, isTaxReturn, type CertificateContent } from "./extract-certificate"
+import { findMunicipalities } from "./find-municipalities"
 import { recognisePages, SCAN_SIZE } from "./recognise-text"
 
 /** A document that can't be used, with a message for the user */
@@ -66,13 +67,20 @@ async function withPdf<T>(data: Uint8Array, source: string, onOpen: (pdf: PdfCon
 
 const hasText = (pages: PlacedText[][]) => pages.flat().some(({ text }) => text.trim())
 
-export async function readTaxFormPdf(file: File): Promise<TaxFormContent> {
+export interface ReadTaxForm {
+  /** What is sent to the server */
+  content: TaxFormContent
+  /** INS codes of the municipalities in its addresses. They stay in the browser until the user confirms one. */
+  municipalities: string[]
+}
+
+export async function readTaxFormPdf(file: File): Promise<ReadTaxForm> {
   const source = "téléchargé sur MyMinfin"
   const data = await readBytes(file)
   if (!isPdf(data)) throw new TaxFormError(`Ce fichier n'est pas un PDF. Choisissez le PDF ${source}.`)
   return withPdf(data, source, ({ pages }) => {
     const content = extractTaxForm(pages)
-    if (content) return content
+    if (content) return { content, municipalities: findMunicipalities(pages) }
     throw new TaxFormError(
       hasText(pages)
         ? "Nous n'avons trouvé aucun montant de déclaration dans ce document. Vérifiez que vous avez choisi le bon fichier."

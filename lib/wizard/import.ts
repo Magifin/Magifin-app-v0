@@ -41,6 +41,8 @@ export interface ImportedAnswers {
   notUsed: number[]
   /** How many values could not be read with certainty */
   unsure: number
+  /** INS codes found in the addresses, by the browser. Only a suggestion. */
+  municipalities?: string[]
 }
 
 /** A line of the screen "Is this correct?" */
@@ -119,6 +121,7 @@ function withoutAnswered(choices: Partial<WizardAnswers>, { answers }: StartedSi
 /**
  * The answers after the check, and the questions that are still open. The questions in `changed` are
  * asked again, with the old answer filled in. Answers of `started` stay where the document says nothing.
+ * `municipality` is the one from the document, when the person saw it and did not correct it.
  */
 export function confirmImport(
   imported: ImportedAnswers,
@@ -126,6 +129,7 @@ export function confirmImport(
   reviewed: ReviewLine[],
   changed: string[] = [],
   started: StartedSimulation | null = null,
+  municipality: string | null = null,
 ) {
   const lines = reviewed.map((line) =>
     line.isToConfirm || (line.missing && !line.current) ? { ...line, current: undefined } : line,
@@ -138,6 +142,7 @@ export function confirmImport(
     partner: { ...started?.answers.partner, ...choices.partner },
     taxYear,
   })
+  answers.municipality ??= changed.includes("municipality") ? null : municipality
   if (imported.filingYear !== taxYear) answers.marriedThisYear = false
   const people = peopleOf(answers, (key, value) => {
     answers[key] = value
@@ -167,9 +172,12 @@ export function confirmImport(
     if (started?.answeredSteps.includes(stepId)) return true
     // Always asked: this is where people find what they forgot to declare
     if (stepId === "expenses") return false
+    if (stepId === "municipality") return answers.municipality !== null
     return stepId === "taxYear" || imported.facts.some((fact) => fact.stepId === stepId) || ofStep.length > 0
   })
   answers.importedYear = imported.filingYear
+  const isSettled = answers.municipality !== null || changed.includes("municipality")
+  answers.documentMunicipalities = isSettled ? [] : (imported.municipalities ?? [])
   answers.importedSteps = importedSteps
   answers.documentSteps = available.filter((stepId) =>
     lines.some((line) => line.stepId === stepId && line.value > 0 && line.current === line.value),

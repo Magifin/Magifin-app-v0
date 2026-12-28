@@ -67,7 +67,11 @@ export function Question({ stepId }: { stepId: string }) {
         <StepMunicipality
           taxYear={answers.taxYear}
           value={answers.municipality}
-          onChange={(v) => setAnswer("municipality", v)}
+          suggested={answers.documentMunicipalities}
+          onChange={(v) => {
+            setAnswer("municipality", v)
+            setAnswer("documentMunicipalities", [])
+          }}
         />
       )
     case "status":

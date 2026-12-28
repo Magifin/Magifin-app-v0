@@ -5,13 +5,14 @@ import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { ArrowRight, Edit3 } from "lucide-react"
 import { AnswerList } from "@/components/results/answer-list"
-import { AnswerLinks, EditAnswers } from "@/components/results/edit-answers"
+import { EditAnswers } from "@/components/results/edit-answers"
 import { RequestButton } from "@/components/insurance/request-button"
 import { PensionExample } from "@/components/results/pension-example"
 import { ResultAmount } from "@/components/results/result-amount"
 import { SaveConflict } from "@/components/results/save-conflict"
 import { PartnerTag } from "@/components/results/tag"
 import { BalanceAmount, TaxPicture } from "@/components/results/tax-breakdown"
+import { VisitorDocuments } from "@/components/results/visitor-documents"
 import {
   LockedAdvantages,
   NextStages,
@@ -213,15 +214,11 @@ export function ResultsContent() {
               </p>
             </div>
           </Fold>
-          <Fold title="Voir toutes les réponses utilisées">
+          <Fold title="Voir et modifier mes réponses">
             <AnswerList answers={answers} />
           </Fold>
-          <Fold title="Modifier mes réponses">
-            <div className="pb-6">
-              <AnswerLinks answers={answers} />
-            </div>
-          </Fold>
         </section>
+        <VisitorDocuments answers={answers} />
         {/* These contracts have to start before the age of 65 */}
         {!pensionExample && answers.status !== "Retraite" && !answers.bothAged66 && (
           <section className="flex flex-col items-start gap-4 rounded-2xl border border-border bg-card p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between">

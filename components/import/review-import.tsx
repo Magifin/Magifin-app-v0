@@ -10,6 +10,7 @@ import { AmountInput } from "@/components/wizard/amount-input"
 import { formatAmount } from "@/lib/amount"
 import { getAvailableTaxYears } from "@/lib/fiscal/tax-year"
 import type { UserDocuments } from "@/lib/use-documents"
+import { useMunicipalityName } from "@/lib/use-municipality-name"
 import { cn } from "@/lib/utils"
 import { wizardStore } from "@/lib/wizard-store"
 import {
@@ -51,6 +52,12 @@ export function ReviewImport({ imported, started, file, files, onRestart }: Revi
   const [changed, setChanged] = useState<string[]>([])
   const [isIncomplete, setIsIncomplete] = useState(false)
   const amountsRef = useRef<HTMLDivElement>(null)
+  // One address in the document. With more, the questionnaire asks which one it is.
+  const found = imported.municipalities?.length === 1 ? imported.municipalities[0] : null
+  const municipality = startedFor(taxYear)?.answers.municipality ? null : found
+  const municipalityName = useMunicipalityName(municipality, taxYear)
+  /** Only counts once the person can read it on this page */
+  const shownMunicipality = municipalityName ? municipality : null
 
   if (!years.length) {
     return (
@@ -67,9 +74,17 @@ export function ReviewImport({ imported, started, file, files, onRestart }: Revi
 
   const isSameYear = imported.filingYear === taxYear
   const target = startedFor(taxYear)
-  const { openSteps } = confirmImport(imported, taxYear, lines, changed, target)
+  const { openSteps } = confirmImport(imported, taxYear, lines, changed, target, shownMunicipality)
   // The situation of an earlier year does not replace the answers of this simulation
   const facts = imported.facts.filter(({ stepId }) => isSameYear || !target?.answeredSteps.includes(stepId))
+  if (municipalityName) {
+    const afterRegion = facts.findIndex(({ stepId }) => stepId === "region") + 1
+    facts.splice(afterRegion, 0, {
+      label: `Commune où vous étiez domicilié(e) le 1er janvier ${taxYear}`,
+      value: municipalityName,
+      stepId: "municipality",
+    })
+  }
   const hasPartner = lines.some((line) => "person" in line.slot && line.slot.person === "partner")
   const toConfirm = lines.filter((line) => line.isToConfirm).length
   const toComplete = lines.filter(isToComplete).length
@@ -98,7 +113,14 @@ export function ReviewImport({ imported, started, file, files, onRestart }: Revi
       setIsSaving(false)
       return
     }
-    const { answers: confirmed, openSteps: open } = confirmImport(imported, taxYear, lines, changed, target)
+    const { answers: confirmed, openSteps: open } = confirmImport(
+      imported,
+      taxYear,
+      lines,
+      changed,
+      target,
+      shownMunicipality,
+    )
     // The copy of an earlier document no longer shows where the amounts come from
     const answers = { ...confirmed, keptDocuments: { ...confirmed.keptDocuments, taxReturn: copyId ? [copyId] : [] } }
     if (target) {

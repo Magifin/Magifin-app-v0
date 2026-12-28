@@ -71,6 +71,8 @@ function readPerson(value: unknown): PersonDetails | null {
   return person
 }
 
+const INS_CODE = /^\d{5}$/
+
 /** Answers received from a browser. Null when one of them is not valid. Unknown keys are left out. */
 export function readAnswers(value: unknown): WizardAnswers | null {
   if (!isObject(value)) return null
@@ -93,6 +95,11 @@ export function readAnswers(value: unknown): WizardAnswers | null {
       answers[key] = WIZARD_STEPS.map((step) => step.id).filter((id) => answer.includes(id))
       continue
     }
+    if (key === "documentMunicipalities") {
+      if (!Array.isArray(answer)) return null
+      answers[key] = answer.filter((code) => typeof code === "string" && INS_CODE.test(code)).slice(0, 3)
+      continue
+    }
     if (key === "readCertificates") {
       if (!Array.isArray(answer)) return null
       answers[key] = CERTIFICATE_IDS.filter((id) => answer.includes(id))
@@ -113,7 +120,7 @@ export function readAnswers(value: unknown): WizardAnswers | null {
     const valid = CHOICES[key]
       ? CHOICES[key].includes(answer as string)
       : key === "municipality"
-        ? typeof answer === "string" && /^\d{5}$/.test(answer)
+        ? typeof answer === "string" && INS_CODE.test(answer)
         : FLAGS.includes(key)
           ? typeof answer === "boolean"
           : isAmount(answer)

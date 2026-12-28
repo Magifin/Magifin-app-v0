@@ -7,12 +7,13 @@ import { formatCents } from "@/lib/formatMoney"
 import type { WizardAnswers } from "@/lib/wizard-store"
 
 interface CalculationTabProps {
+  simulationId: string
   answers: WizardAnswers
   result: TaxResult
   report: TaxReport
 }
 
-export function CalculationTab({ answers, result, report }: CalculationTabProps) {
+export function CalculationTab({ simulationId, answers, result, report }: CalculationTabProps) {
   return (
     <div className="space-y-8">
       <h2 className="font-[family-name:var(--font-heading)] text-lg font-bold text-foreground">
@@ -25,8 +26,8 @@ export function CalculationTab({ answers, result, report }: CalculationTabProps)
             <TaxSteps result={result} />
           </div>
         </Fold>
-        <Fold title="Voir toutes les réponses utilisées">
-          <AnswerList answers={answers} />
+        <Fold title="Voir et modifier mes réponses">
+          <AnswerList answers={answers} simulationId={simulationId} />
         </Fold>
       </div>
     </div>
