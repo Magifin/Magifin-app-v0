@@ -2,7 +2,9 @@
 
 import { AmountInput } from "@/components/wizard/amount-input"
 import { AmountName, useIsMissing } from "@/components/wizard/missing-amounts"
+import { InfoTip } from "@/components/wizard/info-tip"
 import { formatAmount } from "@/lib/amount"
+import { childcare } from "@/lib/wizard/explanations"
 import type { FiscalRuleValues } from "@/lib/wizard/use-fiscal-rules"
 
 interface ChildcareAmountsProps {
@@ -24,9 +26,12 @@ export function ChildcareAmounts({ cost, days, rules, onCostChange, onDaysChange
         </p>
       )}
       <div>
-        <label htmlFor="childcare-cost" className="mb-2 block text-sm font-medium text-foreground">
-          <AmountName id="childcareCost">Total payé dans l&apos;année, pour tous les enfants</AmountName>
-        </label>
+        <div className="mb-1 flex items-center gap-1">
+          <label htmlFor="childcare-cost" className="text-sm font-medium text-foreground">
+            <AmountName id="childcareCost">Total payé dans l&apos;année, pour tous les enfants</AmountName>
+          </label>
+          {rules && <InfoTip {...childcare(rules)} />}
+        </div>
         <AmountInput
           id="childcare-cost"
           value={cost || null}

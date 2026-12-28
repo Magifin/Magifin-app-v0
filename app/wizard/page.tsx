@@ -80,6 +80,9 @@ function WizardContent() {
   /** Someone who starts or opens another simulation decides first about the answers that are not saved */
   const [isAsking, setIsAsking] = useState(false)
 
+  /** The card that a link asked for, with the question it is on */
+  const [linked, setLinked] = useState<{ stepId: string; topicId: string } | null>(null)
+
   const showQuestions = useCallback(() => {
     // A refresh continues this draft instead of starting again
     window.history.replaceState(null, "", "/wizard")
@@ -93,6 +96,8 @@ function WizardContent() {
       const simulationId = searchParams.get("simulationId")
       const isNew = !simulationId && searchParams.get("new") === "true"
       const returnTab = readFolderTab(searchParams.get("retour"))
+      const topicId = searchParams.get("carte")
+      if (stepId && topicId) setLinked({ stepId, topicId })
 
       if ((simulationId || isNew) && !mayReplace && wizardStore.wouldLoseDraft(simulationId)) {
         setIsAsking(true)
@@ -421,7 +426,11 @@ function WizardContent() {
                   </div>
                 )}
                 {page.id === "otherIncome" || page.id === "expenses" ? (
-                  <TopicPage key={page.id} pageId={page.id} />
+                  <TopicPage
+                    key={page.id}
+                    pageId={page.id}
+                    openTopic={linked?.stepId === currentStepId ? linked.topicId : undefined}
+                  />
                 ) : (
                   page.stepIds.map((id) => {
                     const question = (

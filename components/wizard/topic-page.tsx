@@ -23,6 +23,7 @@ import { AddDocument, type AddDocumentProps } from "@/components/documents/add-d
 import { AmountInput } from "@/components/wizard/amount-input"
 import { ChildcareAmounts } from "@/components/wizard/childcare-amounts"
 import { DividendAmount } from "@/components/wizard/dividend-amount"
+import { InfoTip } from "@/components/wizard/info-tip"
 import { MissingAmounts } from "@/components/wizard/missing-amounts"
 import { NoIncome } from "@/components/wizard/no-income"
 import { OptionalAmounts } from "@/components/wizard/optional-amounts"
@@ -42,6 +43,7 @@ import {
   type PersonField,
   type PersonFieldId,
 } from "@/lib/wizard/person-fields"
+import { donationLimits, donations as donationsInfo } from "@/lib/wizard/explanations"
 import { peopleOf } from "@/lib/wizard/people"
 import { EXPENSE_TOPICS, INCOME_TOPICS, type Topic } from "@/lib/wizard/topics"
 import { useFiscalRules } from "@/lib/wizard/use-fiscal-rules"
@@ -70,15 +72,30 @@ interface Card {
   content: ReactNode
 }
 
+/** Where a link to a question arrives: one card for each question */
+function cardAnchor(pageId: TopicPageProps["pageId"], stepId: string, id: string, openTopic?: string) {
+  if (pageId !== "expenses") return undefined
+  return stepId !== "expenses" || id === (openTopic ?? "donations") ? `question-${stepId}` : undefined
+}
+
+interface TopicPageProps {
+  pageId: "otherIncome" | "expenses"
+  /** The card that a link asked for */
+  openTopic?: string
+}
+
 /** Cards to choose from, instead of a question for each amount. What is not chosen does not apply. */
-export function TopicPage({ pageId }: { pageId: "otherIncome" | "expenses" }) {
+export function TopicPage({ pageId, openTopic }: TopicPageProps) {
   const { state, setAnswer } = useWizard()
   const { answers, completedStepIds, editingSimulationId, resultOpened } = state
   const { onClear, ...people } = peopleOf(answers, setAnswer)
   const rules = useFiscalRules(answers.taxYear)
   const isPensioner = answers.status === "Retraite"
   // Chosen, but without an amount yet. The pension of someone who is retired is always asked.
-  const [opened, setOpened] = useState<string[]>(isPensioner && pageId === "otherIncome" ? ["pension"] : [])
+  const [opened, setOpened] = useState<string[]>([
+    ...(isPensioner && pageId === "otherIncome" ? ["pension"] : []),
+    ...(openTopic ? [openTopic] : []),
+  ])
   const setOpen = (id: string, isOpen: boolean) =>
     setOpened((ids) => [...ids.filter((other) => other !== id), ...(isOpen ? [id] : [])])
 
@@ -229,10 +246,11 @@ export function TopicPage({ pageId }: { pageId: "otherIncome" | "expenses" }) {
     },
     content: (
       <>
-        <p className="text-sm font-semibold text-foreground">Total de vos dons dans l&apos;année</p>
-        <p className="mb-2 mt-0.5 text-xs text-muted-foreground">
-          {rules && `Au moins ${rules.donation_min} € par association, avec une attestation fiscale.`}
-        </p>
+        <div className="flex items-center gap-1">
+          <p className="text-sm font-semibold text-foreground">Total de vos dons dans l&apos;année</p>
+          {rules && <InfoTip {...donationsInfo(rules)} />}
+        </div>
+        <p className="mb-2 mt-0.5 text-xs text-muted-foreground">{rules && donationLimits(rules)}</p>
         <AmountInput
           value={answers.donations || null}
           onChange={(value) => {
@@ -297,7 +315,7 @@ export function TopicPage({ pageId }: { pageId: "otherIncome" | "expenses" }) {
           <TopicCard
             key={id}
             {...card}
-            id={pageId === "expenses" && (stepId !== "expenses" || id === "donations") ? `question-${stepId}` : undefined}
+            id={cardAnchor(pageId, stepId, id, openTopic)}
             onToggle={() => onChange(!card.isOn)}
           >
             <MissingAmounts answers={answers} isShown={resultOpened || completedStepIds.includes(stepId)}>

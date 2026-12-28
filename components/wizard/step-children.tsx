@@ -4,6 +4,7 @@ import { Counter } from "@/components/wizard/counter"
 import { StepHeading } from "@/components/wizard/step-heading"
 import { HealthNote } from "@/components/wizard/health-note"
 import { cn } from "@/lib/utils"
+import { CHILD_DISABILITY, DEPENDANT_66, OTHER_DEPENDANT, childrenHint } from "@/lib/wizard/explanations"
 import type { WizardAnswers } from "@/lib/wizard-store"
 
 type CountKey =
@@ -40,6 +41,7 @@ export function StepChildren({ answers, onChange }: StepChildrenProps) {
       <Counter
         label="Dont avec un handicap lourd"
         help="Handicap reconnu d'au moins 66 %"
+        info={CHILD_DISABILITY}
         value={answers[disabled]}
         max={max}
         onChange={(v) => onChange(disabled, v)}
@@ -57,7 +59,8 @@ export function StepChildren({ answers, onChange }: StepChildrenProps) {
   return (
     <div>
       <StepHeading
-        hint="Chaque personne à charge augmente la partie de vos revenus qui n'est pas imposée."
+        hintTitle="Quels enfants comptent ?"
+        hint={childrenHint(answers.taxYear)}
         title="Combien d'enfants avez-vous à charge ?"
         text={`Comptez la situation au 1er janvier ${year}. Les enfants en garde alternée viennent en dessous.`}
       />
@@ -110,11 +113,13 @@ export function StepChildren({ answers, onChange }: StepChildrenProps) {
         <Counter
           label="Parents de 66 ans ou plus en situation de dépendance"
           help="Aussi vos grands-parents, frères et sœurs."
+          info={DEPENDANT_66}
           value={answers.dependants66}
           onChange={(v) => onChange("dependants66", v)}
         />
         <Counter
           label="Autres personnes à charge"
+          info={OTHER_DEPENDANT}
           value={answers.otherDependants}
           onChange={(v) => onChange("otherDependants", v)}
         />

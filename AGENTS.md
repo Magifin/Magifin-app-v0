@@ -24,6 +24,7 @@ Merging into `main` puts the site live. Never push to `main`, and never skip a t
 | Which questions share a page, main or secondary, and the first result | `lib/wizard/pages.ts`. A new question needs its `page` in `WIZARD_STEPS` |
 | Answers that are not saved yet | Only the person may lose them. Ask `wizardStore.wouldLoseDraft` before a new or another simulation opens, and show `StartedDraftChoice`. A new page also shows `UnsavedSimulationBanner` |
 | The cards to choose from (other income, expenses) | `lib/wizard/topics.ts` and `components/wizard/topic-page.tsx`. A new amount needs a card, a test checks it |
+| The "i" explanations next to a question | `lib/wizard/explanations.ts`, shown by `components/wizard/info-tip.tsx`. A limit comes from the rules, never typed in the text. A new advantage needs its `conditions` in `opportunities.ts` |
 | From the answers to the calculation | `lib/fiscal/belgium/household/from-wizard.ts` |
 | Tax calculation | `lib/fiscal/belgium/household` |
 | Rules of each declaration year | The rules database (`rules-database.ts`), with a copy in `lib/fiscal/belgium/data` for when it cannot be reached |

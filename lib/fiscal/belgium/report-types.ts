@@ -7,10 +7,14 @@ export interface OpportunityDetails {
   /** In words: "+249,90 €" or an example */
   gain: string
   why: string
+  /** The minimum, the maximum and who can have it */
+  conditions: string
   todo: string
   proof: string
   /** Question where the amount is filled in */
   stepId?: string
+  /** The card to open there, when the question has several */
+  topicId?: string
 }
 
 /** An advantage that the answers do not use yet */

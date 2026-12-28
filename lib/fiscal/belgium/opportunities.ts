@@ -74,10 +74,12 @@ function toDeclare(answers: WizardAnswers, input: HouseholdInput, rule: RuleBook
         rate: gain / 100,
         details: {
           gain: `${euros(gain)} pour 100 € de dons`,
-          why: `Vos dons réduisent votre impôt dès ${rule("donation_min")} € par association et par an. Les petits dons mensuels comptent aussi.`,
-          todo: `Additionnez vos dons de ${incomeYear} à des associations agréées, puis indiquez le total.`,
+          why: "Vos dons réduisent votre impôt. Les petits dons mensuels comptent aussi.",
+          conditions: `Au moins ${rule("donation_min")} € par association et par an, à une association agréée. Maximum ${rule("donation_income_share") * 100} % de vos revenus nets.`,
+          todo: `Additionnez vos dons de ${incomeYear}, puis indiquez le total.`,
           proof: "L'attestation fiscale de chaque association.",
           stepId: "expenses",
+          topicId: "donations",
         },
       })
     }
@@ -95,7 +97,8 @@ function toDeclare(answers: WizardAnswers, input: HouseholdInput, rule: RuleBook
         rate: gain / (days * rule("childcare_day_max")),
         details: {
           gain: `Jusqu'à ${euros(gain)} pour ${days} jours de garde`,
-          why: `La crèche n'est pas la seule à compter : la garderie de l'école, les stages et les camps aussi, si l'organisme est agréé. Maximum ${euros(rule("childcare_day_max"))} par jour et par enfant de moins de 14 ans.`,
+          why: "La crèche n'est pas la seule à compter : la garderie de l'école, les stages et les camps aussi.",
+          conditions: `Un organisme agréé. Maximum ${euros(rule("childcare_day_max"))} par jour et par enfant de moins de 14 ans, ou de moins de 21 ans avec un handicap lourd.`,
           todo: `Reprenez le montant et le nombre de jours de ${incomeYear} sur chaque attestation.`,
           proof: "L'attestation 281.86 de l'organisme.",
           stepId: "childcare",
@@ -119,8 +122,9 @@ function toDeclare(answers: WizardAnswers, input: HouseholdInput, rule: RuleBook
       max: dividends.gain,
       details: {
         gain: `Jusqu'à ${euros(dividends.gain)}`,
-        why: `Votre banque a retenu ${Math.round(rule("dividend_withholding_rate") * 100)} % sur vos dividendes d'actions. Pour les premiers ${euros(rule("dividend_exempt_max"))} de chaque personne, cet impôt vous est rendu si vous le demandez.`,
-        todo: `Demandez à votre banque le précompte mobilier retenu en ${incomeYear}, puis indiquez-le. Les dividendes de fonds ne comptent pas.`,
+        why: `Votre banque a retenu ${Math.round(rule("dividend_withholding_rate") * 100)} % sur vos dividendes d'actions. Une partie de cet impôt vous est rendue, si vous la demandez.`,
+        conditions: `Seulement pour les premiers ${euros(rule("dividend_exempt_max"))} de dividendes de chaque personne. Les dividendes de fonds ne comptent pas.`,
+        todo: `Demandez à votre banque le précompte mobilier retenu en ${incomeYear}, puis indiquez-le.`,
         proof: "Un relevé avec le nom de la société, le montant brut, l'impôt retenu et la date.",
         stepId: "otherIncome",
       },
@@ -139,10 +143,12 @@ function toDeclare(answers: WizardAnswers, input: HouseholdInput, rule: RuleBook
         rate: gain / invoice,
         details: {
           gain: `${euros(gain)} pour une facture de ${euros(invoice)}`,
-          why: `${Math.round(rule("roof_insulation_rate") * 100)} % de la facture, avec un maximum de ${euros(rule("roof_insulation_max"))} par habitation. Le logement doit être occupé depuis au moins 5 ans.`,
-          todo: `Indiquez la facture payée en ${incomeYear} à un entrepreneur. Les travaux faits vous-même ne comptent pas.`,
+          why: `${Math.round(rule("roof_insulation_rate") * 100)} % de votre facture viennent en moins de votre impôt.`,
+          conditions: `Un logement occupé depuis au moins 5 ans et des travaux faits par un entrepreneur. Maximum ${euros(rule("roof_insulation_max"))} d'impôt en moins par habitation.`,
+          todo: `Indiquez le montant de la facture payée en ${incomeYear}.`,
           proof: "La facture avec l'attestation de l'entrepreneur, et la preuve de paiement.",
           stepId: "expenses",
+          topicId: "rare",
         },
       })
     }
@@ -187,7 +193,8 @@ function toPay(answers: WizardAnswers, input: HouseholdInput, year: PaymentYear)
         details: {
           gain: `Jusqu'à ${euros(pension.gain)} par an`,
           why: `L'État rend ${Math.round(rule("pension_low_rate") * 100)} % de ce que vous versez, plus un peu de taxe communale. L'argent reste à vous, bloqué pour votre pension.`,
-          todo: `Versez jusqu'à ${euros(max)}${perPerson(pension.people)} ${deadline}. Ouvert entre 18 et 64 ans.`,
+          conditions: `Entre 18 et 64 ans. Maximum ${euros(max)} par personne et par an à ce taux.`,
+          todo: `Versez jusqu'à ${euros(max)}${perPerson(pension.people)} ${deadline}.`,
           proof: "L'attestation 281.60 de la banque ou de l'assureur.",
           stepId: "pension",
         },
@@ -211,7 +218,8 @@ function toPay(answers: WizardAnswers, input: HouseholdInput, year: PaymentYear)
         isPartner: true,
         details: {
           gain: `Jusqu'à ${euros(longTerm.gain)} par an`,
-          why: "Une assurance-vie d'au moins 10 ans donne une réduction d'impôt en plus de l'épargne pension. Votre maximum dépend de vos revenus et de votre prêt.",
+          why: "Une assurance-vie donne une réduction d'impôt en plus de l'épargne pension.",
+          conditions: "Un contrat d'au moins 10 ans, commencé avant vos 65 ans. Votre maximum dépend de vos revenus et de votre prêt.",
           todo: `Versez jusqu'à ${[...new Set(payments)].join(" et ")}${payments.length > 1 && new Set(payments).size === 1 ? " par personne" : ""} ${deadline}.`,
           proof: "L'attestation annuelle de l'assureur.",
           stepId: "expenses",
@@ -229,7 +237,8 @@ function toPay(answers: WizardAnswers, input: HouseholdInput, year: PaymentYear)
       details: {
         gain: `Jusqu'à ${euros(rule("flexi_job_exempt_max"))} par an sans impôt`,
         why: "Un flexi-job complète votre salaire. L'employeur paie une cotisation spéciale, et vous gardez tout.",
-        todo: "Il faut déjà travailler au moins à 4/5e temps et choisir un secteur autorisé.",
+        conditions: `Travailler déjà au moins à 4/5e temps. Maximum ${euros(rule("flexi_job_exempt_max"))} par an sans impôt.`,
+        todo: "Cherchez un employeur dans un secteur autorisé, comme l'horeca ou le commerce.",
         proof: "La fiche de salaire de l'employeur.",
       },
     })
