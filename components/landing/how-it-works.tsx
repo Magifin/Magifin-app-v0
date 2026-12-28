@@ -22,17 +22,17 @@ const STEPS = [
 export const HowItWorks = () => (
   <section id="how-it-works" className="scroll-mt-20 border-t border-border/50 px-6 py-20">
     <div className="mx-auto max-w-6xl">
-      <h2 className="font-[family-name:var(--font-heading)] text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+      <h2 className="text-center font-[family-name:var(--font-heading)] text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
         Comment ça marche
       </h2>
       <ol className="mt-10 grid gap-10 md:grid-cols-3">
         {STEPS.map(({ icon, title, text }, index) => (
-          <li key={title}>
-            <IconCircle icon={icon} tone="done" />
+          <li key={title} className="flex flex-col items-center text-center">
+            <IconCircle icon={icon} tone="done" className="h-14 w-14" />
             <h3 className="mt-5 text-lg font-semibold text-foreground">
               {index + 1}. {title}
             </h3>
-            <p className="mt-2 leading-relaxed text-muted-foreground">{text}</p>
+            <p className="mt-2 max-w-sm leading-relaxed text-muted-foreground text-balance">{text}</p>
           </li>
         ))}
       </ol>
