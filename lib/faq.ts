@@ -113,6 +113,11 @@ export const FAQ: { title: string; items: Question[] }[] = [
           "Vérifiez-la. L'administration ne connaît pas toujours toutes vos dépenses, par exemple certains frais de garde ou une pension alimentaire. Si un montant manque, vous pouvez la corriger dans MyMinfin avant la date limite.",
       },
       {
+        question: "Frais professionnels : forfait ou frais réels ?",
+        answer:
+          "Le forfait est compté sans preuve. Si vos dépenses pour travailler sont plus élevées, vous pouvez déclarer vos frais réels, avec des preuves. Magifin additionne vos dépenses, calcule la partie déductible et vous dit ce qui est le plus avantageux.",
+      },
+      {
         question: "Dois-je envoyer mes preuves au fisc ?",
         answer: "Non, sauf si l'administration vous les demande. Gardez-les : votre espace Magifin sert aussi à cela.",
       },

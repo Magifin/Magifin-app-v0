@@ -1,0 +1,25 @@
+{
+  "sources": [
+    "Home to work by car, 0.15 euro per km: CIR 92 art. 66 par. 4 and 5. Not for a car with CO2 emissions bought from 1 January 2026: law of 25 November 2021 (DOC 55 2170), circular 2026/C/11",
+    "Home to work by bike: CIR 92 art. 66bis, indexed by the SPF: 0.35 for income 2024, 0.36 for 2025, 0.37 for 2026",
+    "Costs of a car: CIR 92 art. 66 and 550. 120% - (0.5% x coefficient x CO2), coefficient 1 for diesel and 0.95 for petrol",
+    "Car bought before 2018, lowest share for a natural person: CIR 92 art. 550, 75% for declaration 2026 and 70% for 2027",
+    "Car bought from July 2023 to December 2025: no lowest share from income 2025 on, at most 75% for declaration 2026 and 50% for 2027 (Wolters Kluwer, ITAA)",
+    "Restaurant 69%, gifts and receptions 50%: CIR 92 art. 53, 8 and 8bis"
+  ],
+  "carRates": {
+    "base": 1.2,
+    "perGram": 0.005,
+    "coefficient": { "diesel": 1, "petrol": 0.95 },
+    "highEmission": 200,
+    "lowest": 0.5,
+    "lowestHighEmission": 0.4
+  },
+  "restaurant": 0.69,
+  "gifts": 0.5,
+  "years": {
+    "2025": { "carPerKm": 0.15, "bikePerKm": 0.35, "lowestBefore2018": 0.75, "highestSinceJuly2023": null },
+    "2026": { "carPerKm": 0.15, "bikePerKm": 0.36, "lowestBefore2018": 0.75, "highestSinceJuly2023": 0.75 },
+    "2027": { "carPerKm": 0.15, "bikePerKm": 0.37, "lowestBefore2018": 0.7, "highestSinceJuly2023": 0.5 }
+  }
+}

@@ -29,57 +29,65 @@ function professionStandard(base: number, rule: RuleBook): number {
 }
 
 /**
- * Art. 49 to 53: income minus social contributions, then the higher of the standard and the actual
- * expenses. The pay of a helping partner is an actual expense. Each category has its own maximum.
- * Gains taxed with the normal scale count for the standard expenses, except after the activity ended.
+ * What counts for each activity before a choice is made: income minus social contributions, the
+ * standard expenses, and the pay of a helping partner, which is an actual expense.
  */
-export function activityIncome(person: PersonInput, rule: RuleBook): ActivityIncome {
-  const net = (
-    gross: number | undefined,
-    contributions: number | undefined,
-    actual: number,
-    standard: (base: number) => number,
-    gains = 0,
-  ) => {
-    const base = positive(gross) + gains - positive(contributions)
-    return base - Math.max(standard(positive(base)), actual)
-  }
-  const share = (name: string) => (base: number) =>
-    Math.min(base * rule(`${name}_expenses_rate`), rule(`${name}_expenses_max`))
-
+export function activityExpenses(person: PersonInput, rule: RuleBook) {
   const helperPaid = positive(person.helperPaid)
   const paidByBusiness = positive(person.businessProfit) >= positive(person.professionIncome)
   const gains = positive(person.normalGains)
   const gainsOfProfession = !positive(person.businessProfit) && positive(person.professionIncome) > 0
   const isActive = positive(person.businessProfit) > 0 || gainsOfProfession
-  const business = net(
-    person.businessProfit,
-    person.businessContributions,
-    positive(person.businessExpenses) + (paidByBusiness ? helperPaid : 0),
-    share("business"),
-    isActive && !gainsOfProfession ? gains : 0,
-  )
-  const profession = net(
-    person.professionIncome,
-    person.professionContributions,
-    positive(person.professionExpenses) + (paidByBusiness ? 0 : helperPaid),
-    (base) => professionStandard(base, rule),
-    gainsOfProfession ? gains : 0,
-  )
+  const of = (
+    gross: number | undefined,
+    contributions: number | undefined,
+    standard: (base: number) => number,
+    { gains = 0, helperPaid = 0 } = {},
+  ) => {
+    const base = positive(gross) + gains - positive(contributions)
+    return { base, standard: standard(positive(base)), helperPaid }
+  }
+  const share = (name: string) => (base: number) =>
+    Math.min(base * rule(`${name}_expenses_rate`), rule(`${name}_expenses_max`))
+
+  return {
+    /** Gains after the activity ended have no standard expenses */
+    gainsApart: isActive ? 0 : gains,
+    business: of(person.businessProfit, person.businessContributions, share("business"), {
+      gains: isActive && !gainsOfProfession ? gains : 0,
+      helperPaid: paidByBusiness ? helperPaid : 0,
+    }),
+    profession: of(person.professionIncome, person.professionContributions, (base) => professionStandard(base, rule), {
+      gains: gainsOfProfession ? gains : 0,
+      helperPaid: paidByBusiness ? 0 : helperPaid,
+    }),
+    director: of(person.directorPay, person.directorContributions, share("director")),
+    helper: of(person.helperPay, person.helperContributions, share("helper")),
+  }
+}
+
+/**
+ * Art. 49 to 53: income minus social contributions, then the higher of the standard and the actual
+ * expenses. The pay of a helping partner is an actual expense. Each category has its own maximum.
+ * Gains taxed with the normal scale count for the standard expenses, except after the activity ended.
+ */
+export function activityIncome(person: PersonInput, rule: RuleBook): ActivityIncome {
+  const { gainsApart, ...activities } = activityExpenses(person, rule)
+  const net = (activity: (typeof ACTIVITIES)[number], actual: number | undefined) => {
+    const { base, standard, helperPaid } = activities[activity]
+    return base - Math.max(standard, positive(actual) + helperPaid)
+  }
+  const business = net("business", person.businessExpenses)
+  const profession = net("profession", person.professionExpenses)
 
   // Art. 68: the investment deduction cannot create a loss
   const deduction = positive(person.investmentDeduction)
   const fromBusiness = Math.min(deduction, positive(business))
   return {
-    business: business - fromBusiness + (isActive ? 0 : gains),
+    business: business - fromBusiness + gainsApart,
     profession: profession - Math.min(deduction - fromBusiness, positive(profession)),
-    director: net(
-      person.directorPay,
-      person.directorContributions,
-      positive(person.directorExpenses),
-      share("director"),
-    ),
-    helper: net(person.helperPay, person.helperContributions, positive(person.helperExpenses), share("helper")),
+    director: net("director", person.directorExpenses),
+    helper: net("helper", person.helperExpenses),
   }
 }
 

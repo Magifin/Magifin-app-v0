@@ -30,10 +30,11 @@ import { OptionalAmounts } from "@/components/wizard/optional-amounts"
 import { PersonAmount, type PeopleProps } from "@/components/wizard/person-amounts"
 import { PageTitle, StepHeading } from "@/components/wizard/step-heading"
 import { TopicCard } from "@/components/wizard/topic-card"
+import { WorkExpenses } from "@/components/work-expenses/work-expenses"
 import { hasIncome } from "@/lib/fiscal/belgium/household/from-wizard"
 import { formatAmount } from "@/lib/amount"
 import { track } from "@/lib/track"
-import { getAvailableSteps, receivedDividends, useWizard } from "@/lib/wizard-store"
+import { getAvailableSteps, hasActivity, hasSalaryStep, receivedDividends, useWizard } from "@/lib/wizard-store"
 import {
   EXPENSE_FIELDS,
   OTHER_EXPENSE_FIELDS,
@@ -46,6 +47,7 @@ import {
 import { donationLimits, donations as donationsInfo } from "@/lib/wizard/explanations"
 import { peopleOf } from "@/lib/wizard/people"
 import { EXPENSE_TOPICS, INCOME_TOPICS, type Topic } from "@/lib/wizard/topics"
+import { detailsOf, isExpenseField } from "@/lib/wizard/work-expenses"
 import { useFiscalRules } from "@/lib/wizard/use-fiscal-rules"
 
 const ICONS: Record<string, LucideIcon> = {
@@ -124,20 +126,27 @@ export function TopicPage({ pageId, openTopic }: TopicPageProps) {
       onYouChange: keepOpen(people.onYouChange),
       onPartnerChange: keepOpen(people.onPartnerChange),
     }
+    const [first] = fields
+    const expenseField = isExpenseField(first.id) ? first.id : null
+    const isStarted =
+      expenseField !== null &&
+      (["you", "partner"] as const).some((owner) => detailsOf(answers, owner, expenseField).chosen.length > 0)
     return {
       id: topic.id,
       stepId,
       icon: ICONS[topic.id],
       label: topic.label,
-      description: topic.description,
+      description: isStarted && !topic.fields.some(isFilled) ? "Votre calcul est gardé" : topic.description,
       isOn: opened.includes(topic.id) || topic.fields.some(isFilled),
       onChange: (isOn) => {
         setOpen(topic.id, isOn)
         if (!isOn) onClear(topic.fields)
       },
       content:
-        fields.length === 1 ? (
-          <PersonAmount field={{ ...fields[0], label: "Montant de l'année" }} {...props} />
+        expenseField ? (
+          <WorkExpenses isNamed field={{ ...first, id: expenseField }} {...props} />
+        ) : fields.length === 1 ? (
+          <PersonAmount field={{ ...first, label: "Montant de l'année" }} {...props} />
         ) : (
           <OptionalAmounts groups={[{ title: "", fields }]} {...props} />
         ),
@@ -264,6 +273,9 @@ export function TopicPage({ pageId, openTopic }: TopicPageProps) {
   }
 
   const steps = getAvailableSteps(answers).map(({ id }) => id)
+  // Someone who is only self-employed has this on the page about the activity
+  const isEmployee = hasSalaryStep(answers) || !hasActivity(answers) || people.you.actualWorkExpenses !== undefined
+  const expenseTopics = EXPENSE_TOPICS.filter(({ id }) => id !== "actualWorkExpenses" || isEmployee)
   const incomeFields = otherIncomeGroups(answers.taxYear).flatMap(({ fields }) => fields)
   const income = INCOME_TOPICS.map((topic) => toCard("otherIncome", topic, incomeFields))
   const cards =
@@ -276,7 +288,7 @@ export function TopicPage({ pageId, openTopic }: TopicPageProps) {
           pensionSaving,
           vouchers,
           donations,
-          ...EXPENSE_TOPICS.map((topic) => toCard("expenses", topic, [...EXPENSE_FIELDS, ...OTHER_EXPENSE_FIELDS])),
+          ...expenseTopics.map((topic) => toCard("expenses", topic, [...EXPENSE_FIELDS, ...OTHER_EXPENSE_FIELDS])),
         ]
 
   const questions =

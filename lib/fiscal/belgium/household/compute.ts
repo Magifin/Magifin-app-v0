@@ -18,6 +18,7 @@ import type {
   PersonInput,
   PersonResult,
 } from "./types"
+import { standardOf, totalPay, workPay } from "./work-pay"
 
 type Bracket = [upTo: number, rate: number]
 
@@ -127,44 +128,22 @@ function householdIncomes(people: readonly PersonInput[], rule: RuleBook): Perso
 /** Art. 51: the higher of the standard amount and the actual expenses, spread over all pay */
 function personIncome(person: PersonInput, rule: RuleBook): PersonIncome {
   const actual = positive(person.actualWorkExpenses)
-  const commuting = person.commuting
-  const foreignNeighbour = positive(person.foreignSalary?.neighbour)
-  const foreignOther = positive(person.foreignSalary?.other)
-  const youngAthlete = Math.min(positive(person.youngAthletePay), rule("sport_young_max"))
-  const mainSalary =
-    positive(person.salary) +
-    foreignNeighbour +
-    foreignOther +
-    positive(positive(person.resultBonus) - rule("result_bonus_exempt_max")) +
-    positive(positive(person.flexiJob) - rule("flexi_job_exempt_max"))
-  // Art. 171, 1°, i: only when the other work brings in more than the sport
-  const sportPay = positive(person.sportPay)
-  const sport = mainSalary > sportPay ? sportPay : 0
-  const salaryBeforeCommuting =
-    mainSalary + (sportPay - sport) + (positive(person.youngAthletePay) - youngAthlete)
-  const holidayPay = positive(person.holidayPay)
-  const arrears = positive(person.arrears) + positive(person.severancePay)
+  const pay = workPay(person, rule)
 
   const net = (useActual: boolean) => {
-    const publicTransport = positive(commuting?.publicTransport)
-    const other = positive(commuting?.other)
-    const paid = publicTransport + other
     // The commuting exemption is lost with actual expenses
-    const exempt = useActual ? 0 : publicTransport + Math.min(other, rule("commuting_exempt_max"))
-    const salary = salaryBeforeCommuting + paid - exempt
-    const total = salary + holidayPay + arrears + youngAthlete + sport
-    const expenses = useActual
-      ? actual
-      : Math.min(total * rule("work_expenses_rate"), rule("work_expenses_max"))
+    const exempt = useActual ? 0 : pay.commutingExempt
+    const total = totalPay(pay, exempt)
+    const expenses = useActual ? actual : standardOf(total, rule)
     const kept = total > 0 ? positive(1 - expenses / total) : 0
     return {
-      salary: salary * kept,
-      holidayPay: holidayPay * kept,
-      arrears: arrears * kept,
-      youngAthlete: youngAthlete * kept,
-      sport: sport * kept,
-      foreignNeighbour: foreignNeighbour * kept,
-      foreignOther: foreignOther * kept,
+      salary: (pay.salaryBeforeCommuting + pay.commuting - exempt) * kept,
+      holidayPay: pay.holidayPay * kept,
+      arrears: pay.arrears * kept,
+      youngAthlete: pay.youngAthlete * kept,
+      sport: pay.sport * kept,
+      foreignNeighbour: pay.foreignNeighbour * kept,
+      foreignOther: pay.foreignOther * kept,
     }
   }
   const standard = net(false)

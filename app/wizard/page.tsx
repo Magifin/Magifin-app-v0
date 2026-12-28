@@ -25,7 +25,7 @@ import { useAuth } from "@/lib/auth-context"
 import { mapWizardAnswers } from "@/lib/fiscal/belgium/household/from-wizard"
 import { getAvailableTaxYears } from "@/lib/fiscal/tax-year"
 import { buildFolderUrl, buildImportUrl, readFolderTab } from "@/lib/resume-url"
-import { isStepAnswered } from "@/lib/wizard/open-questions"
+import { isOptional, isStepAnswered } from "@/lib/wizard/open-questions"
 import {
   FIRST_RESULT,
   countBeforeResult,
@@ -217,12 +217,17 @@ function WizardContent() {
 
   // A secondary question can wait: the result page offers it again
   const canPass = page.group === "secondary" && mapWizardAnswers(answers).status === "ready"
-  const isPassing = canPass && opened.answers === answers && getAnsweredSteps(page, answers).length === 0
+  const isUnchanged = opened.answers === answers
+  const isPassing = canPass && isUnchanged && getAnsweredSteps(page, answers).length === 0
 
   const completePage = (changes: Partial<WizardAnswers> = {}) => {
     if (isFirstResult) return
     for (const [key, value] of Object.entries(changes)) setAnswer(key as keyof WizardAnswers, value as never)
-    setCompletedStepIds([...new Set([...completedStepIds, ...getAnsweredSteps(page, { ...answers, ...changes })])])
+    // An optional question where something was just filled in was not skipped, even if the page has others without an answer
+    const filled = isUnchanged ? [] : page.stepIds.filter(isOptional)
+    setCompletedStepIds([
+      ...new Set([...completedStepIds, ...getAnsweredSteps(page, { ...answers, ...changes }), ...filled]),
+    ])
   }
 
   const handleNext = () => {

@@ -12,6 +12,7 @@ import {
 } from "@/lib/wizard/person-fields"
 import { defaultAnswers, PAPER_IDS, WIZARD_STEPS, type WizardAnswers } from "@/lib/wizard/answers"
 import { CERTIFICATE_IDS } from "@/lib/wizard/certificate"
+import { readExpenseDetails } from "@/lib/wizard/work-expenses"
 
 const DOCUMENT_ID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i
 const MAX_KEPT_DOCUMENTS = 20
@@ -110,6 +111,10 @@ export function readAnswers(value: unknown): WizardAnswers | null {
       answers[key] = Object.fromEntries(
         (["you", "partner"] as const).filter((owner) => isAmount(answer[owner])).map((owner) => [owner, answer[owner]]),
       )
+      continue
+    }
+    if (key === "expenseDetails") {
+      answers[key] = readExpenseDetails(answer)
       continue
     }
     if (key === "keptDocuments") {

@@ -15,8 +15,10 @@ import {
   type ActivityKind,
   type PersonFieldId,
 } from "@/lib/wizard/person-fields"
+import { WorkExpenses } from "@/components/work-expenses/work-expenses"
 import { YesNoChoice } from "@/components/wizard/yes-no-choice"
 import { cn } from "@/lib/utils"
+import { isExpenseField } from "@/lib/wizard/work-expenses"
 import type { YesNo } from "@/lib/wizard-store"
 
 interface StepActivityProps extends PeopleProps {
@@ -72,9 +74,13 @@ export function StepActivity({ document, taxYear, onClear, salary, ...people }: 
               </label>
               {open && (
                 <div className="mt-5 space-y-6 pl-7">
-                  {kind.fields.map((field) => (
-                    <PersonAmount key={field.id} field={field} {...people} />
-                  ))}
+                  {kind.fields.map((field) =>
+                    isExpenseField(field.id) ? (
+                      <WorkExpenses key={field.id} field={{ ...field, id: field.id }} {...people} />
+                    ) : (
+                      <PersonAmount key={field.id} field={field} {...people} />
+                    ),
+                  )}
                 </div>
               )}
             </div>
