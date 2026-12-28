@@ -12,6 +12,7 @@ import { ResultAmount } from "@/components/results/result-amount"
 import { SaveConflict } from "@/components/results/save-conflict"
 import { PartnerTag } from "@/components/results/tag"
 import { BalanceAmount, TaxPicture } from "@/components/results/tax-breakdown"
+import { VisitorDocuments } from "@/components/results/visitor-documents"
 import {
   LockedAdvantages,
   NextStages,
@@ -213,6 +214,7 @@ export function ResultsContent() {
               </p>
             </div>
           </Fold>
+          <VisitorDocuments answers={answers} />
           <Fold title="Voir et modifier mes réponses">
             <AnswerList answers={answers} />
           </Fold>

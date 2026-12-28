@@ -83,13 +83,16 @@ export function AnswerList({ answers, simulationId }: AnswerListProps) {
           </div>
         </div>
       )}
-      <Link
-        href={buildImportUrl(simulationId, simulationId ? "folder" : "results")}
-        className="mt-5 inline-flex min-h-10 items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline"
-      >
-        <FileUp className="h-4 w-4" aria-hidden />
-        Ajouter ou remplacer ma déclaration MyMinfin (PDF)
-      </Link>
+      {/* A visitor finds their documents on the page itself */}
+      {simulationId && (
+        <Link
+          href={buildImportUrl(simulationId, "folder")}
+          className="mt-5 inline-flex min-h-10 items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline"
+        >
+          <FileUp className="h-4 w-4" aria-hidden />
+          {answers.importedYear ? "Remplacer" : "Ajouter"} ma déclaration MyMinfin (PDF)
+        </Link>
+      )}
     </div>
   )
 }

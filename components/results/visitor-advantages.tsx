@@ -153,9 +153,9 @@ export function NextStages({ report, taxYear }: VisitorAdvantagesProps) {
           const isDone = index === 0
           const isNext = index === 1
           return (
-            <li key={title} className="flex gap-4 sm:flex-col">
+            <li key={title} className="relative flex gap-4 sm:flex-col sm:items-center">
               {/* The line shows how far the person is: the first part is behind them */}
-              <div aria-hidden className="flex flex-col items-center sm:flex-row">
+              <div aria-hidden className="flex flex-col items-center">
                 <span
                   className={cn(
                     "flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold",
@@ -167,10 +167,16 @@ export function NextStages({ report, taxYear }: VisitorAdvantagesProps) {
                   {isDone ? <Check className="h-5 w-5" /> : index + 1}
                 </span>
                 {index < stages.length - 1 && (
-                  <span className={cn("w-1 flex-1 sm:h-1 sm:w-auto", isDone ? "bg-primary" : "bg-muted")} />
+                  <span
+                    className={cn(
+                      "w-1 flex-1 sm:absolute sm:top-[1.125rem] sm:left-[calc(50%+1.75rem)] sm:h-1 sm:w-[calc(100%-3.5rem)] sm:rounded-full",
+                      isDone ? "bg-primary" : "bg-muted",
+                    )}
+                  />
                 )}
               </div>
-              <div className="flex flex-1 flex-col items-start pb-8 sm:pr-6 sm:pb-0">
+              {/* Titles stand under their circle. The lists keep one straight edge, which is easier to read. */}
+              <div className="flex flex-1 flex-col items-start pb-8 sm:items-center sm:px-3 sm:pb-0">
                 <h3 className="font-bold text-card-foreground">{title}</h3>
                 <p className="text-sm font-semibold text-accent">{price}</p>
                 <ul className="mt-3 space-y-1.5 text-sm text-muted-foreground">
