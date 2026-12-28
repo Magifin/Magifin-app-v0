@@ -2,6 +2,7 @@ import Link from "next/link"
 import { ArrowRight, Calculator, PiggyBank, ShieldCheck } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { IconCircle } from "@/components/ui/icon-circle"
+import { PUBLIC_INSURANCE_URL } from "@/lib/offers"
 
 const PRODUCTS = [
   {
@@ -23,8 +24,8 @@ const PRODUCTS = [
     text: "Une épargne-pension peut réduire votre impôt. Notre partenaire Assurances Maron vous conseille et vous fait une offre.",
     action: (
       <Button variant="outline" asChild>
-        <Link href="/wizard?new=true">
-          Voir ce que je gagne
+        <Link href={PUBLIC_INSURANCE_URL}>
+          Voir les assurances
           <ArrowRight className="ml-1 h-4 w-4" />
         </Link>
       </Button>

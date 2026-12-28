@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/lib/auth-context"
 import { BackLink } from "@/components/dashboard/back-link"
+import { UnsavedSimulationBanner } from "@/components/unsaved-simulation-banner"
 import { DashboardHeader } from "@/components/dashboard/header"
 
 export default function ProfilPage() {
@@ -103,6 +104,7 @@ export default function ProfilPage() {
 
   return (
     <div>
+      <UnsavedSimulationBanner />
       <BackLink />
       <DashboardHeader
         title="Profil"

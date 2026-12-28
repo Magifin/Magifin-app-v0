@@ -321,6 +321,22 @@ function createWizardStore() {
     return JSON.stringify(state.answers) !== JSON.stringify(state.lastSavedAnswers)
   }
 
+  /** Opening this simulation, or a new one without an id, would replace answers that are not saved yet */
+  const wouldLoseDraft = (simulationId: string | null): boolean => {
+    hydrate()
+    return hasUnsavedChanges() && (simulationId === null || state.editingSimulationId !== simulationId)
+  }
+
+  /** Goes on with changes to a saved simulation that are not saved yet. False if there are none. */
+  const resumeChanges = (simulationId: string, stepId?: string, returnTab: FolderTab | null = null): boolean => {
+    hydrate()
+    if (state.editingSimulationId !== simulationId || !hasUnsavedChanges()) return false
+    state = { ...state, currentStepId: stepId ?? state.currentStepId, returnTab }
+    persist()
+    emit()
+    return true
+  }
+
   return {
     getSnapshot,
     getServerSnapshot,
@@ -342,6 +358,8 @@ function createWizardStore() {
     replaceDocument,
     markResultSeen,
     hasUnsavedChanges,
+    wouldLoseDraft,
+    resumeChanges,
     isHydrated: () => isHydrated,
   }
 }

@@ -4,6 +4,7 @@ import { Footer } from "@/components/landing/footer"
 import { Header } from "@/components/landing/header"
 import { Questions } from "@/components/landing/questions"
 import { Button } from "@/components/ui/button"
+import { UnsavedSimulationBanner } from "@/components/unsaved-simulation-banner"
 import { FAQ } from "@/lib/faq"
 
 export const metadata: Metadata = {
@@ -16,6 +17,7 @@ export default function FaqPage() {
     <div className="min-h-screen bg-background">
       <Header />
       <main className="mx-auto max-w-3xl px-6 pt-28 pb-20">
+        <UnsavedSimulationBanner className="mb-12" />
         <h1 className="font-[family-name:var(--font-heading)] text-3xl font-bold text-foreground sm:text-4xl">
           Questions fréquentes
         </h1>

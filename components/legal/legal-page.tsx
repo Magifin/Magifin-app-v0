@@ -2,6 +2,7 @@ import type { ReactNode } from "react"
 import Link from "next/link"
 import { Footer } from "@/components/landing/footer"
 import { Header } from "@/components/landing/header"
+import { UnsavedSimulationBanner } from "@/components/unsaved-simulation-banner"
 import { COMPANY, isComplete, LEGAL_UPDATED } from "@/lib/company"
 
 export interface LegalSection {
@@ -21,6 +22,7 @@ export const LegalPage = ({ title, intro, sections }: LegalPageProps) => (
   <div className="min-h-screen bg-background">
     <Header />
     <main className="mx-auto max-w-5xl px-6 pt-28 pb-20">
+      <UnsavedSimulationBanner className="mb-12" />
       <h1 className="font-[family-name:var(--font-heading)] text-3xl font-bold text-foreground text-balance sm:text-4xl">
         {title}
       </h1>

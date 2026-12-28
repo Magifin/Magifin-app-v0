@@ -3,6 +3,7 @@ import Link from "next/link"
 import { ArrowLeft, Check } from "lucide-react"
 import { ShowInMenu } from "@/components/dashboard/show-in-menu"
 import { Questions } from "@/components/landing/questions"
+import { UnsavedSimulationBanner } from "@/components/unsaved-simulation-banner"
 import { Button } from "@/components/ui/button"
 import { FREE_DOCUMENTS } from "@/lib/documents"
 import { PRICE_QUESTIONS } from "@/lib/faq"
@@ -82,6 +83,7 @@ export default async function OffersPage({ searchParams }: { searchParams: Promi
           <ArrowLeft className="h-4 w-4" />
           {isFromHome ? "Revenir à l'accueil" : "Revenir à mon résultat"}
         </Link>
+        {isFromHome && <UnsavedSimulationBanner className="mt-6 mb-0" />}
         <h1 className="mt-8 font-[family-name:var(--font-heading)] text-3xl font-bold text-foreground text-balance sm:text-4xl">
           {isUpgrade ? `Débloquez votre déclaration ${year}` : "Votre résultat est gratuit. Payez seulement pour remplir votre déclaration."}
         </h1>

@@ -54,6 +54,31 @@ describe("saving a simulation", () => {
     expect(store.getSnapshot().answers.annualGrossIncome).toBe(2)
   })
 
+  it("asks before a new or another simulation replaces answers that are not saved", async () => {
+    const { store } = await load()
+    expect(store.wouldLoseDraft(null)).toBe(false)
+    store.setAnswer("annualGrossIncome", 1)
+    expect(store.wouldLoseDraft(null)).toBe(true)
+    expect(store.wouldLoseDraft("other")).toBe(true)
+
+    store.editSimulation({ id: "a", savedAt: "1", answers: {} })
+    expect(store.wouldLoseDraft(null)).toBe(false)
+    expect(store.resumeChanges("a")).toBe(false)
+    store.setAnswer("annualGrossIncome", 2)
+    expect(store.wouldLoseDraft("a")).toBe(false)
+    expect(store.wouldLoseDraft("b")).toBe(true)
+  })
+
+  it("goes on with changes that are not saved yet, instead of loading the simulation again", async () => {
+    const { store } = await load()
+    store.editSimulation({ id: "a", savedAt: "1", answers: {} })
+    store.setAnswer("annualGrossIncome", 2)
+    expect(store.resumeChanges("b", "children")).toBe(false)
+    expect(store.resumeChanges("a", "children", "remplir")).toBe(true)
+    expect(store.getSnapshot()).toMatchObject({ currentStepId: "children", returnTab: "remplir" })
+    expect(store.getSnapshot().answers.annualGrossIncome).toBe(2)
+  })
+
   it("sends the version the changes start from, and then continues from the new one", async () => {
     const { store, saveDraft } = await load()
     store.editSimulation({ id: "s1", savedAt: "v1", answers: { annualGrossIncome: 1 } })

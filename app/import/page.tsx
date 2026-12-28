@@ -1,12 +1,13 @@
 "use client"
 
-import { Suspense, useEffect, useRef, useState } from "react"
+import { Suspense, useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { ArrowLeft } from "lucide-react"
 import { AccountDropdown } from "@/components/account-dropdown"
 import { ChooseDocument } from "@/components/import/choose-document"
 import { ShowInMenu, ShowParentInMenu } from "@/components/dashboard/show-in-menu"
+import { StartedDraftChoice } from "@/components/started-draft-choice"
 import { ReviewImport } from "@/components/import/review-import"
 import { useAuth } from "@/lib/auth-context"
 import { requestJson } from "@/lib/request-json"
@@ -20,7 +21,7 @@ import type { ImportedAnswers, StartedSimulation } from "@/lib/wizard/import"
 
 /** The simulation to complete, opened in the wizard so that it can be saved again */
 async function openSimulation(simulationId: string | null): Promise<StartedSimulation> {
-  if (simulationId) {
+  if (simulationId && !wizardStore.resumeChanges(simulationId)) {
     const { simulation } = await requestJson<{ simulation: Simulation }>(`/api/simulations/${simulationId}`)
     const { wizard_answers: saved, tax_year, updated_at } = simulation
     wizardStore.editSimulation({
@@ -39,7 +40,8 @@ function ImportContent() {
   const { user, isLoading } = useAuth()
   const searchParams = useSearchParams()
   const [simulationId] = useState(searchParams.get("simulationId"))
-  const [isUpdate] = useState(simulationId !== null || searchParams.get("current") === "true")
+  /** The document goes to a simulation that exists, not to a new one */
+  const [isUpdate, setIsUpdate] = useState(simulationId !== null || searchParams.get("current") === "true")
   const [from] = useState(readImportOrigin(searchParams.get("from")))
   const [started, setStarted] = useState<StartedSimulation | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -47,29 +49,39 @@ function ImportContent() {
   const [readFile, setReadFile] = useState<File | null>(null)
   const files = useDocuments(user !== null)
   const [chosenFile, setChosenFile] = useState<File | null>(null)
+  /** Someone who starts or opens another simulation decides first about the answers that are not saved */
+  const [isAsking, setIsAsking] = useState(false)
   const hasOpened = useRef(false)
   const isLeaving = useRef(false)
+
+  const open = useCallback(
+    (id: string | null, isExisting: boolean) => {
+      setIsAsking(false)
+      setIsUpdate(isExisting)
+      const file = takeTaxReturn()
+      if (!isExisting) {
+        setChosenFile(file)
+        return
+      }
+      openSimulation(id)
+        .then((opened) => {
+          // A refresh continues with the changes made since. A change of address would stop a click on "Retour".
+          if (id && !isLeaving.current) window.history.replaceState(null, "", buildImportUrl(undefined, from))
+          setChosenFile(file)
+          setStarted(opened)
+        })
+        .catch((e: Error) => setError(e.message))
+    },
+    [from],
+  )
 
   useEffect(() => {
     // The draft of another account is erased once the session is known
     if (isLoading || hasOpened.current) return
     hasOpened.current = true
-    const file = takeTaxReturn()
-    if (!isUpdate) {
-      setChosenFile(file)
-      return
-    }
-    openSimulation(simulationId)
-      .then((opened) => {
-        // A refresh continues with the changes made since. A change of address would stop a click on "Retour".
-        if (simulationId && !isLeaving.current) {
-          window.history.replaceState(null, "", buildImportUrl(undefined, from))
-        }
-        setChosenFile(file)
-        setStarted(opened)
-      })
-      .catch((e: Error) => setError(e.message))
-  }, [isUpdate, isLoading, simulationId, from])
+    if (wizardStore.wouldLoseDraft(simulationId) && (simulationId || !isUpdate)) setIsAsking(true)
+    else open(simulationId, isUpdate)
+  }, [isUpdate, isLoading, simulationId, open])
 
   const editingId = started ? wizardStore.getSnapshot().editingSimulationId : simulationId
 
@@ -123,7 +135,14 @@ function ImportContent() {
         </div>
       </header>
       <main className="mx-auto max-w-2xl px-6 py-10">
-        {error ? (
+        {isAsking ? (
+          <StartedDraftChoice
+            isOther={simulationId !== null}
+            resumeLabel="Ajouter mon document à celle-ci"
+            onResume={() => open(null, true)}
+            onReplace={() => open(simulationId, simulationId !== null)}
+          />
+        ) : error ? (
           <p role="alert" className="text-sm text-destructive">
             {error}
           </p>

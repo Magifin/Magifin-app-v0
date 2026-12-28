@@ -22,6 +22,7 @@ Merging into `main` puts the site live. Never push to `main`, and never skip a t
 | --- | --- |
 | Answers and the order of the questions | `lib/wizard/answers.ts`, screens in `components/wizard` |
 | Which questions share a page, main or secondary, and the first result | `lib/wizard/pages.ts`. A new question needs its `page` in `WIZARD_STEPS` |
+| Answers that are not saved yet | Only the person may lose them. Ask `wizardStore.wouldLoseDraft` before a new or another simulation opens, and show `StartedDraftChoice`. A new page also shows `UnsavedSimulationBanner` |
 | The cards to choose from (other income, expenses) | `lib/wizard/topics.ts` and `components/wizard/topic-page.tsx`. A new amount needs a card, a test checks it |
 | From the answers to the calculation | `lib/fiscal/belgium/household/from-wizard.ts` |
 | Tax calculation | `lib/fiscal/belgium/household` |

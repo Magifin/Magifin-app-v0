@@ -1,16 +1,18 @@
 "use client"
 
-import { Suspense, useEffect, useMemo, useRef, useState } from "react"
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { ArrowLeft, ArrowRight, Clock, Save } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { WizardProgress } from "@/components/wizard/wizard-progress"
 import { AccountDropdown } from "@/components/account-dropdown"
+import { BackLink } from "@/components/dashboard/back-link"
 import { ShowInMenu } from "@/components/dashboard/show-in-menu"
 import { ImportCard } from "@/components/import/import-card"
 import { SaveConflict } from "@/components/results/save-conflict"
 import { SaveSimulationDialog } from "@/components/results/save-simulation-dialog"
+import { StartedDraftChoice } from "@/components/started-draft-choice"
 import { EstimateCard, EstimateLine } from "@/components/wizard/estimate"
 import { FirstResult } from "@/components/wizard/first-result"
 import { MissingAmounts } from "@/components/wizard/missing-amounts"
@@ -75,30 +77,44 @@ function WizardContent() {
   const [isReady, setIsReady] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [changedElsewhere, setChangedElsewhere] = useState(false)
+  /** Someone who starts or opens another simulation decides first about the answers that are not saved */
+  const [isAsking, setIsAsking] = useState(false)
+
+  const showQuestions = useCallback(() => {
+    // A refresh continues this draft instead of starting again
+    window.history.replaceState(null, "", "/wizard")
+    setIsReady(true)
+  }, [])
 
   // Decide once what to open: a new simulation, a saved one, or the draft in this browser
-  useEffect(() => {
-    if (hasProcessedResume.current) return
-    hasProcessedResume.current = true
+  const open = useCallback(
+    async (mayReplace: boolean) => {
+      const stepId = searchParams.get("step") ?? undefined
+      const simulationId = searchParams.get("simulationId")
+      const isNew = !simulationId && searchParams.get("new") === "true"
+      const returnTab = readFolderTab(searchParams.get("retour"))
 
-    const stepId = searchParams.get("step") ?? undefined
-    const simulationId = searchParams.get("simulationId")
-
-    const open = async () => {
+      if ((simulationId || isNew) && !mayReplace && wizardStore.wouldLoseDraft(simulationId)) {
+        setIsAsking(true)
+        return
+      }
+      setIsAsking(false)
       if (simulationId) {
-        const res = await fetch(`/api/simulations/${simulationId}`)
-        const data = await res.json().catch(() => null)
-        if (!res.ok || !data?.simulation) {
-          setLoadError(data?.error ?? "Cette simulation n'a pas pu être ouverte.")
-          return
+        if (!wizardStore.resumeChanges(simulationId, stepId, returnTab)) {
+          const res = await fetch(`/api/simulations/${simulationId}`)
+          const data = await res.json().catch(() => null)
+          if (!res.ok || !data?.simulation) {
+            setLoadError(data?.error ?? "Cette simulation n'a pas pu être ouverte.")
+            return
+          }
+          const { wizard_answers: saved, tax_year, updated_at } = data.simulation
+          wizardStore.editSimulation(
+            { id: simulationId, savedAt: updated_at, answers: { ...saved, taxYear: saved.taxYear ?? tax_year } },
+            stepId,
+            returnTab,
+          )
         }
-        const { wizard_answers: saved, tax_year, updated_at } = data.simulation
-        wizardStore.editSimulation(
-          { id: simulationId, savedAt: updated_at, answers: { ...saved, taxYear: saved.taxYear ?? tax_year } },
-          stepId,
-          readFolderTab(searchParams.get("retour")),
-        )
-      } else if (searchParams.get("new") === "true") {
+      } else if (isNew) {
         resetWizard()
         const taxYear = Number(searchParams.get("annee"))
         if (getAvailableTaxYears().includes(taxYear)) setAnswer("taxYear", taxYear)
@@ -106,12 +122,32 @@ function WizardContent() {
         wizardStore.hydrate()
         if (stepId) goToStep(stepId)
       }
-      // A refresh continues this draft instead of starting again
-      window.history.replaceState(null, "", "/wizard")
-      setIsReady(true)
+      showQuestions()
+    },
+    [searchParams, resetWizard, setAnswer, goToStep, showQuestions],
+  )
+
+  const tryToOpen = useCallback(
+    (mayReplace: boolean) =>
+      open(mayReplace).catch(() => setLoadError("Erreur de connexion. Rechargez la page pour réessayer.")),
+    [open],
+  )
+
+  useEffect(() => {
+    // The draft of another account is erased once the session is known
+    if (authLoading || hasProcessedResume.current) return
+    hasProcessedResume.current = true
+    void tryToOpen(false)
+  }, [authLoading, tryToOpen])
+
+  const resumeDraft = (url: string) => {
+    if (url === "/results") {
+      router.replace(url)
+      return
     }
-    open().catch(() => setLoadError("Erreur de connexion. Rechargez la page pour réessayer."))
-  }, [searchParams, resetWizard, setAnswer, goToStep])
+    setIsAsking(false)
+    showQuestions()
+  }
 
   // Coming back to this tab: warn before more is filled in when another tab saved this simulation
   useEffect(() => {
@@ -224,7 +260,18 @@ function WizardContent() {
   if (!isReady) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background px-6 text-center">
-        {loadError ? (
+        {isAsking ? (
+          <div className="w-full max-w-xl text-left">
+            <BackLink href={authUser ? "/dashboard" : "/"}>
+              {authUser ? "Retour à mon espace" : "Retour à l'accueil"}
+            </BackLink>
+            <StartedDraftChoice
+              isOther={searchParams.has("simulationId")}
+              onResume={resumeDraft}
+              onReplace={() => void tryToOpen(true)}
+            />
+          </div>
+        ) : loadError ? (
           <>
             <p className="text-sm text-destructive">{loadError}</p>
             <Button variant="outline" asChild>

@@ -32,9 +32,72 @@ interface TaxPictureProps {
   summary: AdvantageSummary
 }
 
+/** One amount of the bar */
+interface Part {
+  label: string
+  amount: number
+  bar: string
+  isResult?: boolean
+  /** In green: it comes back, or makes the tax lower */
+  isGain?: boolean
+}
+
+interface PictureBarProps {
+  /** What the whole bar stands for */
+  label?: string
+  total: string
+  parts: Part[]
+}
+
+function PictureBar({ label, total, parts }: PictureBarProps) {
+  const shown = parts.filter(({ amount }) => amount > 0)
+  return (
+    <div>
+      {label && (
+        <p className="mb-3 flex items-baseline justify-between gap-4 text-sm text-muted-foreground">
+          {label}
+          <strong className="text-base tabular-nums text-card-foreground">{total}</strong>
+        </p>
+      )}
+      {/* One part alone shows nothing that the amount does not say */}
+      {shown.length > 1 && (
+        <div aria-hidden="true" className="mb-3 flex h-9 gap-1">
+          {shown.map((part) => (
+            <div
+              key={part.label}
+              className={cn("min-w-2 rounded-lg", part.bar)}
+              style={{ flexGrow: part.amount, flexBasis: 0 }}
+            />
+          ))}
+        </div>
+      )}
+      <dl className="flex justify-between gap-6">
+        {shown.map((part) => (
+          <div key={part.label} className={cn(part.isResult && shown.length > 1 && "text-right")}>
+            <dt className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+              <span aria-hidden="true" className={cn("h-2.5 w-2.5 shrink-0 rounded-full", part.bar)} />
+              {part.label}
+            </dt>
+            <dd
+              className={cn(
+                "font-[family-name:var(--font-heading)] font-bold whitespace-nowrap tabular-nums",
+                part.isResult ? "text-2xl" : "text-lg",
+                part.isGain ? "text-amount" : "text-card-foreground",
+              )}
+            >
+              {formatCents(part.amount)}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  )
+}
+
 /**
- * The calculation in two parts. First how the advantages make the tax lower, then what was already paid next to
- * that tax: the difference comes back, or is still to pay. Parts that are zero are left out.
+ * The calculation as a picture. First how the advantages make the tax lower, then what was already paid next to
+ * that tax: the difference comes back, or is still to pay. Before anything is paid, one bar says it all: the tax
+ * without advantages, with what the advantages take away. Parts that are zero are left out.
  */
 export function TaxPicture({ result, summary }: TaxPictureProps) {
   const due = dueOf(result)
@@ -43,17 +106,24 @@ export function TaxPicture({ result, summary }: TaxPictureProps) {
   const advantages = summary.fromDocuments + summary.fromAnswers
   const name = result.socialContribution ? "Impôt et cotisation" : "Impôt"
   const isRefund = balance >= 0
-  const parts = isRefund
-    ? [
-        { label: "Votre impôt", amount: due, bar: "bg-primary" },
-        { label: "Vous récupérez", amount: balance, bar: "bg-possible", isResult: true },
-      ]
-    : [
-        { label: "Déjà payé", amount: paid, bar: "bg-primary" },
-        { label: "Reste à payer, estimé", amount: -balance, bar: "bg-amber-400", isResult: true },
-      ]
-  const shown = parts.filter(({ amount }) => amount > 0)
+  const isUnpaid = !isRefund && paid <= 0
+  const toPay: Part = { label: "Reste à payer, estimé", amount: -balance, bar: "bg-muted-foreground/35", isResult: true }
   const dueText = `${due < 0 ? "− " : ""}${formatCents(due)}`
+
+  if (isUnpaid) {
+    return (
+      <div>
+        <PictureBar
+          label={advantages > 0 ? `${name} avant avantages` : `${name} à votre charge`}
+          total={advantages > 0 ? formatCents(due + advantages) : dueText}
+          parts={[{ label: "Vos avantages", amount: advantages, bar: "bg-primary", isGain: true }, toPay]}
+        />
+        <p className="mt-5 text-sm text-muted-foreground">
+          Rien n&apos;est encore payé pour cette déclaration, selon vos réponses.
+        </p>
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-8">
@@ -66,40 +136,22 @@ export function TaxPicture({ result, summary }: TaxPictureProps) {
           <Term label={`${name} à votre charge`} value={dueText} />
         </dl>
       )}
-      <div>
-        {(isRefund || advantages === 0) && (
-          <p className="mb-2 flex items-baseline justify-between gap-4 text-sm text-muted-foreground">
-            {isRefund ? "Vous avez déjà payé" : `${name} à votre charge`}
-            <strong className="text-base tabular-nums text-card-foreground">
-              {isRefund ? formatCents(paid) : dueText}
-            </strong>
-          </p>
-        )}
-        <div aria-hidden="true" className="flex h-9 gap-1">
-          {shown.map(({ label, amount, bar }) => (
-            <div key={label} className={cn("min-w-2 rounded-lg", bar)} style={{ flexGrow: amount, flexBasis: 0 }} />
-          ))}
-        </div>
-        <dl className="mt-3 flex justify-between gap-6">
-          {shown.map(({ label, amount, bar, isResult }) => (
-            <div key={label} className={cn(isResult && shown.length > 1 && "text-right")}>
-              <dt className="inline-flex items-center gap-2 text-sm text-muted-foreground">
-                <span aria-hidden="true" className={cn("h-2.5 w-2.5 shrink-0 rounded-full", bar)} />
-                {label}
-              </dt>
-              <dd
-                className={cn(
-                  "font-[family-name:var(--font-heading)] font-bold whitespace-nowrap tabular-nums",
-                  isResult ? "text-2xl" : "text-lg",
-                  isResult && isRefund ? "text-amount" : "text-card-foreground",
-                )}
-              >
-                {formatCents(amount)}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </div>
+      {isRefund ? (
+        <PictureBar
+          label="Vous avez déjà payé"
+          total={formatCents(paid)}
+          parts={[
+            { label: "Votre impôt", amount: due, bar: "bg-primary" },
+            { label: "Vous récupérez", amount: balance, bar: "bg-possible", isResult: true, isGain: true },
+          ]}
+        />
+      ) : (
+        <PictureBar
+          label={advantages === 0 ? `${name} à votre charge` : undefined}
+          total={dueText}
+          parts={[{ label: "Déjà payé", amount: paid, bar: "bg-primary" }, toPay]}
+        />
+      )}
     </div>
   )
 }
