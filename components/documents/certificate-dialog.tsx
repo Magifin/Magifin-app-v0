@@ -3,19 +3,24 @@
 import { useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { AlertCircle, CheckCircle2, Circle, ExternalLink, Loader2, ShieldCheck } from "lucide-react"
+import { AlertCircle, CalendarDays, CheckCircle2, ExternalLink, FileText, Loader2, ShieldCheck } from "lucide-react"
+import { Choice } from "@/components/documents/choice"
 import { KeepCopyNote, useKeepCopy } from "@/components/documents/keep-copy"
+import { PayslipForm } from "@/components/documents/payslip-form"
 import { PdfDropzone } from "@/components/documents/pdf-dropzone"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { AmountInput } from "@/components/wizard/amount-input"
 import { formatAmount } from "@/lib/amount"
+import { MONTH_NAMES } from "@/lib/months"
 import { MYMINFIN_URL } from "@/lib/myminfin"
+import { openFile } from "@/lib/open-file"
 import { getIncompleteItems } from "@/lib/optimisations"
 import { requestJson } from "@/lib/request-json"
-import { buildFolderUrl } from "@/lib/resume-url"
+import { buildFolderUrl, buildNewUrl } from "@/lib/resume-url"
 import { handOverTaxReturn } from "@/lib/tax-form/hand-over"
-import { readCertificateFile, TaxReturnError } from "@/lib/tax-form/read-pdf"
+import type { Payslip } from "@/lib/tax-form/extract-payslip"
+import { readIncomePaper, TaxReturnError } from "@/lib/tax-form/read-pdf"
 import type { UserDocuments } from "@/lib/use-documents"
 import { isCouple, type ChangeAnswers, type WizardAnswers } from "@/lib/wizard/answers"
 import {
@@ -24,6 +29,7 @@ import {
   currentAmount,
   defaultMode,
   isAlreadyCounted,
+  isEstimatedSalary,
   linkCopy,
   newAmount,
   type Certificate,
@@ -31,49 +37,16 @@ import {
   type CertificateMode,
   type CertificateOwner,
 } from "@/lib/wizard/certificate"
+import {
+  estimateYear,
+  EXTRA_IDS,
+  readsPayslips,
+  startPayslip,
+  toCertificateAmounts,
+  type ExtraId,
+  type PayslipAnswers,
+} from "@/lib/wizard/payslip"
 import { cn } from "@/lib/utils"
-
-interface ChoiceProps<T extends string> {
-  legend: string
-  options: { value: T; label: string }[]
-  value: T | null
-  onChange: (value: T) => void
-}
-
-function Choice<T extends string>({ legend, options, value, onChange }: ChoiceProps<T>) {
-  return (
-    <fieldset>
-      <legend className="text-sm font-medium text-foreground">{legend}</legend>
-      <div className="mt-2 flex flex-wrap gap-2">
-        {options.map((option) => (
-          <label
-            key={option.value}
-            className={cn(
-              "flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary",
-              option.value === value
-                ? "border-primary bg-primary/10 font-semibold text-primary"
-                : "border-border text-muted-foreground",
-            )}
-          >
-            {option.value === value ? (
-              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden />
-            ) : (
-              <Circle className="h-4 w-4 shrink-0" aria-hidden />
-            )}
-            <input
-              type="radio"
-              name={legend}
-              className="sr-only"
-              checked={option.value === value}
-              onChange={() => onChange(option.value)}
-            />
-            {option.label}
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  )
-}
 
 const LINK = "text-sm font-medium text-primary underline-offset-4 hover:underline"
 
@@ -123,8 +96,16 @@ export function CertificateDialog({
   const [toComplete, setToComplete] = useState<Set<string>>(new Set())
   const [isScan, setIsScan] = useState(false)
   const [isLeaving, setIsLeaving] = useState(false)
-  const [isKept, setIsKept] = useState(false)
-  const [certificate, setCertificate] = useState<Certificate | null>(null)
+  /** How many of the files are in the space of the person. Null for a visitor. */
+  const [kept, setKept] = useState<{ count: number; of: number } | null>(null)
+  const [read, setRead] = useState<Certificate | null>(null)
+  /** For a payslip of one month: what was read, and the answers that make a whole year of it */
+  const [payslip, setPayslip] = useState<Payslip | null>(null)
+  const [payslipAnswers, setPayslipAnswers] = useState<PayslipAnswers | null>(null)
+  /** The payslips of holiday pay and of a bonus */
+  const [extraFiles, setExtraFiles] = useState<Partial<Record<ExtraId, File>>>({})
+  /** A payslip for a declaration that already has its yearly certificate */
+  const [isPayslipRefused, setIsPayslipRefused] = useState(false)
   const [owner, setOwner] = useState<CertificateOwner | null>(null)
   const [chosenMode, setChosenMode] = useState<CertificateMode | null>(null)
   const [isBusy, setIsBusy] = useState(false)
@@ -133,6 +114,10 @@ export function CertificateDialog({
 
   const incomeYear = taxYear - 1
   const couple = isCouple(answers)
+  const withPayslips = readsPayslips(taxYear)
+  const year = payslipAnswers && estimateYear(payslipAnswers, taxYear)
+  const certificate: Certificate | null =
+    read && year ? { ...read, amounts: "missing" in year ? [] : toCertificateAmounts(year) } : read
 
   const run = async (action: () => Promise<void>, fallback: string) => {
     setError(null)
@@ -146,9 +131,36 @@ export function CertificateDialog({
     }
   }
 
-  const read = (chosen: File) =>
+  const openPayslip = (payslip: Payslip | null, chosen: File | null, isImage: boolean) => {
+    const period = payslip?.month && payslip.year ? ` de ${MONTH_NAMES[payslip.month - 1]} ${payslip.year}` : ""
+    setRead({ name: `Fiche de paie${period}`, year: payslip?.year ?? null, mainId: "salary", amounts: [], notRead: [] })
+    setPayslip(payslip)
+    setPayslipAnswers(startPayslip(payslip))
+    setExtraFiles({})
+    setToComplete(new Set())
+    setIsScan(isImage)
+    setFile(chosen)
+    setOwner(couple ? null : "you")
+    setChosenMode(null)
+    setError(null)
+  }
+
+  const changePayslip = (answers: PayslipAnswers) => {
+    setPayslipAnswers(answers)
+    setError(null)
+  }
+
+  const close = () => {
+    setRead(null)
+    setPayslip(null)
+    setPayslipAnswers(null)
+    setError(null)
+  }
+
+  const readFile = (chosen: File) =>
     run(async () => {
-      const reading = await readCertificateFile(chosen).catch((e) => {
+      setIsPayslipRefused(false)
+      const reading = await readIncomePaper(chosen).catch((e) => {
         if (e instanceof TaxReturnError) return null
         throw e
       })
@@ -158,10 +170,17 @@ export function CertificateDialog({
         router.push(importUrl)
         return
       }
+      if ("payslip" in reading) {
+        if (withPayslips) return openPayslip(reading.payslip, chosen, reading.isScan)
+        setIsPayslipRefused(true)
+        throw new Error(
+          `C'est une fiche de paie d'un seul mois. Pour votre déclaration ${taxYear}, ajoutez votre fiche annuelle 281.10 : elle contient déjà toute l'année ${incomeYear}.`,
+        )
+      }
       const { content, isScan: isImage } = reading
-      const read = await requestJson<Certificate>("/api/certificate", "POST", content)
-      setCertificate(read)
-      setToComplete(new Set(read.amounts.filter((amount) => amount.value === null).map((amount) => amount.id)))
+      const certificate = await requestJson<Certificate>("/api/certificate", "POST", content)
+      setRead(certificate)
+      setToComplete(new Set(certificate.amounts.filter((amount) => amount.value === null).map((amount) => amount.id)))
       setIsScan(isImage)
       setFile(chosen)
       setOwner(couple ? null : "you")
@@ -170,43 +189,45 @@ export function CertificateDialog({
 
   const automaticMode = certificate && owner ? defaultMode(answers, owner, certificate) : null
   const isCounted = certificate !== null && owner !== null && isAlreadyCounted(answers, owner, certificate)
-  const mode = automaticMode ?? chosenMode ?? (isCounted ? "replace" : null)
+  /** The yearly certificate takes the place of the estimate */
+  const replacesEstimate =
+    !payslipAnswers && certificate?.mainId === "salary" && owner !== null && isEstimatedSalary(answers, owner)
+  const mode = automaticMode ?? chosenMode ?? (isCounted || replacesEstimate ? "replace" : null)
 
   const save = () =>
     run(async () => {
-      if (!certificate || !file) return
+      if (!certificate) return
+      if (year && "missing" in year) throw new Error(year.missing)
       if (!owner) throw new Error("Choisissez d'abord à qui est cette fiche.")
       if (!mode) throw new Error("Choisissez d'abord : remplacer le montant de votre simulation, ou l'ajouter.")
       if (certificate.amounts.every((amount) => amount.value === null)) {
         throw new Error("Indiquez au moins un montant. Vous le trouvez sur votre document.")
       }
       const category = certificate.mainId === "pensionSavings" ? "advantages" : "income"
-      const copyId = await copy.keep(file, category, certificate.year ?? incomeYear)
+      const extras = EXTRA_IDS.flatMap((id) => (payslipAnswers?.[id].isPaid && extraFiles[id]) || [])
+      // The salary and the bonus can be on the same payslip
+      const papers = [...(file ? [file] : []), ...extras].filter(
+        (paper, index, all) => all.findIndex((other) => other.name === paper.name && other.size === paper.size) === index,
+      )
+      const copyIds = await copy.keepAll(papers, category, certificate.year ?? incomeYear)
       await onApply((current) => {
-        const next = addCertificate(current, certificate.amounts, owner, mode)
-        return copyId ? linkCopy(next, certificate, copyId, mode) : next
+        const next = addCertificate(current, certificate.amounts, owner, mode, payslipAnswers !== null)
+        return copyIds.length > 0 ? linkCopy(next, certificate, copyIds, mode) : next
       })
-      setIsKept(copyId !== null && !copy.isVisitor)
+      setKept(copy.isVisitor ? null : { count: copyIds.length, of: papers.length })
       setIsSaved(true)
     }, "Les montants n'ont pas pu être enregistrés.")
 
   const setAmount = (id: string, value: number | null) =>
-    setCertificate(
-      certificate && {
-        ...certificate,
-        amounts: certificate.amounts.map((amount) => (amount.id === id ? { ...amount, value } : amount)),
+    setRead(
+      read && {
+        ...read,
+        amounts: read.amounts.map((amount) => (amount.id === id ? { ...amount, value } : amount)),
       },
     )
 
-  const openFile = () => {
-    if (!file) return
-    const url = URL.createObjectURL(file)
-    window.open(url, "_blank", "noopener")
-    setTimeout(() => URL.revokeObjectURL(url), 60_000)
-  }
-
-  const found = certificate?.amounts.filter((amount) => !toComplete.has(amount.id)) ?? []
-  const open = certificate?.amounts.filter((amount) => toComplete.has(amount.id)) ?? []
+  const found = read?.amounts.filter((amount) => !toComplete.has(amount.id)) ?? []
+  const open = read?.amounts.filter((amount) => toComplete.has(amount.id)) ?? []
   const amountRow = (amount: CertificateAmount) => {
     const current = owner ? currentAmount(answers, owner, amount.id) : undefined
     return (
@@ -263,12 +284,18 @@ export function CertificateDialog({
               </DialogTitle>
               <DialogDescription>
                 {isInQuestionnaire ? "Ils sont dans vos réponses." : "Votre simulation est recalculée."}{" "}
-                L&apos;administration peut demander ce document pendant 7 ans.
+                {payslipAnswers
+                  ? "C'est une estimation : ajoutez votre fiche annuelle 281.10 dès que vous la recevez, elle prendra sa place."
+                  : "L'administration peut demander ce document pendant 7 ans."}
               </DialogDescription>
             </DialogHeader>
-            {isKept && (
+            {kept !== null && kept.count > 0 && (
               <p role="status" className="text-sm text-foreground">
-                Le document est dans votre espace. Vous pouvez l&apos;ouvrir quand vous voulez.
+                {kept.count < kept.of
+                  ? `Documents gardés dans votre espace : ${kept.count} sur ${kept.of}, il n'y avait pas de place pour tout. Les montants sont tous repris.`
+                  : kept.count > 1
+                    ? `Vos ${kept.count} documents sont dans votre espace. Vous pouvez les ouvrir quand vous voulez.`
+                    : "Le document est dans votre espace. Vous pouvez l'ouvrir quand vous voulez."}
               </p>
             )}
             {incomplete.length > 0 && (
@@ -290,7 +317,7 @@ export function CertificateDialog({
                 variant="outline"
                 onClick={() => {
                   setIsSaved(false)
-                  setCertificate(null)
+                  close()
                 }}
               >
                 Ajouter une autre fiche
@@ -313,10 +340,43 @@ export function CertificateDialog({
                 (281.11), mutuelle (281.12), chômage (281.13), indemnités, dirigeant (281.20) ou épargne pension (281.60).
               </DialogDescription>
             </DialogHeader>
-            <PdfDropzone label="Votre déclaration ou votre fiche annuelle" isReading={isBusy || isLeaving} onFile={read} withPhotos />
+            {withPayslips && (
+              <section>
+                <h3 className="text-sm font-semibold text-foreground">Pour votre salaire, deux possibilités</h3>
+                <ul className="mt-2 grid gap-3 sm:grid-cols-2">
+                  <li className="rounded-xl border border-border p-3 text-sm">
+                    <p className="flex items-center gap-2 font-medium text-foreground">
+                      <FileText className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+                      Fiche annuelle 281.10
+                    </p>
+                    <p className="mt-1 text-muted-foreground">Toute l&apos;année est dessus : aucune question.</p>
+                  </li>
+                  <li className="rounded-xl border border-border p-3 text-sm">
+                    <p className="flex items-center gap-2 font-medium text-foreground">
+                      <CalendarDays className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+                      Fiche de paie d&apos;un mois
+                    </p>
+                    <p className="mt-1 text-muted-foreground">
+                      Quelques questions, puis Magifin estime votre année {incomeYear}.
+                    </p>
+                  </li>
+                </ul>
+              </section>
+            )}
+            <PdfDropzone label="Votre déclaration ou votre fiche annuelle" isReading={isBusy || isLeaving} onFile={readFile} withPhotos />
             {failure}
             {error && (
               <p className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+                {isPayslipRefused && (
+                  <Link href={buildNewUrl(taxYear + 1)} className={LINK}>
+                    Commencer ma déclaration {taxYear + 1}
+                  </Link>
+                )}
+                {withPayslips && (
+                  <button type="button" onClick={() => openPayslip(null, null, false)} className={LINK}>
+                    Recopier ma fiche de paie
+                  </button>
+                )}
                 <button type="button" onClick={() => onOpenStep("revenu")} className={LINK}>
                   Indiquer les montants moi-même
                 </button>
@@ -346,28 +406,31 @@ export function CertificateDialog({
             <DialogHeader>
               <DialogTitle>Est-ce correct ?</DialogTitle>
               <DialogDescription>
-                {certificate.name}
-                {certificate.year ? `, revenus de ${certificate.year}` : ""}. Comparez chaque montant avec votre
-                document.
+                {payslipAnswers
+                  ? `${certificate.name}. Avec quelques réponses, Magifin estime toute votre année ${incomeYear}.`
+                  : `${certificate.name}${certificate.year ? `, revenus de ${certificate.year}` : ""}. Comparez chaque montant avec votre document.`}
               </DialogDescription>
             </DialogHeader>
 
             {certificate.year !== null && certificate.year !== incomeYear && (
               <Warning>
-                Cette fiche concerne {certificate.year}. Votre déclaration {taxYear} concerne les revenus de {incomeYear}.
+                Cette fiche concerne {certificate.year}. Votre déclaration {taxYear} concerne les revenus de {incomeYear}
+                {payslipAnswers && " : si votre salaire a changé, l'estimation sera moins juste"}.
               </Warning>
             )}
-            {certificate.year === null && (
+            {certificate.year === null && file && (
               <Warning>Nous n&apos;avons pas trouvé l&apos;année. Vérifiez qu&apos;il s&apos;agit de {incomeYear}.</Warning>
             )}
 
             {isScan && (
               <Warning>Ces montants viennent d&apos;une image. Comparez chaque chiffre avec votre document.</Warning>
             )}
-            <Button variant="outline" size="sm" onClick={openFile} className="justify-self-start">
-              <ExternalLink className="mr-2 h-4 w-4" />
-              Ouvrir mon document
-            </Button>
+            {file && (
+              <Button variant="outline" size="sm" onClick={() => openFile(file)} className="justify-self-start">
+                <ExternalLink className="mr-2 h-4 w-4" />
+                Ouvrir mon document
+              </Button>
+            )}
 
             {couple && (
               <Choice
@@ -385,6 +448,11 @@ export function CertificateDialog({
             )}
             {owner && automaticMode === null && (
               <>
+                {replacesEstimate && !isCounted && (
+                  <p className="text-sm text-foreground">
+                    Votre simulation contient une estimation faite avec votre fiche de paie. Votre fiche annuelle la remplace.
+                  </p>
+                )}
                 {isCounted && (
                   <p className="flex items-start gap-2 text-sm text-foreground">
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden />
@@ -406,6 +474,17 @@ export function CertificateDialog({
               </>
             )}
 
+            {payslipAnswers && year && (
+              <PayslipForm
+                payslip={payslip}
+                answers={payslipAnswers}
+                onChange={changePayslip}
+                year={year}
+                taxYear={taxYear}
+                extraFiles={extraFiles}
+                onExtraFile={(id, paper) => setExtraFiles((files) => ({ ...files, [id]: paper }))}
+              />
+            )}
             {found.length > 0 && (
               <section>
                 <h3 className="text-sm font-semibold text-foreground">Lus sur votre fiche, à vérifier</h3>
@@ -421,16 +500,18 @@ export function CertificateDialog({
                 <div className="divide-y divide-border">{open.map(amountRow)}</div>
               </section>
             )}
-            <p className="text-xs text-muted-foreground">
-              Un autre montant sur votre fiche ?{" "}
-              <button
-                type="button"
-                onClick={() => onOpenStep(certificateStep(certificate))}
-                className={cn(LINK, "text-xs")}
-              >
-                Ouvrir le questionnaire
-              </button>
-            </p>
+            {!payslipAnswers && (
+              <p className="text-xs text-muted-foreground">
+                Un autre montant sur votre fiche ?{" "}
+                <button
+                  type="button"
+                  onClick={() => onOpenStep(certificateStep(certificate))}
+                  className={cn(LINK, "text-xs")}
+                >
+                  Ouvrir le questionnaire
+                </button>
+              </p>
+            )}
 
             {automaticMode === null && mode === "replace" && certificate.amounts.some((amount) => amount.id === "taxWithheld" && amount.value !== null) && (
               <p className="text-xs text-muted-foreground">
@@ -444,10 +525,10 @@ export function CertificateDialog({
                 {certificate.notRead.map((value) => `${formatAmount(value)} €`).join(", ")}.
               </Warning>
             )}
-            <KeepCopyNote copy={copy} />
+            {file && <KeepCopyNote copy={copy} />}
             {failure}
             <DialogFooter>
-              <Button variant="ghost" onClick={() => setCertificate(null)} disabled={isBusy}>
+              <Button variant="ghost" onClick={close} disabled={isBusy}>
                 Autre document
               </Button>
               <Button onClick={save} disabled={isBusy}>

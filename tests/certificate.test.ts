@@ -200,12 +200,12 @@ describe("adding a certificate to the answers", () => {
 
   it("links the kept copy, and only accepts ids of files", () => {
     const [first, second] = ["11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"]
-    const linked = linkCopy(answers, certificate, first, "add")
+    const linked = linkCopy(answers, certificate, [first], "add")
     expect(linked.keptDocuments).toEqual({ salary: [first] })
-    expect(linkCopy(linked, certificate, second, "add").keptDocuments).toEqual({ salary: [first, second] })
-    expect(linkCopy(linked, certificate, second, "replace").keptDocuments).toEqual({ salary: [second] })
+    expect(linkCopy(linked, certificate, [second], "add").keptDocuments).toEqual({ salary: [first, second] })
+    expect(linkCopy(linked, certificate, [second], "replace").keptDocuments).toEqual({ salary: [second] })
     const couple = { ...linked, householdSituation: "Couple" as const }
-    expect(linkCopy(couple, certificate, second, "replace").keptDocuments).toEqual({ salary: [first, second] })
+    expect(linkCopy(couple, certificate, [second], "replace").keptDocuments).toEqual({ salary: [first, second] })
     expect(readAnswers(linked)?.keptDocuments).toEqual({ salary: [first] })
     expect(readAnswers({ ...linked, keptDocuments: { salary: ["../x", first], evil: [first] } })?.keptDocuments).toEqual({
       salary: [first],

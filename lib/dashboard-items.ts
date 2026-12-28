@@ -1,12 +1,14 @@
 import { firstPerson } from "@/lib/wizard/people"
 import { hasActivity, hasChildren, isCouple, withDefaultAnswers, type WizardAnswers } from "@/lib/wizard/answers"
+import { isEstimatedSalary } from "@/lib/wizard/certificate"
 import type { PersonFieldId } from "@/lib/wizard/person-fields"
 
 /**
  * Where the amount of a paper comes from: nowhere yet, typed, a certificate or a tax return that Magifin read.
+ * "estimated" when it is a whole year based on the payslip of one month.
  * "filled" when a question holds several papers and Magifin does not know which one was in the tax return.
  */
-export type DocumentState = "missing" | "typed" | "certificate" | "return" | "filled"
+export type DocumentState = "missing" | "typed" | "estimated" | "certificate" | "return" | "filled"
 
 export interface NeededDocument {
   id: string
@@ -204,6 +206,7 @@ export function getNeededDocuments(saved: WizardAnswers): NeededDocument[] {
   const certificateId = (id: string) => (id === "director" ? "directorPay" : id)
   const stateOf = ({ id, filledIn, stepId }: (typeof needed)[number]): DocumentState => {
     if (!filledIn) return "missing"
+    if (id === "salary" && (["you", "partner"] as const).some((owner) => isEstimatedSalary(answers, owner))) return "estimated"
     if (answers.readCertificates.includes(certificateId(id))) return "certificate"
     if (!answers.documentSteps.includes(stepId)) return "typed"
     return needed.filter((other) => other.stepId === stepId && other.filledIn).length > 1 ? "filled" : "return"

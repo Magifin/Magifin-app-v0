@@ -1,5 +1,6 @@
 import { COVERED_PEOPLE, COVERED_PLACES, NOT_COVERED_YET } from "@/lib/coverage"
 import { FREE_DOCUMENTS } from "@/lib/documents"
+import { readsPayslips } from "@/lib/wizard/payslip"
 import { LATEST_OFFICIAL_TAX_YEAR, PROVISIONAL_TAX_YEARS } from "@/lib/fiscal/tax-year"
 import { PRICES } from "@/lib/offers"
 
@@ -95,6 +96,10 @@ export const FAQ: { title: string; items: Question[] }[] = [
         question: `Puis-je déjà préparer la déclaration ${year} ?`,
         answer:
           "Oui, pour avoir une première idée. Le résultat est provisoire, car toutes les règles ne sont pas encore officielles.",
+      })),
+      ...PROVISIONAL_TAX_YEARS.filter(readsPayslips).map((year) => ({
+        question: "Puis-je utiliser une fiche de paie du mois ?",
+        answer: `Oui, pour estimer votre déclaration ${year} avant de recevoir votre fiche annuelle 281.10. Magifin lit les montants, pose quelques questions sur votre année, puis estime le total. Quand vous ajoutez votre fiche 281.10, elle remplace cette estimation.`,
       })),
     ],
   },

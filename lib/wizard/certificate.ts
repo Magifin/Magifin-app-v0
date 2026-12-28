@@ -63,6 +63,12 @@ export function defaultMode(
   return answers.readCertificates.includes(mainId) ? null : "add"
 }
 
+/** The salary comes from a payslip of one month, and was not changed since */
+export function isEstimatedSalary(answers: WizardAnswers, owner: CertificateOwner): boolean {
+  const estimate = answers.salaryEstimates[owner]
+  return estimate !== undefined && estimate > 0 && currentAmount(answers, owner, "salary") === estimate
+}
+
 /** The certificate was probably added before */
 export function isAlreadyCounted(answers: WizardAnswers, owner: CertificateOwner, { mainId, amounts }: Certificate): boolean {
   const main = amounts.find((amount) => amount.id === mainId)
@@ -85,6 +91,8 @@ export function addCertificate(
   amounts: CertificateAmount[],
   owner: CertificateOwner,
   mode: CertificateMode,
+  /** From a payslip of one month instead of a certificate */
+  isEstimate = false,
 ): WizardAnswers {
   const next = { ...answers }
   const people = peopleOf(next, (key, value) => {
@@ -110,7 +118,17 @@ export function addCertificate(
     next.householdSituation = "CoupleDeuxRevenus"
   }
   next.noIncome = false
-  next.readCertificates = CERTIFICATE_IDS.filter((id) => has(id) || answers.readCertificates.includes(id))
+  next.readCertificates = CERTIFICATE_IDS.filter(
+    (id) => (has(id) && !isEstimate) || answers.readCertificates.includes(id),
+  )
+  if (has("salary")) {
+    // A certificate on top of an estimate: the total is still an estimate
+    const staysEstimate = isEstimate || (mode === "add" && isEstimatedSalary(answers, owner))
+    next.salaryEstimates = {
+      ...answers.salaryEstimates,
+      [owner]: staysEstimate ? currentAmount(next, owner, "salary") : undefined,
+    }
+  }
   return next
 }
 
@@ -118,10 +136,10 @@ export function addCertificate(
 export function linkCopy(
   answers: WizardAnswers,
   { mainId }: Certificate,
-  documentId: string,
+  documentIds: string[],
   mode: CertificateMode,
 ): WizardAnswers {
   const before = mode === "replace" && !isCouple(answers) ? [] : (answers.keptDocuments[mainId] ?? [])
-  const files = [...before.filter((id) => id !== documentId), documentId]
+  const files = [...before.filter((id) => !documentIds.includes(id)), ...documentIds]
   return { ...answers, keptDocuments: { ...answers.keptDocuments, [mainId]: files } }
 }

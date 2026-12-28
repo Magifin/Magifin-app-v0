@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { useAuth } from "@/lib/auth-context"
 import { buildImportUrl } from "@/lib/resume-url"
 import { useDocuments } from "@/lib/use-documents"
+import { readsPayslips } from "@/lib/wizard/payslip"
 import { wizardStore, type WizardAnswers } from "@/lib/wizard-store"
 
 /** The questions whose amounts are on a certificate that Magifin can read */
@@ -29,7 +30,10 @@ export function AddDocument({ stepId, answers, taxYear, simulationId }: AddDocum
   const { user } = useAuth()
   const files = useDocuments(user !== null)
   const [isOpen, setIsOpen] = useState(false)
-  const { name, button } = CERTIFICATES[stepId]
+  const { name, button } =
+    stepId === "revenu" && readsPayslips(taxYear)
+      ? { name: "Votre fiche annuelle 281.10, ou une fiche de paie du mois", button: "Ajouter ma fiche" }
+      : CERTIFICATES[stepId]
   return (
     <>
       <div className="mt-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-xl border border-border bg-card p-4">

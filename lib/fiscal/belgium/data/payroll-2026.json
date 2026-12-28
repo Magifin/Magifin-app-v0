@@ -1,0 +1,26 @@
+{
+  "incomeYear": 2026,
+  "sources": [
+    "Royal decree implementing CIR 92, annex III, points 53 to 55: tax withheld on holiday pay and on a year-end bonus, from 1 January 2026 (table of Securex)",
+    "Double holiday pay of an employee: 92% of a month (Securex, UCM). The contribution of 13.07% is only due on 85% (Securex)",
+    "Blue-collar workers: the employer does not pay the 4 weeks of holiday out of 52.15, a holiday fund does (Securex)"
+  ],
+  "employeeContribution": 0.1307,
+  "doubleHolidayPay": 0.92,
+  "doubleHolidayPayWithContribution": 0.85,
+  "weeksInYear": 52.15,
+  "holidayWeeks": 4,
+  "withheldOnExtras": [
+    { "upTo": 10675, "holidayPay": 0, "bonus": 0 },
+    { "upTo": 13660, "holidayPay": 0.1917, "bonus": 0.2322 },
+    { "upTo": 17375, "holidayPay": 0.212, "bonus": 0.2523 },
+    { "upTo": 20840, "holidayPay": 0.2625, "bonus": 0.3028 },
+    { "upTo": 23580, "holidayPay": 0.313, "bonus": 0.3533 },
+    { "upTo": 26340, "holidayPay": 0.3433, "bonus": 0.3836 },
+    { "upTo": 31830, "holidayPay": 0.3634, "bonus": 0.4038 },
+    { "upTo": 34640, "holidayPay": 0.3937, "bonus": 0.4341 },
+    { "upTo": 45860, "holidayPay": 0.4239, "bonus": 0.4644 },
+    { "upTo": 59900, "holidayPay": 0.4744, "bonus": 0.5148 },
+    { "upTo": null, "holidayPay": 0.535, "bonus": 0.535 }
+  ]
+}

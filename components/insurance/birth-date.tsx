@@ -3,26 +3,13 @@
 import { useState } from "react"
 import { ChevronDown } from "lucide-react"
 import { MIN_AGE } from "@/lib/insurance-request"
+import { MONTH_NAMES } from "@/lib/months"
 
-const MONTHS = [
-  "janvier",
-  "février",
-  "mars",
-  "avril",
-  "mai",
-  "juin",
-  "juillet",
-  "août",
-  "septembre",
-  "octobre",
-  "novembre",
-  "décembre",
-]
 const OLDEST = 100
 
 const pad = (value: number) => String(value).padStart(2, "0")
 const DAYS = Array.from({ length: 31 }, (_, i) => ({ value: pad(i + 1), label: String(i + 1) }))
-const MONTH_OPTIONS = MONTHS.map((label, i) => ({ value: pad(i + 1), label }))
+const MONTH_OPTIONS = MONTH_NAMES.map((label, i) => ({ value: pad(i + 1), label }))
 
 interface BirthDateProps {
   /** YYYY-MM-DD, or empty */

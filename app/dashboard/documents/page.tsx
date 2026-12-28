@@ -25,6 +25,7 @@ import { useDocuments } from "@/lib/use-documents"
 import { useUnlockedYears } from "@/lib/use-unlocked-years"
 import { cn } from "@/lib/utils"
 import { withDefaultAnswers, type WizardAnswers } from "@/lib/wizard/answers"
+import { readsPayslips } from "@/lib/wizard/payslip"
 
 /** Useful for everyone, whatever the answers */
 const OFFICIAL_DOCUMENTS = [
@@ -201,7 +202,10 @@ export default function DocumentsPage() {
             <div className="min-w-0 flex-1 basis-56">
               <p className="font-semibold text-foreground">Ajoutez un document, Magifin le lit pour vous</p>
               <p className="mt-1 text-sm text-muted-foreground">
-                Votre déclaration MyMinfin ou une fiche annuelle. Vous vérifiez les montants, puis ils s&apos;ajoutent à votre simulation.
+                {readsPayslips(simulation.tax_year)
+                  ? "Votre déclaration MyMinfin, une fiche annuelle ou une fiche de paie."
+                  : "Votre déclaration MyMinfin ou une fiche annuelle."}{" "}
+                Vous vérifiez les montants, puis ils s&apos;ajoutent à votre simulation.
               </p>
             </div>
             <Button onClick={() => setIsReaderOpen(true)}>Ajouter un document</Button>

@@ -105,6 +105,13 @@ export function readAnswers(value: unknown): WizardAnswers | null {
       answers[key] = CERTIFICATE_IDS.filter((id) => answer.includes(id))
       continue
     }
+    if (key === "salaryEstimates") {
+      if (!isObject(answer)) return null
+      answers[key] = Object.fromEntries(
+        (["you", "partner"] as const).filter((owner) => isAmount(answer[owner])).map((owner) => [owner, answer[owner]]),
+      )
+      continue
+    }
     if (key === "keptDocuments") {
       if (!isObject(answer)) return null
       const kept: WizardAnswers["keptDocuments"] = {}

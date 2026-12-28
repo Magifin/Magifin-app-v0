@@ -119,6 +119,8 @@ export interface WizardAnswers {
   documentSteps: string[]
   /** Income or saving of each tax certificate that Magifin read, such as "salary" */
   readCertificates: string[]
+  /** Salary that Magifin estimated from a payslip of one month. Only counts while the salary is still this amount. */
+  salaryEstimates: { you?: number; partner?: number }
   /** Files in the user's documents, by what they are: the tax return, the income or saving of a certificate, or another paper */
   keptDocuments: Partial<Record<"taxReturn" | PersonFieldId | PaperId, string[]>>
 }
@@ -304,6 +306,7 @@ export const defaultAnswers: WizardAnswers = {
   importedSteps: [],
   documentSteps: [],
   readCertificates: [],
+  salaryEstimates: {},
   keptDocuments: {},
 }
 

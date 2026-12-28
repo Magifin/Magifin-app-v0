@@ -1,4 +1,4 @@
-import { CheckCircle2, CircleAlert, CircleDashed, FileCheck2, PencilLine } from "lucide-react"
+import { CalendarClock, CheckCircle2, CircleAlert, CircleDashed, FileCheck2, PencilLine } from "lucide-react"
 import type { DocumentState } from "@/lib/dashboard-items"
 import { cn } from "@/lib/utils"
 
@@ -8,6 +8,7 @@ type Status = DocumentState | "absent" | "ready" | "read" | "kept"
 const STATUS: Record<Status, { icon: typeof CircleAlert; label: string }> = {
   missing: { icon: CircleAlert, label: "Montant manquant" },
   typed: { icon: PencilLine, label: "Montant saisi par vous" },
+  estimated: { icon: CalendarClock, label: "Estimé avec votre fiche de paie" },
   certificate: { icon: FileCheck2, label: "Fiche ajoutée" },
   return: { icon: FileCheck2, label: "Repris de votre déclaration" },
   filled: { icon: CheckCircle2, label: "Montant déjà rempli" },
@@ -37,6 +38,6 @@ export const StatusLine = ({ icon: Icon, tone, label, className }: StatusLinePro
 /** Whether the amount of a paper is known, and where it comes from */
 export function DocumentStatus({ state, label, className }: { state: Status; label?: string; className?: string }) {
   const { icon, label: usualLabel } = STATUS[state]
-  const tone = state === "missing" || state === "read" ? "todo" : state === "absent" ? "optional" : "done"
+  const tone = state === "missing" || state === "read" ? "todo" : state === "absent" || state === "estimated" ? "optional" : "done"
   return <StatusLine icon={icon} tone={tone} label={label ?? usualLabel} className={className} />
 }

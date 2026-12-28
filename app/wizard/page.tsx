@@ -291,7 +291,9 @@ function WizardContent() {
   }
 
   const isLastPage = getNextStepId(currentStepId, answers, hasFirstResult) === null
-  const showResults = isLastPage || (canViewResults && (isResultFirst || page.group === "secondary"))
+  // On the main questions, as soon as there is an amount to show
+  const showResults =
+    isLastPage || (canViewResults && (isResultFirst || page.group === "secondary" || estimate.answer !== null))
   const ofGroup = pages.filter(({ group }) => group === page.group)
   const heading = titleOf(page)
 
