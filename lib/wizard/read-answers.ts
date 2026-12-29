@@ -12,6 +12,7 @@ import {
 } from "@/lib/wizard/person-fields"
 import { defaultAnswers, PAPER_IDS, WIZARD_STEPS, type WizardAnswers } from "@/lib/wizard/answers"
 import { CERTIFICATE_IDS } from "@/lib/wizard/certificate"
+import { readGainDetails } from "@/lib/wizard/gains"
 import { readExpenseDetails } from "@/lib/wizard/work-expenses"
 
 const DOCUMENT_ID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i
@@ -115,6 +116,10 @@ export function readAnswers(value: unknown): WizardAnswers | null {
     }
     if (key === "expenseDetails") {
       answers[key] = readExpenseDetails(answer)
+      continue
+    }
+    if (key === "gainDetails") {
+      answers[key] = readGainDetails(answer)
       continue
     }
     if (key === "keptDocuments") {

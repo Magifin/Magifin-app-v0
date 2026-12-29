@@ -1,4 +1,5 @@
 import type { PersonDetails, PersonFieldId } from "@/lib/wizard/person-fields"
+import type { AllGainDetails } from "@/lib/wizard/gains"
 import type { AllExpenseDetails } from "@/lib/wizard/work-expenses"
 
 // The answers and the order of the questions. No browser code here: the server uses it too.
@@ -47,6 +48,7 @@ export const PAPER_IDS = [
   "aleCheques",
   "donations",
   "roof",
+  "gains",
 ] as const
 
 export type PaperId = (typeof PAPER_IDS)[number]
@@ -129,6 +131,8 @@ export interface WizardAnswers {
   salaryEstimates: { you?: number; partner?: number }
   /** How the actual work expenses of each person were added up. The total itself is with the person. */
   expenseDetails: AllExpenseDetails
+  /** How the gain on sold investments of each person was added up. The amounts themselves are with the person. */
+  gainDetails: AllGainDetails
   /** Files in the user's documents, by what they are: the tax return, the income or saving of a certificate, or another paper */
   keptDocuments: Partial<Record<"taxReturn" | PersonFieldId | PaperId, string[]>>
 }
@@ -345,6 +349,7 @@ export const defaultAnswers: WizardAnswers = {
   readCertificates: [],
   salaryEstimates: {},
   expenseDetails: {},
+  gainDetails: {},
   keptDocuments: {},
 }
 

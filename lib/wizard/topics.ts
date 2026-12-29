@@ -52,10 +52,16 @@ export const INCOME_TOPICS: Topic[] = [
     fields: ["foreignSalaryNeighbour", "foreignSalaryOther", "foreignIncome"],
   },
   {
+    id: "gains",
+    label: "Placements vendus",
+    description: "Actions, fonds, crypto-monnaies, or",
+    fields: ["capitalGains", "capitalGainsTaxWithheld"],
+  },
+  {
     id: "investments",
-    label: "Placements",
-    description: "Intérêts, ventes d'actions, crypto",
-    fields: ["capitalGains", "capitalGainsTaxWithheld", "investmentStandard", "investmentReduced", "investmentIncome"],
+    label: "Intérêts et autres placements",
+    description: "Sans impôt retenu par la banque",
+    fields: ["investmentStandard", "investmentReduced", "investmentIncome"],
   },
 ]
 

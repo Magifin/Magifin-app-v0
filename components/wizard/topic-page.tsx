@@ -9,6 +9,7 @@ import {
   Globe,
   HandHeart,
   LineChart,
+  Percent,
   PiggyBank,
   Receipt,
   ShieldCheck,
@@ -20,6 +21,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 import { AddDocument, type AddDocumentProps } from "@/components/documents/add-document"
+import { Gains } from "@/components/gains/gains"
 import { AmountInput } from "@/components/wizard/amount-input"
 import { ChildcareAmounts } from "@/components/wizard/childcare-amounts"
 import { DividendAmount } from "@/components/wizard/dividend-amount"
@@ -45,6 +47,7 @@ import {
   type PersonFieldId,
 } from "@/lib/wizard/person-fields"
 import { donationLimits, donations as donationsInfo } from "@/lib/wizard/explanations"
+import { gainsOf } from "@/lib/wizard/gains"
 import { peopleOf } from "@/lib/wizard/people"
 import { EXPENSE_TOPICS, INCOME_TOPICS, type Topic } from "@/lib/wizard/topics"
 import { detailsOf, isExpenseField } from "@/lib/wizard/work-expenses"
@@ -56,7 +59,8 @@ const ICONS: Record<string, LucideIcon> = {
   salaryExtras: Receipt,
   alimonyReceived: Users,
   foreign: Globe,
-  investments: LineChart,
+  gains: LineChart,
+  investments: Percent,
   alimonyPaid: Users,
   longTermSavings: ShieldCheck,
   actualWorkExpenses: Calculator,
@@ -128,9 +132,11 @@ export function TopicPage({ pageId, openTopic }: TopicPageProps) {
     }
     const [first] = fields
     const expenseField = isExpenseField(first.id) ? first.id : null
-    const isStarted =
-      expenseField !== null &&
-      (["you", "partner"] as const).some((owner) => detailsOf(answers, owner, expenseField).chosen.length > 0)
+    const isStarted = (["you", "partner"] as const).some((owner) =>
+      expenseField
+        ? detailsOf(answers, owner, expenseField).chosen.length > 0
+        : topic.id === "gains" && gainsOf(answers, owner).chosen.length > 0,
+    )
     return {
       id: topic.id,
       stepId,
@@ -145,6 +151,8 @@ export function TopicPage({ pageId, openTopic }: TopicPageProps) {
       content:
         expenseField ? (
           <WorkExpenses isNamed field={{ ...first, id: expenseField }} {...props} />
+        ) : topic.id === "gains" ? (
+          <Gains isCouple={people.partner !== null} />
         ) : fields.length === 1 ? (
           <PersonAmount field={{ ...first, label: "Montant de l'année" }} {...props} />
         ) : (
@@ -277,7 +285,10 @@ export function TopicPage({ pageId, openTopic }: TopicPageProps) {
   const isEmployee = hasSalaryStep(answers) || !hasActivity(answers) || people.you.actualWorkExpenses !== undefined
   const expenseTopics = EXPENSE_TOPICS.filter(({ id }) => id !== "actualWorkExpenses" || isEmployee)
   const incomeFields = otherIncomeGroups(answers.taxYear).flatMap(({ fields }) => fields)
-  const income = INCOME_TOPICS.map((topic) => toCard("otherIncome", topic, incomeFields))
+  // The tax on sold investments does not exist in the older years
+  const income = INCOME_TOPICS.filter(({ fields }) => incomeFields.some(({ id }) => fields.includes(id))).map((topic) =>
+    toCard("otherIncome", topic, incomeFields),
+  )
   const cards =
     pageId === "otherIncome"
       ? isPensioner
