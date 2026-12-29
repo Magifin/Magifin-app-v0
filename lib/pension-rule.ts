@@ -7,6 +7,7 @@ export const PENSION_MAX = 1050
 export const PENSION_MAX_BEFORE = { year: 2024, max: 1020 }
 /** The higher maximum of the law, at a lower rate for the whole amount */
 export const PENSION_HIGH = { max: 1350, rate: 0.25 }
+const LIMITS = { low: PENSION_MAX, lowRate: PENSION_RATE, high: PENSION_HIGH.max, highRate: PENSION_HIGH.rate }
 
 /** Everyone chooses the amount. Below this, the slider is of no use. */
 export const PENSION_MIN = 100
@@ -36,12 +37,20 @@ export function usefulPensionMax({ options }: PensionExample): number {
   return options.find(({ gain }) => gain > most - 0.01)!.perPerson
 }
 
-/** The amount to start with: the one of last time, or the most that is useful. The person chooses. */
+/** The amount to start with: the one of last time, or the most that is useful at the best rate. The person chooses. */
 export function suggestedPension(example: PensionExample): number {
   const { min } = pensionRange(example)
-  const { before } = example
-  const most = usefulPensionMax(example)
+  const { before, limits, options } = example
+  const most = usefulPensionMax({ ...example, options: options.filter(({ perPerson }) => perPerson <= limits.low) })
   return !before || before.isMax ? most : Math.round(Math.min(Math.max(before.perPerson, min), most))
+}
+
+/** Above the first maximum: what that brings, compared with stopping there. Null up to that maximum. */
+export function aboveFirstMax(example: PensionExample, amount: number) {
+  if (amount <= example.limits.low) return null
+  const first = pensionAt(example, example.limits.low)
+  const chosen = pensionAt(example, amount)
+  return { extraPaid: chosen.paid - first.paid, extraGain: chosen.gain - first.gain }
 }
 
 /** The amount on screen: the one chosen on this page or on another one for the same year, or the suggested one */
@@ -63,9 +72,10 @@ export const generalPensionExample = (payBefore: number): PensionExample => ({
   isTopUp: false,
   before: null,
   incomeYear: null,
-  options: [PENSION_MIN, PENSION_MAX].map((amount) => ({
+  limits: LIMITS,
+  options: [PENSION_MIN, PENSION_MAX, PENSION_MAX + 1, PENSION_HIGH.max].map((amount) => ({
     perPerson: amount,
     paid: amount,
-    gain: amount * PENSION_RATE,
+    gain: amount * (amount > PENSION_MAX ? PENSION_HIGH.rate : PENSION_RATE),
   })),
 })

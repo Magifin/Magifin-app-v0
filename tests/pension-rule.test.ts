@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import { SUPPORTED_TAX_YEARS } from "@/lib/fiscal/tax-year"
 import { loadRuleBook } from "@/lib/fiscal/belgium/household/rule-book"
 import {
+  aboveFirstMax,
   generalPensionExample,
   PENSION_HIGH,
   PENSION_MAX,
@@ -30,8 +31,18 @@ describe("the general rule of pension savings", () => {
     const { perPerson, paid, gain } = pensionAt(example, 228)
     expect([perPerson, paid]).toEqual([228, 228])
     expect(gain).toBeCloseTo(68.4, 6)
-    expect(pensionAt(example, 5000).perPerson).toBe(1050)
+    expect(pensionAt(example, 5000)).toEqual({ perPerson: 1350, paid: 1350, gain: 337.5 })
     expect(pensionAt(example, 5).perPerson).toBe(PENSION_MIN)
+  })
+
+  it("says when paying more than the first maximum brings less", () => {
+    const example = generalPensionExample(2026)
+    expect(aboveFirstMax(example, 1050)).toBeNull()
+    expect(aboveFirstMax(example, 1100)).toMatchObject({ extraPaid: 50, extraGain: -40 })
+    expect(aboveFirstMax(example, 1260)!.extraGain).toBeCloseTo(0, 6)
+    expect(aboveFirstMax(example, 1350)).toMatchObject({ extraPaid: 300, extraGain: 22.5 })
+    // The best rate stays the suggestion
+    expect(suggestedPension(example)).toBe(1050)
   })
 
   it("suggests the amount of last time, and the maximum of this year to someone who paid the maximum", () => {
@@ -49,6 +60,6 @@ describe("the general rule of pension savings", () => {
     expect(startingPension(example, { year: 2026, amount: 228 })).toBe(228)
     expect(startingPension(example, { year: 2025, amount: 228 })).toBe(1050)
     expect(startingPension(example, { year: 2026, amount: 228 }, 600)).toBe(600)
-    expect(startingPension(example, { year: 2026, amount: 5000 })).toBe(1050)
+    expect(startingPension(example, { year: 2026, amount: 5000 })).toBe(1350)
   })
 })
