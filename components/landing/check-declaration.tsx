@@ -16,7 +16,7 @@ const SOURCES = [
 const TO_CHECK = [
   { icon: ToyBrick, label: "Vos frais de garde" },
   { icon: House, label: "Votre prêt immobilier" },
-  { icon: Car, label: "Vos trajets vers le travail" },
+  { icon: Car, label: "Vos trajets au\u00A0travail" },
 ]
 
 export const CheckDeclaration = () => (
