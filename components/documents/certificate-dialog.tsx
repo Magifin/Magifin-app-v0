@@ -51,8 +51,8 @@ import { cn } from "@/lib/utils"
 const LINK = "text-sm font-medium text-primary underline-offset-4 hover:underline"
 
 const Warning = ({ children }: { children: React.ReactNode }) => (
-  <p className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
-    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+  <p className="flex items-start gap-2 text-sm font-medium text-amber-800">
+    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden />
     <span>{children}</span>
   </p>
 )
@@ -408,7 +408,7 @@ export function CertificateDialog({
               <DialogDescription>
                 {payslipAnswers
                   ? `${certificate.name}. Avec quelques réponses, Magifin estime toute votre année ${incomeYear}.`
-                  : `${certificate.name}${certificate.year ? `, revenus de ${certificate.year}` : ""}. Comparez chaque montant avec votre document.`}
+                  : `${certificate.name}${certificate.year ? `, revenus de ${certificate.year}` : ""}.${isScan ? "" : " Comparez chaque montant avec votre document."}`}
               </DialogDescription>
             </DialogHeader>
 
@@ -423,7 +423,7 @@ export function CertificateDialog({
             )}
 
             {isScan && (
-              <Warning>Ces montants viennent d&apos;une image. Comparez chaque chiffre avec votre document.</Warning>
+              <Warning>Montants lus sur une image&nbsp;: comparez-les avec votre document.</Warning>
             )}
             {file && (
               <Button variant="outline" size="sm" onClick={() => openFile(file)} className="justify-self-start">
