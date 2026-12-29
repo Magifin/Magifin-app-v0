@@ -1,5 +1,6 @@
 import { formatAmount } from "@/lib/amount"
 import { hasChildren, receivedDividends, type WizardAnswers } from "@/lib/wizard/answers"
+import { PENSION_MIN } from "@/lib/pension-rule"
 import { computeHouseholdTax } from "./household/compute"
 import type { RuleBook } from "./household/rule-book"
 import type { HouseholdInput, PersonInput } from "./household/types"
@@ -18,7 +19,7 @@ export interface FullOpportunity extends Opportunity {
   /** Without a maximum: which part of the expense comes back */
   rate?: number
   /** Only for pension savings */
-  example?: Pick<PensionExample, "people" | "isTopUp" | "options">
+  example?: Pick<PensionExample, "people" | "isTopUp" | "before" | "incomeYear" | "options">
 }
 
 export interface PaymentYear {
@@ -43,11 +44,14 @@ function fillUp(
   rule: RuleBook,
   field: "dividendTaxWithheld" | "pensionSavings" | "longTermSavings",
   max: number,
+  /** Less than this is not worth a payment */
+  minimum = 0,
 ) {
   let filled = input
   let people = 0
   for (const index of input.people.keys()) {
-    if ((input.people[index][field] ?? 0) >= max) continue
+    const missing = max - (input.people[index][field] ?? 0)
+    if (missing <= 0 || missing < minimum) continue
     const option = changePerson(filled, index, { [field]: max })
     if (taxOf(filled, rule) - taxOf(option, rule) < 1) continue
     filled = option
@@ -156,21 +160,43 @@ function toDeclare(answers: WizardAnswers, input: HouseholdInput, rule: RuleBook
   return found
 }
 
-/** What it brings to save a part, or everything that counts */
+const pensionSaved = ({ people }: HouseholdInput) => people.reduce((total, p) => total + (p.pensionSavings ?? 0), 0)
+
+/**
+ * What the amounts bring, up to everything that counts. Only the amounts where the gain changes its pace are needed:
+ * a part that is a straight line has just a start and an end.
+ */
 function pensionOptions(input: HouseholdInput, rule: RuleBook, max: number): PensionExample["options"] {
-  const saved = ({ people }: HouseholdInput) => people.reduce((total, p) => total + (p.pensionSavings ?? 0), 0)
-  return [...[300, 600, 900].filter((amount) => amount < max), max]
-    .map((perPerson) => {
-      const { filled, gain } = fillUp(input, rule, "pensionSavings", perPerson)
-      return { perPerson, paid: saved(filled) - saved(input), gain }
-    })
+  const at = (perPerson: number) => {
+    const { filled, gain } = fillUp(input, rule, "pensionSavings", perPerson)
+    return { perPerson, paid: pensionSaved(filled) - pensionSaved(input), gain }
+  }
+  type Option = ReturnType<typeof at>
+  const between = (low: Option, high: Option): Option[] => {
+    if (high.perPerson - low.perPerson <= 1) return []
+    const middle = at(Math.round((low.perPerson + high.perPerson) / 2))
+    const share = (middle.perPerson - low.perPerson) / (high.perPerson - low.perPerson)
+    if (Math.abs(low.gain + (high.gain - low.gain) * share - middle.gain) < 0.01) return []
+    return [...between(low, middle), middle, ...between(middle, high)]
+  }
+  // Someone who already paid a part this year starts above it
+  const paid = input.people.map((p) => p.pensionSavings ?? 0).filter((amount) => amount < max)
+  const starts = [...new Set(paid.map((amount) => Math.max(PENSION_MIN, Math.ceil((amount + 1) / 10) * 10)))]
+  const points = [...starts.filter((amount) => amount < max).sort((a, b) => a - b), max].map(at)
+  return points
+    .flatMap((point, i) => (i === 0 ? [point] : [...between(points[i - 1], point), point]))
     .filter(({ gain }) => gain >= 1)
 }
 
 /** Advantages that need a payment before the end of the year */
-function toPay(answers: WizardAnswers, input: HouseholdInput, year: PaymentYear): FullOpportunity[] {
+function toPay(answers: WizardAnswers, input: HouseholdInput, ownRule: RuleBook, year: PaymentYear): FullOpportunity[] {
   const { rule, payBefore, filingYear } = year
-  const household = { ...input, filingYear }
+  // Every year starts from zero: what an older declaration mentions was paid for that year
+  const isSameYear = input.filingYear === filingYear
+  const startOver = (person: PersonInput): PersonInput => ({ ...person, pensionSavings: 0, longTermSavings: 0 })
+  const household = isSameYear
+    ? input
+    : { ...input, filingYear, people: input.people.map(startOver) as HouseholdInput["people"] }
   const found: FullOpportunity[] = []
   const perPerson = (people: number) => (people > 1 ? " par personne" : "")
   const deadline = `avant le 31 décembre ${payBefore}`
@@ -179,16 +205,26 @@ function toPay(answers: WizardAnswers, input: HouseholdInput, year: PaymentYear)
   // Both contracts have to start before the age of 65
   if (answers.status !== "Retraite" && !answers.bothAged66) {
     const max = rule("pension_low_max")
-    const pension = fillUp(current, rule, "pensionSavings", max)
+    const pension = fillUp(current, rule, "pensionSavings", max, PENSION_MIN)
     if (pension.people > 0) {
-      const used = input.people.some((p) => (p.pensionSavings ?? 0) > 0)
+      const lastPaid = Math.max(...input.people.map((p) => p.pensionSavings ?? 0))
+      const isTopUp = isSameYear && lastPaid > 0
       current = pension.filled
       found.push({
         id: "pension",
-        title: used ? "Épargne pension à compléter" : "Épargne pension",
+        title: isTopUp ? "Épargne pension à compléter" : "Épargne pension",
         when: "later",
         max: pension.gain,
-        example: { people: pension.people, isTopUp: used, options: pensionOptions(household, rule, max) },
+        example: {
+          people: pension.people,
+          isTopUp,
+          before:
+            !isSameYear && lastPaid > 0
+              ? { paidIn: input.filingYear - 1, perPerson: lastPaid, isMax: lastPaid >= ownRule("pension_low_max") }
+              : null,
+          incomeYear: input.filingYear - 1,
+          options: pensionOptions(household, rule, max),
+        },
         isPartner: true,
         details: {
           gain: `Jusqu'à ${euros(pension.gain)} par an`,
@@ -252,5 +288,5 @@ export function findOpportunities(
   rule: RuleBook,
   year: PaymentYear,
 ): FullOpportunity[] {
-  return [...toDeclare(answers, input, rule), ...toPay(answers, input, year)]
+  return [...toDeclare(answers, input, rule), ...toPay(answers, input, rule, year)]
 }

@@ -55,7 +55,7 @@ export default function InsurancePage() {
     plan = (
       <InsuranceNotice
         title="Pas d'épargne pension à ajouter"
-        text="Selon vos réponses, un versement de plus ne ferait pas baisser votre impôt."
+        text="Selon vos réponses, un versement de plus ne ferait pas, ou presque pas, baisser votre impôt."
         href="/dashboard"
         action="Voir mon espace"
       />

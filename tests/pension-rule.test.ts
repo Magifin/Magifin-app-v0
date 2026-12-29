@@ -1,12 +1,41 @@
-import { expect, it } from "vitest"
+import { describe, expect, it } from "vitest"
 import { SUPPORTED_TAX_YEARS } from "@/lib/fiscal/tax-year"
 import { loadRuleBook } from "@/lib/fiscal/belgium/household/rule-book"
-import { generalPensionExample, PENSION_AMOUNTS, PENSION_RATE } from "@/lib/pension-rule"
+import {
+  generalPensionExample,
+  PENSION_HIGH,
+  PENSION_MAX,
+  PENSION_MIN,
+  PENSION_RATE,
+  pensionAt,
+  suggestedPension,
+} from "@/lib/pension-rule"
 
-it("the general example of pension savings follows the rules of the latest year", () => {
-  const rule = loadRuleBook(Math.max(...SUPPORTED_TAX_YEARS))
-  expect(PENSION_RATE).toBe(rule("pension_low_rate"))
-  expect(PENSION_AMOUNTS.at(-1)).toBe(rule("pension_low_max"))
-  expect(generalPensionExample(2026)).toMatchObject({ filingYear: 2027, people: 1 })
-  expect(generalPensionExample(2026).options.at(-1)).toEqual({ perPerson: 1050, paid: 1050, gain: 315 })
+describe("the general rule of pension savings", () => {
+  it("follows the rules of the latest year", () => {
+    const rule = loadRuleBook(Math.max(...SUPPORTED_TAX_YEARS))
+    expect(PENSION_RATE).toBe(rule("pension_low_rate"))
+    expect(PENSION_MAX).toBe(rule("pension_low_max"))
+    expect(PENSION_HIGH).toEqual({ max: rule("pension_high_max"), rate: rule("pension_high_rate") })
+  })
+
+  it("lets everyone choose any amount up to the maximum", () => {
+    const example = generalPensionExample(2026)
+    expect(example).toMatchObject({ filingYear: 2027, people: 1 })
+    expect(pensionAt(example, 1050)).toEqual({ perPerson: 1050, paid: 1050, gain: 315 })
+    const { perPerson, paid, gain } = pensionAt(example, 228)
+    expect([perPerson, paid]).toEqual([228, 228])
+    expect(gain).toBeCloseTo(68.4, 6)
+    expect(pensionAt(example, 5000).perPerson).toBe(1050)
+    expect(pensionAt(example, 5).perPerson).toBe(PENSION_MIN)
+  })
+
+  it("suggests the amount of last time, and the maximum of this year to someone who paid the maximum", () => {
+    const example = generalPensionExample(2026)
+    const suggested = (perPerson: number, isMax: boolean) =>
+      suggestedPension({ ...example, before: { paidIn: 2024, perPerson, isMax } })
+    expect(suggestedPension(example)).toBe(1050)
+    expect(suggested(600, false)).toBe(600)
+    expect(suggested(1020, true)).toBe(1050)
+  })
 })
