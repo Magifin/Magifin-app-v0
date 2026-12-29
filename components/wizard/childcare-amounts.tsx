@@ -4,6 +4,7 @@ import { AmountInput } from "@/components/wizard/amount-input"
 import { AmountName, useIsMissing } from "@/components/wizard/missing-amounts"
 import { InfoTip } from "@/components/wizard/info-tip"
 import { formatAmount } from "@/lib/amount"
+import { cn } from "@/lib/utils"
 import { childcare } from "@/lib/wizard/explanations"
 import type { FiscalRuleValues } from "@/lib/wizard/use-fiscal-rules"
 
@@ -13,9 +14,23 @@ interface ChildcareAmountsProps {
   rules: FiscalRuleValues | null
   onCostChange: (value: number) => void
   onDaysChange: (value: number) => void
+  /** Children under 3. The question about them shows only when there are any */
+  underThree: number
+  /** How many of them are in these costs. Null: not answered */
+  inChildcare: number | null
+  onInChildcareChange: (value: number) => void
 }
 
-export function ChildcareAmounts({ cost, days, rules, onCostChange, onDaysChange }: ChildcareAmountsProps) {
+export function ChildcareAmounts({
+  cost,
+  days,
+  rules,
+  onCostChange,
+  onDaysChange,
+  underThree,
+  inChildcare,
+  onInChildcareChange,
+}: ChildcareAmountsProps) {
   const isMissing = useIsMissing()
   const eligible = rules && Math.min(cost, days * rules.childcare_day_max)
   return (
@@ -59,6 +74,39 @@ export function ChildcareAmounts({ cost, days, rules, onCostChange, onDaysChange
           Additionnez les jours de chaque enfant. Ils figurent sur vos attestations fiscales.
         </p>
       </div>
+      {underThree > 0 && (
+        <div role="group" aria-labelledby="childcare-under-three">
+          <p id="childcare-under-three" className="text-sm font-medium text-foreground">
+            <AmountName id="childcareUnderThree">
+              {underThree === 1
+                ? "Ces frais concernent-ils votre enfant de moins de 3\u00A0ans\u00A0?"
+                : `Combien de vos ${underThree} enfants de moins de 3\u00A0ans sont compris dans ces frais\u00A0?`}
+            </AmountName>
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {(underThree === 1 ? [1, 0] : Array.from({ length: underThree + 1 }, (_, count) => count)).map((count) => (
+              <button
+                key={count}
+                type="button"
+                aria-pressed={inChildcare === count}
+                onClick={() => onInChildcareChange(count)}
+                className={cn(
+                  "min-h-11 rounded-lg border px-6 text-sm font-semibold transition-colors",
+                  inChildcare === count
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-card text-foreground hover:border-primary/40",
+                )}
+              >
+                {underThree === 1 ? (count ? "Oui" : "Non") : count || "Aucun"}
+              </button>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Pour un même enfant, la loi donne soit l&apos;avantage «&nbsp;moins de 3&nbsp;ans&nbsp;», soit celui des frais
+            de garde.
+          </p>
+        </div>
+      )}
       {eligible !== null && eligible > 0 && (
         <p className="text-sm font-semibold text-primary">
           Montant pris en compte : {formatAmount(Math.round(eligible * 100) / 100)} €

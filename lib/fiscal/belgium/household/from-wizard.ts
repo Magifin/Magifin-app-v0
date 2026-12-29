@@ -1,4 +1,4 @@
-import { bothHaveSalary, getAvailableSteps, getUncoveredCases, hasActivity, hasChildren, hasLegalPartner, hasSalaryStep, isCouple, isDeclaredLoan, isOtherHomeLoan, type IncomeBracket, type WizardAnswers } from "@/lib/wizard/answers"
+import { bothHaveSalary, getAvailableSteps, getUncoveredCases, countUnderThree, hasActivity, hasChildren, hasLegalPartner, hasSalaryStep, isCouple, isDeclaredLoan, isOtherHomeLoan, needsChildcareUnderThree, type IncomeBracket, type WizardAnswers } from "@/lib/wizard/answers"
 import { ACTIVITY_FIELDS, PUBLIC_SERVANT_FIELD, SALARY_FIELDS, type PersonDetails, type PersonFieldId } from "@/lib/wizard/person-fields"
 import { firstPerson } from "@/lib/wizard/people"
 import type { HouseholdInput, PersonInput } from "./types"
@@ -229,6 +229,15 @@ export function toPeople(answers: WizardAnswers): PersonInput[] {
   return people
 }
 
+/** Without an answer about the childcare, no child under 3 gets the supplement: never a result that is too good */
+function underThreeWithSupplement(answers: WizardAnswers): { own: number; shared: number } {
+  const own = Math.min(answers.childrenUnderThree, answers.children)
+  const shared = Math.min(answers.sharedChildrenUnderThree, answers.sharedChildren)
+  const inChildcare = needsChildcareUnderThree(answers) ? (answers.childcareUnderThree ?? countUnderThree(answers)) : 0
+  const keptOwn = Math.max(0, own - inChildcare)
+  return { own: keptOwn, shared: Math.max(0, shared - (inChildcare - (own - keptOwn))) }
+}
+
 /** The household for the tax engine, from the answers of the wizard */
 export function mapWizardAnswers(answers: WizardAnswers): WizardMapping {
   const incomplete = (stepId: string, message: string): WizardMapping => ({
@@ -274,6 +283,7 @@ export function mapWizardAnswers(answers: WizardAnswers): WizardMapping {
     return incomplete("activity", "Indiquez si vous êtes dans un cas que Magifin ne calcule pas encore.")
   }
 
+  const underThree = underThreeWithSupplement(answers)
   const couple = isCouple(answers)
   if (!hasIncome(answers) && !answers.noIncome) {
     const stepId = hasActivity(answers) ? "activity" : answers.status === "Retraite" ? "otherIncome" : "revenu"
@@ -296,12 +306,12 @@ export function mapWizardAnswers(answers: WizardAnswers): WizardMapping {
         children: {
           count: answers.children,
           severeDisability: Math.min(answers.childrenDisabled, answers.children),
-          underThree: Math.min(answers.childrenUnderThree, answers.children),
+          underThree: underThree.own,
         },
         sharedChildren: {
           count: answers.sharedChildren,
           severeDisability: Math.min(answers.sharedChildrenDisabled, answers.sharedChildren),
-          underThree: Math.min(answers.sharedChildrenUnderThree, answers.sharedChildren),
+          underThree: underThree.shared,
         },
         dependants66: answers.dependants66,
         otherDependants: answers.otherDependants,

@@ -37,6 +37,7 @@ import { hasIncome } from "@/lib/fiscal/belgium/household/from-wizard"
 import { formatAmount } from "@/lib/amount"
 import { track } from "@/lib/track"
 import { getAvailableSteps, hasActivity, hasSalaryStep, receivedDividends, useWizard } from "@/lib/wizard-store"
+import { countUnderThree, needsChildcareUnderThree } from "@/lib/wizard/answers"
 import {
   EXPENSE_FIELDS,
   OTHER_EXPENSE_FIELDS,
@@ -187,6 +188,7 @@ export function TopicPage({ pageId, openTopic }: TopicPageProps) {
       if (isOn) return
       setAnswer("childcareCost", 0)
       setAnswer("childcareDays", 0)
+      setAnswer("childcareUnderThree", null)
     },
     content: (
       <ChildcareAmounts
@@ -195,6 +197,9 @@ export function TopicPage({ pageId, openTopic }: TopicPageProps) {
         rules={rules}
         onCostChange={(value) => setAnswer("childcareCost", value)}
         onDaysChange={(value) => setAnswer("childcareDays", value)}
+        underThree={needsChildcareUnderThree(answers) ? countUnderThree(answers) : 0}
+        inChildcare={answers.childcareUnderThree}
+        onInChildcareChange={(value) => setAnswer("childcareUnderThree", value)}
       />
     ),
   }

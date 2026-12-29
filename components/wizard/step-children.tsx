@@ -48,7 +48,6 @@ export function StepChildren({ answers, onChange }: StepChildrenProps) {
       />
       <Counter
         label={`Dont moins de 3 ans au 1er janvier ${year}`}
-        help="Seulement si vous ne déclarez pas de frais de garde pour cet enfant"
         value={answers[underThree]}
         max={max}
         onChange={(v) => onChange(underThree, v)}

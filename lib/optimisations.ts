@@ -5,6 +5,7 @@ import {
   hasActivity,
   hasSalaryStep,
   isCouple,
+  needsChildcareUnderThree,
   needsLoanAmount,
   needsLoanYear,
   needsOldLoanDetails,
@@ -182,6 +183,13 @@ export function getIncompleteItems(saved: WizardAnswers): IncompleteItem[] {
         id: "childcare",
         label: "Frais de garde d'enfants",
         reason: "Indiquez le montant payé et le nombre de jours.",
+        stepId: "childcare",
+      },
+    needsChildcareUnderThree(answers) &&
+      answers.childcareUnderThree === null && {
+        id: "childcare_under_three",
+        label: "Garde d'un enfant de moins de 3 ans",
+        reason: "Dites si vos frais de garde concernent un enfant de moins de 3 ans. L'avantage pour cet âge n'est pas encore compté.",
         stepId: "childcare",
       },
     answers.hasDividends === "Oui" &&

@@ -100,6 +100,7 @@ export const UNCOVERED_CODES: Partial<Record<UncoveredCase, number[]>> = {
   sport: [1658, 1659, 1688, 1689],
   stopped: [1692, 1693, 1695, 1696, 1697, 1698],
   exceptional: [1402, 1418, 1431, 1652],
+  cpti: [1342],
 }
 
 /** Boxes to tick */

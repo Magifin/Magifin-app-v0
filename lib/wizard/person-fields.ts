@@ -463,7 +463,7 @@ export const ACTIVITY_KINDS: ActivityKind[] = [
     title: "Profession libérale ou intellectuelle",
     text: "Médecin, avocat, architecte, consultant, formateur, artiste…",
     fields: [
-      { id: "professionIncome", label: "Recettes de l'année", help: "Hors TVA, avant tous les frais." },
+      { id: "professionIncome", label: "Vos revenus de l'année", help: "Tout ce que vous avez facturé, hors TVA, avant vos frais." },
       { id: "professionContributions", label: "Cotisations sociales payées", help: CONTRIBUTIONS },
       { id: "professionExpenses", label: "Frais professionnels réels", help: REAL_COSTS, info: REAL_COSTS_INFO },
     ],

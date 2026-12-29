@@ -455,6 +455,10 @@ describe("situations that Magifin does not calculate yet", () => {
     const { answers } = accept([1001, "X"], [1250, "30.000,00"], [1697, "900,00"])
     expect(answers).toMatchObject({ status: "Salarie", alsoSelfEmployed: true, uncoveredCases: ["stopped"] })
   })
+  it("include a CPTI pension", () => {
+    const { answers } = accept([1001, "X"], [1650, "30.000,00"], [1342, "1.500,00"])
+    expect(answers.uncoveredCases).toEqual(["cpti"])
+  })
   it("stay a question for every other independent", () => {
     const { answers, openSteps } = accept([1001, "X"], [1650, "30.000,00"])
     expect(answers.uncoveredCases).toBeNull()

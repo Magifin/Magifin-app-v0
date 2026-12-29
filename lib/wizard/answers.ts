@@ -105,6 +105,8 @@ export interface WizardAnswers {
   dependants66: number
   otherDependants: number
   childcareDays: number
+  /** How many of the children under 3 are in the childcare costs: they lose the supplement for that age. Null: not answered */
+  childcareUnderThree: number | null
   /** Read it with `receivedDividends`: older simulations only have an amount */
   hasDividends: YesNo
   hasOtherProperty: YesNo
@@ -354,6 +356,7 @@ export const defaultAnswers: WizardAnswers = {
   dependants66: 0,
   otherDependants: 0,
   childcareDays: 0,
+  childcareUnderThree: null,
   hasDividends: null,
   hasOtherProperty: null,
   mortgageYear: null,
@@ -403,3 +406,12 @@ export function getLastCompletedStepId(
   }
   return null
 }
+
+/** Children under 3, in both kinds of custody */
+export const countUnderThree = (answers: WizardAnswers): number =>
+  Math.min(answers.childrenUnderThree, answers.children) +
+  Math.min(answers.sharedChildrenUnderThree, answers.sharedChildren)
+
+/** Art. 132, 6°: the supplement for a child under 3 cannot be added to the reduction for the childcare of that child */
+export const needsChildcareUnderThree = (answers: WizardAnswers): boolean =>
+  answers.childcare === "Oui" && answers.childcareCost > 0 && countUnderThree(answers) > 0

@@ -261,3 +261,28 @@ describe("a person without income", () => {
 it("an exact salary replaces the range chosen before", () => {
   expect(request({ incomeBracket: "80000+" })).toEqual(request())
 })
+
+describe("a child under 3 with childcare costs (art. 132, 6°)", () => {
+  const care = { childcare: "Oui", childcareCost: 2_000, childcareDays: 150 } as const
+  const supplements = (changes: Partial<WizardAnswers>) => {
+    const { input } = request({ ...care, ...changes })
+    return [input.children?.underThree, input.sharedChildren?.underThree]
+  }
+  it("never adds both advantages for the same child", () => {
+    const one = { children: 1, childrenUnderThree: 1 }
+    expect(supplements({ ...one, childcareUnderThree: 1 })).toEqual([0, 0])
+    expect(supplements({ ...one, childcareUnderThree: 0 })).toEqual([1, 0])
+    expect(supplements({ ...one, childcare: "Non" })).toEqual([1, 0])
+  })
+  it("counts no supplement before the answer, and asks for it", () => {
+    const one = { children: 1, childrenUnderThree: 1, ...care }
+    expect(supplements(one)).toEqual([0, 0])
+    expect(getIncompleteItems(wizard(one)).map((i) => i.id)).toContain("childcare_under_three")
+    expect(getIncompleteItems(wizard({ ...one, childcareUnderThree: 0 })).map((i) => i.id)).not.toContain("childcare_under_three")
+  })
+  it("spreads the answer over both kinds of custody", () => {
+    const three = { children: 2, childrenUnderThree: 2, sharedChildren: 1, sharedChildrenUnderThree: 1 }
+    expect(supplements({ ...three, childcareUnderThree: 1 })).toEqual([1, 1])
+    expect(supplements({ ...three, childcareUnderThree: 3 })).toEqual([0, 0])
+  })
+})
