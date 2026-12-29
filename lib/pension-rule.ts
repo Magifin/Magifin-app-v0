@@ -50,7 +50,12 @@ export function aboveFirstMax(example: PensionExample, amount: number) {
   if (amount <= example.limits.low) return null
   const first = pensionAt(example, example.limits.low)
   const chosen = pensionAt(example, amount)
-  return { extraPaid: chosen.paid - first.paid, extraGain: chosen.gain - first.gain }
+  return {
+    extraPaid: chosen.paid - first.paid,
+    extraGain: chosen.gain - first.gain,
+    /** The difference between the two amounts as the page shows them, in whole euros */
+    shownGain: Math.round(chosen.gain) - Math.round(first.gain),
+  }
 }
 
 /** The amount on screen: the one chosen on this page or on another one for the same year, or the suggested one */
