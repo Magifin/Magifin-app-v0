@@ -17,7 +17,7 @@ interface HelperWindowProps {
   stepIndex: number
   /** The total so far, next to the amounts. Below them there is only room for `summary`. */
   aside?: ReactNode
-  summary?: { label: string; amount: string }
+  summary?: { label: string; amount: string; note?: string }
   /** What is missing for the next step */
   warning: string | null
   nextLabel: string
@@ -117,6 +117,7 @@ export function HelperWindow({
                   <p className="text-center text-xs text-muted-foreground lg:hidden">
                     {summary.label}
                     <strong className="block text-base text-amount">{summary.amount}</strong>
+                    {summary.note && <span className="block font-semibold text-primary">{summary.note}</span>}
                   </p>
                 )}
                 <Button type="button" onClick={onNext}>
