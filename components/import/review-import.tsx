@@ -2,11 +2,12 @@
 
 import { useRef, useState } from "react"
 import { useRouter } from "next/navigation"
-import { AlertCircle, ArrowRight, Check, CircleAlert } from "lucide-react"
+import { ArrowRight, Check, ChevronRight, CircleAlert } from "lucide-react"
 import { KeepCopyNote, useKeepCopy } from "@/components/documents/keep-copy"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { AmountInput } from "@/components/wizard/amount-input"
+import { YearInput } from "@/components/wizard/year-input"
 import { formatAmount } from "@/lib/amount"
 import { getAvailableTaxYears } from "@/lib/fiscal/tax-year"
 import type { UserDocuments } from "@/lib/use-documents"
@@ -22,6 +23,7 @@ import {
   type ReviewLine,
   type StartedSimulation,
 } from "@/lib/wizard/import"
+import { getPages } from "@/lib/wizard/pages"
 
 const PERSON = { you: "vous", partner: "partenaire" }
 
@@ -74,7 +76,7 @@ export function ReviewImport({ imported, started, file, files, onRestart }: Revi
 
   const isSameYear = imported.filingYear === taxYear
   const target = startedFor(taxYear)
-  const { openSteps } = confirmImport(imported, taxYear, lines, changed, target, shownMunicipality)
+  const { answers: preview, openSteps } = confirmImport(imported, taxYear, lines, changed, target, shownMunicipality)
   // The situation of an earlier year does not replace the answers of this simulation
   const facts = imported.facts.filter(({ stepId }) => isSameYear || !target?.answeredSteps.includes(stepId))
   if (municipalityName) {
@@ -86,6 +88,7 @@ export function ReviewImport({ imported, started, file, files, onRestart }: Revi
     })
   }
   const hasPartner = lines.some((line) => "person" in line.slot && line.slot.person === "partner")
+  const toCheck = imported.toCheck.filter(({ stepId }) => openSteps.includes(stepId))
   const toConfirm = lines.filter((line) => line.isToConfirm).length
   const toComplete = lines.filter(isToComplete).length
   /** Typing an amount, or accepting the one that is filled in, confirms it */
@@ -95,7 +98,22 @@ export function ReviewImport({ imported, started, file, files, onRestart }: Revi
     setLines((all) => all.map((line) => (line === left ? { ...line, isLater: true } : line)))
   const confirmAll = () => setLines((all) => all.map((line) => ({ ...line, isToConfirm: false })))
 
-  const confirm = async () => {
+  /** The screens of the questionnaire that still ask something, with the first question that is open */
+  const openPages = getPages(preview).flatMap((page) => {
+    const open = page.stepIds.filter((id) => openSteps.includes(id))
+    return open.length ? [{ ...page, stepId: open[0] }] : []
+  })
+  const groups = [
+    { title: "Questions principales", text: "Nécessaires pour votre résultat.", pages: openPages.filter((p) => p.group === "main") },
+    {
+      title: "Questions secondaires",
+      text: "Facultatives, mais elles peuvent réduire votre impôt.",
+      pages: openPages.filter((p) => p.group === "secondary"),
+    },
+  ].filter(({ pages }) => pages.length > 0)
+
+  /** Goes on to the questionnaire, at one question or at the first one that is open */
+  const confirm = async (stepId?: string) => {
     if (toConfirm + toComplete > 0) {
       setIsIncomplete(true)
       const first = amountsRef.current?.querySelector("[data-unsettled]")
@@ -124,11 +142,12 @@ export function ReviewImport({ imported, started, file, files, onRestart }: Revi
     // The copy of an earlier document no longer shows where the amounts come from
     const answers = { ...confirmed, keptDocuments: { ...confirmed.keptDocuments, taxReturn: copyId ? [copyId] : [] } }
     if (target) {
-      wizardStore.updateFrom(answers, open[0])
-      router.push(open.length ? "/wizard" : "/results")
+      const next = stepId ?? open[0]
+      wizardStore.updateFrom(answers, next)
+      router.push(next ? "/wizard" : "/results")
       return
     }
-    wizardStore.startFrom(answers, open[0] ?? "expenses")
+    wizardStore.startFrom(answers, stepId ?? open[0] ?? "expenses")
     router.push("/wizard")
   }
 
@@ -312,14 +331,27 @@ export function ReviewImport({ imported, started, file, files, onRestart }: Revi
                         </p>
                       )}
                     </div>
-                    <AmountInput
-                      value={line.current}
-                      onChange={(value) => change(line, value)}
-                      unit={line.unit === "nombre" ? "" : line.unit}
-                      unitClassName="w-9"
-                      integer={line.unit !== "€"}
-                      aria-label={name}
-                    />
+                    {line.unit === "année" ? (
+                      <div className="flex items-center gap-2">
+                        <YearInput
+                          value={line.current ?? null}
+                          onChange={(year) => change(line, year ?? undefined)}
+                          isMissing={isToComplete(line)}
+                          aria-label={name}
+                        />
+                        <span className="w-9" />
+                      </div>
+                    ) : (
+                      <AmountInput
+                        value={line.current}
+                        onChange={(value) => change(line, value)}
+                        unit={line.unit === "nombre" ? "" : line.unit}
+                        unitClassName="w-9"
+                        integer={line.unit !== "€"}
+                        isMissing={isToComplete(line)}
+                        aria-label={name}
+                      />
+                    )}
                     {line.isToConfirm ? (
                       <Button size="sm" className="w-28" aria-label={`Confirmer : ${name}`} onClick={() => change(line, line.current)}>
                         Confirmer
@@ -346,26 +378,32 @@ export function ReviewImport({ imported, started, file, files, onRestart }: Revi
         ))}
       </div>
 
-      {(imported.toCheck.length > 0 || imported.notUsed.length > 0 || imported.unsure > 0) && (
-        <section className="mt-6 rounded-xl border border-accent/40 bg-accent/5 p-5">
-          <h2 className="flex items-center gap-2 font-semibold text-foreground">
-            <AlertCircle className="h-4 w-4 text-accent" />
-            À vérifier
+      {(toCheck.length > 0 || imported.notUsed.length > 0 || imported.unsure > 0) && (
+        <section className="mt-6 rounded-xl border border-border bg-card p-5">
+          <h2 className="flex items-center gap-2 font-semibold text-amber-800">
+            <CircleAlert className="h-4 w-4 text-amber-600" aria-hidden />À vérifier
           </h2>
-          <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-foreground">
-            {imported.toCheck.map(({ message }) => (
-              <li key={message}>{message}</li>
+          <ul className="mt-2 divide-y divide-border text-sm text-foreground">
+            {toCheck.map(({ message, stepId }) => (
+              <li key={message} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <span className="min-w-0 flex-1 basis-52">{message}</span>
+                <Button variant="outline" size="sm" disabled={isSaving} onClick={() => confirm(stepId)}>
+                  Répondre
+                  <span className="sr-only"> : {stepTitle(stepId)}</span>
+                </Button>
+              </li>
             ))}
             {imported.notUsed.length > 0 && (
-              <li>
-                Magifin ne reprend pas encore ces montants :{" "}
-                {imported.notUsed.map((value) => `${formatAmount(value)} €`).join(", ")}.
+              <li className="py-3">
+                Magifin ne calcule pas encore {imported.notUsed.length === 1 ? "ce montant" : "ces montants"} de votre
+                déclaration : {imported.notUsed.map((value) => `${formatAmount(value)} €`).join(", ")}. Votre résultat peut
+                donc être un peu différent.
               </li>
             )}
             {imported.unsure > 0 && (
-              <li>
+              <li className="py-3">
                 {imported.unsure === 1 ? "Une valeur n'a" : `${imported.unsure} valeurs n'ont`} pas pu être lue
-                {imported.unsure === 1 ? "" : "s"} avec certitude. Nous vous poserons la question.
+                {imported.unsure === 1 ? "" : "s"} avec certitude. Comparez les montants ci-dessus avec votre PDF.
               </li>
             )}
           </ul>
@@ -373,18 +411,44 @@ export function ReviewImport({ imported, started, file, files, onRestart }: Revi
       )}
 
       <section className="mt-6 rounded-xl border border-border bg-card p-5">
-        <h2 className="flex items-center gap-2 font-semibold text-foreground">
-          <Check className="h-4 w-4 text-accent" />
-          {openSteps.length === 0
+        <h2 className="font-semibold text-foreground">
+          {openPages.length === 0
             ? "Il ne reste aucune question"
-            : `Il restera ${openSteps.length} ${openSteps.length === 1 ? "question" : "questions"}`}
+            : openPages.length === 1
+              ? "Il reste 1 page de questions"
+              : `Il reste ${openPages.length} pages de questions`}
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          {openSteps.length === 0
+          {openPages.length === 0
             ? "Vous verrez directement votre résultat."
-            : "Votre document n'y répond pas ou pas entièrement. Répondez-y, puis vous verrez votre résultat."}
+            : "Votre document n'y répond pas, ou pas entièrement. Cliquez sur une page pour l'ouvrir."}
         </p>
-        {openSteps.length > 0 && <p className="mt-2 text-sm text-foreground">{openSteps.map(stepTitle).join(" · ")}</p>}
+        {groups.map((group) => (
+          <div key={group.title} className="mt-5">
+            <h3 className="text-sm font-semibold text-foreground">{group.title}</h3>
+            <p className="text-xs text-muted-foreground">{group.text}</p>
+            <ul className="mt-2 divide-y divide-border border-y border-border">
+              {group.pages.map((page) => (
+                <li key={page.id}>
+                  <button
+                    type="button"
+                    disabled={isSaving}
+                    onClick={() => confirm(page.stepId)}
+                    className="group flex w-full cursor-pointer items-center justify-between gap-4 py-3 text-left text-sm"
+                  >
+                    <span>
+                      <span className="block font-medium text-foreground underline-offset-4 group-hover:underline">
+                        {page.name}
+                      </span>
+                      {page.text && <span className="block text-xs text-muted-foreground">{page.text}</span>}
+                    </span>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </section>
 
       {isIncomplete && toComplete > 0 && (
@@ -412,7 +476,7 @@ export function ReviewImport({ imported, started, file, files, onRestart }: Revi
         <Button variant="ghost" onClick={onRestart} disabled={isSaving}>
           Choisir un autre document
         </Button>
-        <Button onClick={confirm} disabled={isSaving}>
+        <Button onClick={() => confirm()} disabled={isSaving}>
           {isSameYear ? "Oui, c'est correct" : "Continuer"}
           <ArrowRight className="ml-2 h-4 w-4" />
         </Button>

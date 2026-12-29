@@ -9,6 +9,7 @@ import { extractTaxForm, type ForeignRow, type PlacedText } from "@/lib/tax-form
 import { withDefaultAnswers, type WizardAnswers } from "@/lib/wizard/answers"
 import { getNextStepId } from "@/lib/wizard/pages"
 import { confirmImport, isToComplete, reviewLines } from "@/lib/wizard/import"
+import { getIncompleteItems } from "@/lib/optimisations"
 import { readAnswers } from "@/lib/wizard/read-answers"
 
 /** Invented tax returns */
@@ -130,10 +131,11 @@ describe("turning the codes into answers", () => {
       taxesAlreadyPaid: 12000,
       you: { socialContributionWithheld: 400 },
       importedYear: 2026,
-      importedSteps: ["taxYear", "status", "situation", "revenu"],
+      children: 0,
+      importedSteps: ["taxYear", "status", "situation", "children", "revenu"],
     })
     expect(openSteps).toEqual([
-      "region", "children", "otherIncome", "services", "pension", "expenses", "housing", "otherProperty",
+      "region", "otherIncome", "services", "pension", "expenses", "housing", "otherProperty",
     ])
     expect(readAnswers(answers)).toEqual(answers)
   })
@@ -201,10 +203,54 @@ describe("turning the codes into answers", () => {
   })
 
   it("asks for the year of a home loan instead of guessing it", () => {
-    const { answers, openSteps } = accept([1250, "45.000,00"], [3360, "2.000,00"])
-    expect(answers).toMatchObject({ housingStatus: "ProprietaireAvecPret", propertyUse: "HabitationPropreUnique", mortgageYear: null })
+    const imported = read([1250, "45.000,00"], [3324, "6.000,00"], [3325, "300,00"])
+    const { answers, openSteps } = confirmImport(imported, 2026, reviewLines(imported, 2026))
+    expect(answers).toMatchObject({
+      housingStatus: "ProprietaireAvecPret",
+      propertyUse: "HabitationPropreUnique",
+      mortgageCapital: 6000,
+      mortgageInsuranceAnnualPremium: 300,
+      mortgageYear: null,
+    })
     expect(openSteps).toContain("mortgage")
     expect(openSteps).not.toContain("housing")
+    expect(openSteps).not.toContain("mortgageInsurance")
+    const lines = reviewLines(imported, 2026)
+    expect(lines.filter(isToComplete).map(({ label }) => label)).toEqual(["Année du prêt"])
+    const filled = lines.map((line) => (line.missing ? { ...line, current: 2019 } : line))
+    const done = confirmImport(imported, 2026, filled)
+    expect(done.answers.mortgageYear).toBe(2019)
+    expect(done.openSteps).not.toContain("mortgage")
+    expect(getIncompleteItems(answers).map(({ id }) => id)).toContain("mortgage_year")
+    expect(getIncompleteItems(done.answers).map(({ id }) => id)).not.toContain("mortgage_year")
+  })
+
+  it("knows the year of a loan of 2015", () => {
+    const { answers, openSteps } = accept([1250, "45.000,00"], [3360, "2.000,00"])
+    expect(answers).toMatchObject({ mortgageYear: 2015, mortgageCapital: 2000 })
+    expect(openSteps).not.toContain("mortgage")
+  })
+
+  it("says that nobody is dependent, only when nothing in the return says otherwise", () => {
+    const children = (...lines: [number, string][]) => read(...lines).facts.some(({ stepId }) => stepId === "children")
+    expect(children([1001, "X"], [1250, "45.000,00"])).toBe(true)
+    expect(children([1250, "45.000,00"])).toBe(false)
+    expect(children([1001, "X"], [1250, "45.000,00"], [1030, "1"], [1030, "2"])).toBe(false)
+    expect(children([1001, "X"], [1250, "45.000,00"], [1027, "1"])).toBe(false)
+  })
+
+  it("uses the exempt part of commuting costs to find the public transport", () => {
+    const you = (...lines: [number, string][]) => accept([1250, "45.000,00"], ...lines)
+    const small = you([1254, "600,00"], [1255, "490,00"])
+    expect(small.answers.you).toMatchObject({ commutingOther: 600 })
+    expect(small.answers.you.commutingPublicTransport).toBeUndefined()
+    expect(you([1254, "900,00"], [1255, "790,00"]).answers.you).toMatchObject({ commutingPublicTransport: 300, commutingOther: 600 })
+    expect(you([1254, "900,00"], [1255, "900,00"]).answers.you).toMatchObject({ commutingPublicTransport: 410, commutingOther: 490 })
+    const alone = read([1250, "45.000,00"], [1255, "490,00"])
+    expect(alone.notUsed).toEqual([])
+    expect(reviewLines(alone, 2026).filter(isToComplete).map(({ stepId }) => stepId)).toEqual(["otherIncome"])
+    expect(read([1250, "45.000,00"], [1254, "600,00"], [1255, "490,00"]).toCheck).toEqual([])
+    expect(read([1250, "45.000,00"], [1254, "600,00"]).toCheck).toHaveLength(1)
   })
 
   it("takes salary taxed abroad out of the Belgian salary", () => {
@@ -394,5 +440,87 @@ describe("self-employed work on the form", () => {
     const { answers } = accept([1001, "X"], [1250, "30.000,00"], [1290, "X"], [1650, "5.000,00"], [1668, "5.000,00"])
     expect(answers).toMatchObject({ status: "Salarie", alsoSelfEmployed: true })
     expect(answers.you).toMatchObject({ professionIncome: 5_000, secondaryActivity: 1, publicServant: 1 })
+  })
+})
+
+/** Invented: one person who rents out a flat, bought with a loan */
+describe("a loan for another property", () => {
+  const lines: [number, string][] = [
+    [1001, "X"], [1250, "40.000,00"], [1286, "9.000,00"], [1106, "800,00"], [1146, "1.000,00"], [1358, "2.000,00"],
+  ]
+  const of = (filingYear: number, taxYear: number, ...more: [number, string][]) => {
+    const text = form(...lines, ...more).replace("imposition 2026", `imposition ${filingYear}`)
+    const imported = toImportedAnswers(readTaxFormCodes(text))
+    const review = reviewLines(imported, taxYear)
+    return { imported, review, ...confirmImport(imported, taxYear, review.map((line) => ({ ...line, isToConfirm: false }))) }
+  }
+  const tax = (answers: WizardAnswers, changes: Partial<WizardAnswers> = {}) => {
+    const mapped = mapWizardAnswers({ ...answers, region: "Wallonie", municipality: "61031", ...changes })
+    if (mapped.status !== "ready") throw new Error(mapped.message)
+    return computeHouseholdTax({ ...mapped.request.input, municipalRate: 0.08 }, loadRuleBook(answers.taxYear!))
+  }
+
+  it("needs nothing else for the year of the return", () => {
+    const { imported, review, answers, openSteps } = of(2025, 2025)
+    expect(imported.notUsed).toEqual([])
+    expect(imported.toCheck).toEqual([])
+    expect(review.filter(isToComplete)).toEqual([])
+    expect(answers).toMatchObject({ propertyUse: "Autre", mortgageInterest: 1000, mortgageCapital: 2000, mortgageYear: null })
+    expect(openSteps).not.toContain("mortgage")
+    expect(getIncompleteItems(answers).map(({ stepId }) => stepId)).not.toContain("mortgage")
+    expect(readAnswers(answers)).toEqual(answers)
+  })
+
+  it("deducts the interest from the income of the property, until the declaration 2025", () => {
+    const { answers } = of(2025, 2025)
+    const taxable = (a: WizardAnswers, changes = {}) => tax(a, changes).people[0].taxableIncome
+    expect(taxable(answers, { mortgageInterest: 0 }) - taxable(answers)).toBeCloseTo(1000, 6)
+    // Never more than the income of the property: 800 x 2.1763 x 1.4
+    expect(taxable(answers, { mortgageInterest: 0 }) - taxable(answers, { mortgageInterest: 9000 })).toBeCloseTo(800 * 2.1763 * 1.4, 6)
+    const next = of(2026, 2026).answers
+    expect(taxable(next, { mortgageInterest: 0 })).toBe(taxable(next, { mortgageInterest: 1000 }))
+  })
+
+  it("counts the capital of the return as it is", () => {
+    const { answers } = of(2025, 2025)
+    expect(tax(answers).people[0].reductions.longTermSavings).toBeCloseTo(600, 6)
+  })
+
+  it("asks for the year and the amount of the loan to prepare another year", () => {
+    const { review, answers } = of(2025, 2026)
+    expect(review.filter(isToComplete).map(({ label }) => label)).toEqual(["Année du prêt", "Montant emprunté au départ"])
+    expect(review.some(({ label }) => label.startsWith("Intérêts"))).toBe(false)
+    expect(answers.declaredLoanCapital).toBeNull()
+    expect(getIncompleteItems(answers).map(({ id }) => id)).toContain("mortgage_year")
+  })
+
+  it("asks for the year again once the capital was changed", () => {
+    const { answers } = of(2025, 2025)
+    expect(getIncompleteItems({ ...answers, mortgageCapital: 2500 }).map(({ id }) => id)).toContain("mortgage_year")
+  })
+
+  it("keeps the loan of the own home apart", () => {
+    const { answers } = of(2025, 2025, [3324, "6.000,00"])
+    expect(answers).toMatchObject({
+      propertyUse: "HabitationPropreUnique",
+      mortgageCapital: 6000,
+      hasOtherProperty: "Oui",
+      you: { otherLoanInterest: 1000, otherLoanCapital: 2000 },
+    })
+    const { reductions } = tax(answers, { mortgageYear: 2019 }).people[0]
+    expect(reductions.longTermSavings).toBeCloseTo(600, 6)
+    expect(readAnswers(answers)).toEqual(answers)
+  })
+
+  it("gives what one partner cannot deduct to the other", () => {
+    const people = (first: object, second: object) =>
+      computeHouseholdTax(
+        { filingYear: 2025, municipalRate: 0.08, people: [{ salary: 40_000, ...first }, { salary: 30_000, ...second }] },
+        loadRuleBook(2025),
+      ).people.map((p) => p.taxableIncome)
+    const none = people({}, { otherCadastralIncome: 800 })
+    const shared = people({ otherLoanInterest: 1000 }, { otherCadastralIncome: 800 })
+    expect(none[1] - shared[1]).toBeCloseTo(1000, 6)
+    expect(shared[0]).toBe(none[0])
   })
 })

@@ -1,12 +1,11 @@
 "use client"
 
-import { useEffect, useState } from "react"
 import { CreditCard } from "lucide-react"
-import { Input } from "@/components/ui/input"
 import { AmountInput } from "@/components/wizard/amount-input"
 import { Counter } from "@/components/wizard/counter"
 import { AmountName, useIsMissing } from "@/components/wizard/missing-amounts"
 import { StepHeading } from "@/components/wizard/step-heading"
+import { YearInput } from "@/components/wizard/year-input"
 import { YesNoChoice } from "@/components/wizard/yes-no-choice"
 import { cn } from "@/lib/utils"
 import type { MortgageBorrowers, YesNo } from "@/lib/wizard-store"
@@ -14,6 +13,12 @@ import type { MortgageBorrowers, YesNo } from "@/lib/wizard-store"
 interface StepMortgageProps {
   hasMortgagePayments: YesNo
   mortgageYear: number | null
+  /** Not for amounts that a tax return already limited */
+  needsYear: boolean
+  /** Interest on a loan for another property no longer counts */
+  hasInterest: boolean
+  /** The tax return has one amount for both */
+  isInterestIncluded: boolean
   mortgageInterest: number | null
   mortgageCapital: number | null
   /** Null when the person files alone */
@@ -38,42 +43,12 @@ const BORROWERS: { value: NonNullable<MortgageBorrowers>; label: string }[] = [
   { value: "partner", label: "Votre partenaire" },
 ]
 
-const readYear = (text: string) => {
-  const year = Number(text)
-  return year >= 1970 && year <= new Date().getFullYear() ? year : null
-}
-
-function YearInput({ value, onChange }: { value: number | null; onChange: (v: number | null) => void }) {
-  const [text, setText] = useState(value ? String(value) : "")
-  useEffect(() => {
-    if (value !== null && readYear(text) !== value) setText(String(value))
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the value changes, not the text
-  }, [value])
-  const invalid = text.length === 4 && readYear(text) === null
-  return (
-    <>
-      <Input
-        id="mortgage-year"
-        type="text"
-        inputMode="numeric"
-        maxLength={4}
-        placeholder="Ex : 2019"
-        value={text}
-        aria-invalid={invalid}
-        onChange={(e) => {
-          setText(e.target.value)
-          onChange(readYear(e.target.value))
-        }}
-        className="w-40"
-      />
-      {invalid && <p className="mt-1 text-xs text-destructive">Vérifiez l&apos;année.</p>}
-    </>
-  )
-}
-
 export function StepMortgage({
   hasMortgagePayments,
   mortgageYear,
+  needsYear,
+  hasInterest,
+  isInterestIncluded,
   mortgageInterest,
   mortgageCapital,
   loanAmount,
@@ -102,11 +77,23 @@ export function StepMortgage({
 
       {hasMortgagePayments === "Oui" && (
         <div className="mt-8 flex flex-col gap-6">
+          {!needsYear && (
+            <p className="text-sm text-foreground">
+              Ces montants viennent de votre déclaration, qui contient déjà la partie qui compte. L&apos;année du prêt
+              n&apos;est pas nécessaire.
+            </p>
+          )}
+          {needsYear && (
           <div>
             <label htmlFor="mortgage-year" className="mb-2 block text-sm font-medium text-foreground">
-              Année du prêt
+              <AmountName id="mortgageYear">Année du prêt</AmountName>
             </label>
-            <YearInput value={mortgageYear} onChange={onYearChange} />
+            <YearInput
+              id="mortgage-year"
+              value={mortgageYear}
+              onChange={onYearChange}
+              isMissing={isMissing("mortgageYear")}
+            />
             <p className="mt-2 text-xs text-muted-foreground">
               Si vous avez refinancé votre prêt, indiquez l&apos;année du premier.
             </p>
@@ -122,6 +109,7 @@ export function StepMortgage({
               </p>
             )}
           </div>
+          )}
 
           {loanAmount && (
             <div>
@@ -166,19 +154,31 @@ export function StepMortgage({
             </>
           )}
 
-          <div>
-            <label htmlFor="mortgage-interest" className="mb-2 block text-sm font-medium text-foreground">
-              Intérêts payés dans l&apos;année
-            </label>
-            <AmountInput
-              id="mortgage-interest"
-              value={mortgageInterest}
-              onChange={(v) => onInterestChange(v ?? null)}
-            />
-          </div>
+          {hasInterest ? (
+            <div>
+              <label htmlFor="mortgage-interest" className="mb-2 block text-sm font-medium text-foreground">
+                Intérêts payés dans l&apos;année
+              </label>
+              <AmountInput
+                id="mortgage-interest"
+                value={mortgageInterest}
+                onChange={(v) => onInterestChange(v ?? null)}
+              />
+              {isInterestIncluded && (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Laissez vide : votre déclaration les compte avec le capital, ci-dessous.
+                </p>
+              )}
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Pour un bien où vous n&apos;habitez pas, les intérêts ne donnent plus d&apos;avantage depuis la
+              déclaration 2026. Magifin ne les demande donc pas.
+            </p>
+          )}
           <div>
             <label htmlFor="mortgage-capital" className="mb-2 block text-sm font-medium text-foreground">
-              Capital remboursé dans l&apos;année
+              {isInterestIncluded ? "Intérêts et capital remboursés dans l'année" : "Capital remboursé dans l'année"}
             </label>
             <AmountInput
               id="mortgage-capital"

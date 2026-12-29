@@ -11,7 +11,7 @@ import type { PersonFieldId } from "@/lib/wizard/person-fields"
 /** Answers taken from a tax return, before and after the user has checked them */
 
 export type HouseholdAmount = {
-  [K in keyof WizardAnswers]: WizardAnswers[K] extends number ? K : never
+  [K in keyof WizardAnswers]: WizardAnswers[K] extends number | null ? K : never
 }[keyof WizardAnswers]
 
 /** Where an amount belongs in the answers */
@@ -20,11 +20,14 @@ export type AmountSlot = { person: "you" | "partner"; field: PersonFieldId } | {
 export interface ImportedAmount {
   label: string
   value: number
-  unit: "€" | "titres" | "nombre" | "jours"
+  unit: "€" | "titres" | "nombre" | "jours" | "année"
   slot: AmountSlot
   stepId: string
   /** Not on the tax form, so `value` is 0. The reason why Magifin asks for it. */
   missing?: string
+  /** First and last declaration year that needs this amount */
+  fromYear?: number
+  untilYear?: number
 }
 
 export interface ImportedAnswers {
@@ -92,7 +95,8 @@ export function reviewLines(
   started: StartedSimulation | null = null,
 ): ReviewLine[] {
   const isSameYear = imported.filingYear === taxYear
-  return imported.amounts.map((amount) => {
+  const isNeeded = ({ fromYear = 0, untilYear = Infinity }: ImportedAmount) => taxYear >= fromYear && taxYear <= untilYear
+  return imported.amounts.filter(isNeeded).map((amount) => {
     const existing = started ? existingAmount(amount, started) : undefined
     if (amount.missing) return { ...amount, current: existing }
     return isSameYear || isStable(amount)
@@ -143,7 +147,11 @@ export function confirmImport(
     taxYear,
   })
   answers.municipality ??= changed.includes("municipality") ? null : municipality
-  if (imported.filingYear !== taxYear) answers.marriedThisYear = false
+  if (imported.filingYear !== taxYear) {
+    answers.marriedThisYear = false
+    // An earlier return does not say which part of the loan counts this year
+    answers.declaredLoanCapital = null
+  }
   const people = peopleOf(answers, (key, value) => {
     answers[key] = value
   })

@@ -6,12 +6,15 @@ import {
   getAvailableSteps,
   hasChildren,
   isCouple,
+  isInterestIncluded,
+  isOtherHomeLoan,
   needsLoanAmount,
+  needsLoanYear,
   needsOldLoanDetails,
   receivedDividends,
   type WizardAnswers,
 } from "@/lib/wizard/answers"
-import type { PersonDetails, PersonField } from "@/lib/wizard/person-fields"
+import { OTHER_LOAN_INTEREST_UNTIL, type PersonDetails, type PersonField } from "@/lib/wizard/person-fields"
 
 export interface AnswerLine {
   stepId: string
@@ -134,9 +137,9 @@ export function listAnswers(answers: WizardAnswers, municipality?: string): Answ
       case "mortgage":
         return answers.hasMortgagePayments === "Oui"
           ? [
-              count("Année du prêt", answers.mortgageYear ?? 0),
-              amount("Intérêts du prêt", "mortgageInterest"),
-              amount("Capital remboursé", "mortgageCapital"),
+              count("Année du prêt", needsLoanYear(answers) ? (answers.mortgageYear ?? 0) : 0),
+              amount("Intérêts du prêt", "mortgageInterest", !isOtherHomeLoan(answers) || (answers.taxYear ?? 0) <= OTHER_LOAN_INTEREST_UNTIL),
+              amount(isInterestIncluded(answers) ? "Intérêts et capital remboursés" : "Capital remboursé", "mortgageCapital"),
               amount("Montant emprunté", "mortgageAmount", needsLoanAmount(answers)),
               amount("Revenu cadastral du logement", "ownCadastralIncome", needsOldLoanDetails(answers)),
               count(`Enfants à charge le 1er janvier ${(answers.mortgageYear ?? 0) + 1}`, needsOldLoanDetails(answers) ? answers.mortgageChildren : 0),

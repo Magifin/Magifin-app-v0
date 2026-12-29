@@ -5,15 +5,24 @@ import { PersonAmount, type PeopleProps } from "@/components/wizard/person-amoun
 import { StepHeading } from "@/components/wizard/step-heading"
 import { YesNoChoice } from "@/components/wizard/yes-no-choice"
 import type { YesNo } from "@/lib/wizard-store"
-import { PROPERTY_FIELDS } from "@/lib/wizard/person-fields"
+import { PROPERTY_FIELDS, type PersonField } from "@/lib/wizard/person-fields"
 
 interface StepOtherPropertyProps {
   value: YesNo
+  taxYear: number | null
+  /** The question about the loan already asks for the loan of this property */
+  hasLoanQuestion: boolean
   onChange: (value: YesNo) => void
   people: PeopleProps
 }
 
-export function StepOtherProperty({ value, onChange, people }: StepOtherPropertyProps) {
+export function StepOtherProperty({ value, taxYear, hasLoanQuestion, onChange, people }: StepOtherPropertyProps) {
+  const isAsked = ({ id, untilYear = Infinity }: PersonField) => {
+    if (id !== "otherLoanInterest" && id !== "otherLoanCapital") return true
+    if (hasLoanQuestion || (taxYear ?? 0) > untilYear) return false
+    // Only an amount that a tax return already limited to the part that counts
+    return id === "otherLoanInterest" || [people.you, people.partner].some((person) => person?.[id])
+  }
   return (
     <div>
       <StepHeading
@@ -36,7 +45,7 @@ export function StepOtherProperty({ value, onChange, people }: StepOtherProperty
               : "Si vous n'êtes pas seul(e) propriétaire, indiquez seulement votre part."}{" "}
             Le revenu cadastral figure sur votre avertissement-extrait de rôle.
           </p>
-          {PROPERTY_FIELDS.map((field) => (
+          {PROPERTY_FIELDS.filter(isAsked).map((field) => (
             <PersonAmount key={field.id} field={field} {...people} />
           ))}
         </div>

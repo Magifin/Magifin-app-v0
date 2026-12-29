@@ -1,4 +1,4 @@
-import { bothHaveSalary, hasActivity, hasChildren, hasLegalPartner, hasSalaryStep, isCouple, type IncomeBracket, type WizardAnswers } from "@/lib/wizard/answers"
+import { bothHaveSalary, hasActivity, hasChildren, hasLegalPartner, hasSalaryStep, isCouple, isDeclaredLoan, isOtherHomeLoan, type IncomeBracket, type WizardAnswers } from "@/lib/wizard/answers"
 import { ACTIVITY_FIELDS, PUBLIC_SERVANT_FIELD, SALARY_FIELDS, type PersonDetails, type PersonFieldId } from "@/lib/wizard/person-fields"
 import { firstPerson } from "@/lib/wizard/people"
 import type { HouseholdInput, PersonInput } from "./types"
@@ -132,8 +132,8 @@ function addHomeLoan(answers: WizardAnswers, people: PersonInput[]): void {
   if (answers.housingStatus !== "ProprietaireAvecPret" || answers.hasMortgagePayments !== "Oui") return
   const premium = loanPremium(answers)
   const total = (answers.mortgageInterest ?? 0) + (answers.mortgageCapital ?? 0) + premium
-  const year = answers.mortgageYear
-  if (total <= 0 || !year) return
+  const year = answers.mortgageYear ?? 0
+  if (total <= 0) return
 
   const borrowers =
     people.length === 1 || answers.mortgageBorrowers === "you"
@@ -147,11 +147,19 @@ function addHomeLoan(answers: WizardAnswers, people: PersonInput[]): void {
   const originalAmount = answers.mortgageAmount ?? 0
   const incomeYear = answers.taxYear! - 1
   const firstTenYears = incomeYear - year < 10
+  const isLimited = isDeclaredLoan(answers)
 
   for (const borrower of borrowers) {
-    if (!ownHome && year > 2023) {
+    if (!ownHome) borrower.otherLoanInterest = (answers.mortgageInterest ?? 0) / share
+    if (!year && (ownHome || !isLimited)) {
+      // Without the year, only this interest is sure
+    } else if (!ownHome && isLimited) {
+      borrower.otherLoanCapital = (answers.mortgageCapital ?? 0) / share
+      // The return has the insurance of this loan together with the long-term savings
+      if (!borrower.longTermSavings) borrower.longTermSavings = premium / share
+    } else if (!ownHome && year > 2023) {
       // No tax advantage is left for a recent loan for another home
-    } else if (year < (ownHome ? 1989 : 1993) || ((!ownHome || year < 2005) && originalAmount <= 0)) {
+    } else if (year < (ownHome ? 1989 : 1993) || ((!ownHome || year < 2005) && originalAmount <= 0 && !isLimited)) {
       borrower.unsupportedIncome = { ...borrower.unsupportedIncome, oldHousingLoan: paid }
     } else if (!ownHome) {
       borrower.otherHomeLoan = {
@@ -167,6 +175,7 @@ function addHomeLoan(answers: WizardAnswers, people: PersonInput[]): void {
         capital: (answers.mortgageCapital ?? 0) / share,
         insurance: premium / share,
         originalAmount,
+        isLimited,
         children: answers.mortgageChildren,
         cadastralIncome: (answers.ownCadastralIncome ?? 0) / share,
       }
@@ -192,6 +201,9 @@ export function toPeople(answers: WizardAnswers): PersonInput[] {
     otherCadastralIncome: property ? details.otherCadastralIncome : undefined,
     businessCadastralIncome: property ? details.businessCadastralIncome : undefined,
     businessRent: property ? details.businessRent : undefined,
+    // The question about the loan has these amounts when it is about that property
+    otherLoanCapital: property && !isOtherHomeLoan(answers) ? details.otherLoanCapital : undefined,
+    otherLoanInterest: property && !isOtherHomeLoan(answers) ? details.otherLoanInterest : undefined,
   })
   const people = detailsOf(answers).map((d) => person(onlyWhatApplies(d)))
   // The helping partner receives what the other one pays

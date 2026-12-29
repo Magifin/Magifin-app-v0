@@ -7,8 +7,10 @@ import { getIncompleteItems } from "@/lib/optimisations"
 import type { WizardAnswers } from "@/lib/wizard-store"
 
 export type Person = "you" | "partner"
+/** The year of a loan is no amount, but the calculation waits for it in the same way */
+type MissingId = AmountId | "mortgageYear"
 interface MissingAmount {
-  id: AmountId
+  id: MissingId
   /** Whose amount it is. Undefined: of anyone in the household. */
   people?: Person[]
 }
@@ -19,7 +21,7 @@ const MissingContext = createContext<MissingAmount[]>([])
 export function MissingAmounts({ answers, isShown, children }: { answers: WizardAnswers; isShown: boolean; children: ReactNode }) {
   const missing = isShown
     ? getIncompleteItems(answers).flatMap(({ id, missingFor }) => {
-        const amount = amountOfIncompleteItem(answers, id)
+        const amount: MissingId | null = id === "mortgage_year" ? "mortgageYear" : amountOfIncompleteItem(answers, id)
         return amount ? [{ id: amount, people: missingFor }] : []
       })
     : []
@@ -28,12 +30,12 @@ export function MissingAmounts({ answers, isShown, children }: { answers: Wizard
 
 export function useIsMissing() {
   const missing = useContext(MissingContext)
-  return (id: AmountId, person?: Person) =>
+  return (id: MissingId, person?: Person) =>
     missing.some((amount) => amount.id === id && (!person || !amount.people || amount.people.includes(person)))
 }
 
 /** The name of an amount, in orange with an icon while it is missing */
-export function AmountName({ id, children }: { id: AmountId; children: ReactNode }) {
+export function AmountName({ id, children }: { id: MissingId; children: ReactNode }) {
   if (!useIsMissing()(id)) return <>{children}</>
   return (
     <span className="inline-flex items-center gap-1.5 text-amber-800">

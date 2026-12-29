@@ -402,7 +402,7 @@ function personValues(input: HouseholdInput, index: number, answers: WizardAnswe
   put(values, 3100, p.oldHomeLoan?.cadastralIncome)
   put(values, 3355, p.oldHomeLoan?.capital)
   put(values, 3351, p.oldHomeLoan?.insurance)
-  put(values, 1358, p.otherHomeLoan?.capital)
+  put(values, 1358, (p.otherHomeLoan?.capital ?? 0) + (p.otherLoanCapital ?? 0))
   put(values, 1353, (p.otherHomeLoan?.insurance ?? 0) + (p.longTermSavings ?? 0))
 
   put(values, 3385, p.listedBuilding)
@@ -500,7 +500,7 @@ function manualParts(input: HouseholdInput, isApproximate: boolean): ManualPart[
       part: 1,
       page: 9,
     },
-    any((p) => p.oldHomeLoan || p.otherHomeLoan) && {
+    any((p) => p.oldHomeLoan || p.otherHomeLoan || p.otherLoanCapital) && {
       id: "loanCertificate",
       text: "Pour ce prêt, l'attestation 281.61 dit quelle partie du capital compte. Comparez-la avec les montants ci-dessus.",
     },

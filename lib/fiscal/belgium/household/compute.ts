@@ -62,9 +62,10 @@ function atHighestRate(amount: number, taxable: number, rule: RuleBook): number 
 
 /** Part of a loan that counts: only the first part of the amount borrowed gives an advantage */
 function countedPart(
-  loan: { year: number; originalAmount: number; children?: number },
+  loan: { year: number; originalAmount: number; children?: number; isLimited?: boolean },
   rule: RuleBook,
 ): number {
+  if (loan.isLimited) return 1
   if (loan.originalAmount <= 0) return 0
   return Math.min(1, rule(`loan_part_${loan.year}_${Math.min(loan.children ?? 0, 4)}`) / loan.originalAmount)
 }
@@ -195,6 +196,17 @@ function propertyIncome(person: PersonInput, rule: RuleBook): number {
     positive(person.otherCadastralIncome) * rule("cadastral_index") * rule("cadastral_increase") +
     businessRent(person, rule)
   )
+}
+
+/** Art. 14: the interest on a loan for other property comes off this income, first of the borrower, then of the partner */
+function taxedProperty(people: PersonInput[], rule: RuleBook): number[] {
+  const income = people.map((p) => propertyIncome(p, rule))
+  const interest = people.map((p) => positive(p.otherLoanInterest) * rule("other_home_interest_share"))
+  const own = income.map((amount, i) => Math.min(amount, interest[i]))
+  return income.map((amount, i) => {
+    const fromPartner = positive((interest[1 - i] ?? 0) - (own[1 - i] ?? 0))
+    return positive(amount - own[i] - fromPartner)
+  })
 }
 
 /** 1 up to `from`, then down to 0 at `to` */
@@ -350,6 +362,7 @@ function personReductions(person: PersonInput, taxable: number, work: number, in
   const other = person.otherHomeLoan
   const longTerm =
     positive(person.longTermSavings) +
+    positive(person.otherLoanCapital) +
     (other ? (other.capital + other.insurance) * countedPart(other, rule) : 0)
 
   // The vouchers and ALE cheques share one maximum
@@ -400,10 +413,15 @@ function personReductions(person: PersonInput, taxable: number, work: number, in
 }
 
 /** Art. 145/43 and 145/44: interest on loans from before 2005, for the household */
-function oldLoanInterest(people: PersonInput[], taxable: number[], weight: number[], rule: RuleBook): number[] {
+function oldLoanInterest(
+  people: PersonInput[],
+  property: number,
+  taxable: number[],
+  weight: number[],
+  rule: RuleBook,
+): number[] {
   const interest = sum(people.map((p) => p.oldHomeLoan?.interest ?? 0))
   if (interest <= 0) return people.map(() => 0)
-  const property = sum(people.map((p) => propertyIncome(p, rule)))
   const againstProperty = Math.min(interest, property)
   const againstOwnHome = Math.min(
     interest - againstProperty,
@@ -520,10 +538,11 @@ function computeWithShare(
   const incomes = moveShare(ownIncomes, 1 - lower, lower, share)
   const work = incomes.map(workIncome)
 
+  const property = taxedProperty(people, rule)
   const netIncome = people.map(
     (p, i) =>
       work[i] +
-      propertyIncome(p, rule) +
+      property[i] +
       positive(p.alimonyReceived) * rule("alimony_received_rate"),
   )
   const taxable = people.map((p, i) =>
@@ -578,7 +597,7 @@ function computeWithShare(
       ? Math.min(donated, totalTaxable * rule("donation_income_share")) * rule("donation_rate")
       : 0
 
-  const interest = oldLoanInterest(people, taxable, weight, rule)
+  const interest = oldLoanInterest(people, sum(property), taxable, weight, rule)
   const roof = perHome(
     people.map((p) => positive(p.roofInsulation)),
     rule("roof_insulation_rate"),
