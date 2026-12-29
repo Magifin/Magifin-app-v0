@@ -412,6 +412,20 @@ export const countUnderThree = (answers: WizardAnswers): number =>
   Math.min(answers.childrenUnderThree, answers.children) +
   Math.min(answers.sharedChildrenUnderThree, answers.sharedChildren)
 
-/** Art. 132, 6°: the supplement for a child under 3 cannot be added to the reduction for the childcare of that child */
+/** With one child, the costs can only be for that child: nothing to ask */
+export const asksChildcareUnderThree = (answers: WizardAnswers): boolean =>
+  answers.childcare === "Oui" && countUnderThree(answers) > 0 && answers.children + answers.sharedChildren > 1
+
+/** The amount waits for this answer */
 export const needsChildcareUnderThree = (answers: WizardAnswers): boolean =>
-  answers.childcare === "Oui" && answers.childcareCost > 0 && countUnderThree(answers) > 0
+  asksChildcareUnderThree(answers) && answers.childcareCost > 0
+
+/**
+ * Art. 132, 6°: the supplement for a child under 3 cannot be added to the reduction for the childcare of that child.
+ * Without an answer, every child under 3 is in the costs: never a result that is too good.
+ */
+export function childrenUnderThreeInChildcare(answers: WizardAnswers): number {
+  if (answers.childcare !== "Oui" || answers.childcareCost <= 0) return 0
+  const all = countUnderThree(answers)
+  return asksChildcareUnderThree(answers) ? Math.min(answers.childcareUnderThree ?? all, all) : all
+}

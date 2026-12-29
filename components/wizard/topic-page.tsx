@@ -37,7 +37,7 @@ import { hasIncome } from "@/lib/fiscal/belgium/household/from-wizard"
 import { formatAmount } from "@/lib/amount"
 import { track } from "@/lib/track"
 import { getAvailableSteps, hasActivity, hasSalaryStep, receivedDividends, useWizard } from "@/lib/wizard-store"
-import { countUnderThree, needsChildcareUnderThree } from "@/lib/wizard/answers"
+import { asksChildcareUnderThree, countUnderThree } from "@/lib/wizard/answers"
 import {
   EXPENSE_FIELDS,
   OTHER_EXPENSE_FIELDS,
@@ -89,10 +89,12 @@ interface TopicPageProps {
   pageId: "otherIncome" | "expenses"
   /** The card that a link asked for */
   openTopic?: string
+  /** Someone tried to go on: what still has to be answered turns orange */
+  isChecked?: boolean
 }
 
 /** Cards to choose from, instead of a question for each amount. What is not chosen does not apply. */
-export function TopicPage({ pageId, openTopic }: TopicPageProps) {
+export function TopicPage({ pageId, openTopic, isChecked = false }: TopicPageProps) {
   const { state, setAnswer } = useWizard()
   const { answers, completedStepIds, editingSimulationId, resultOpened } = state
   const { onClear, ...people } = peopleOf(answers, setAnswer)
@@ -197,7 +199,7 @@ export function TopicPage({ pageId, openTopic }: TopicPageProps) {
         rules={rules}
         onCostChange={(value) => setAnswer("childcareCost", value)}
         onDaysChange={(value) => setAnswer("childcareDays", value)}
-        underThree={needsChildcareUnderThree(answers) ? countUnderThree(answers) : 0}
+        underThree={asksChildcareUnderThree(answers) ? countUnderThree(answers) : 0}
         inChildcare={answers.childcareUnderThree}
         onInChildcareChange={(value) => setAnswer("childcareUnderThree", value)}
       />
@@ -346,7 +348,7 @@ export function TopicPage({ pageId, openTopic }: TopicPageProps) {
             id={cardAnchor(pageId, stepId, id, openTopic)}
             onToggle={() => onChange(!card.isOn)}
           >
-            <MissingAmounts answers={answers} isShown={resultOpened || completedStepIds.includes(stepId)}>
+            <MissingAmounts answers={answers} isShown={isChecked || resultOpened || completedStepIds.includes(stepId)}>
               {content}
             </MissingAmounts>
           </TopicCard>

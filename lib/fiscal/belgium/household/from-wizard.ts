@@ -1,4 +1,4 @@
-import { bothHaveSalary, getAvailableSteps, getUncoveredCases, countUnderThree, hasActivity, hasChildren, hasLegalPartner, hasSalaryStep, isCouple, isDeclaredLoan, isOtherHomeLoan, needsChildcareUnderThree, type IncomeBracket, type WizardAnswers } from "@/lib/wizard/answers"
+import { bothHaveSalary, getAvailableSteps, getUncoveredCases, childrenUnderThreeInChildcare, hasActivity, hasChildren, hasLegalPartner, hasSalaryStep, isCouple, isDeclaredLoan, isOtherHomeLoan, type IncomeBracket, type WizardAnswers } from "@/lib/wizard/answers"
 import { ACTIVITY_FIELDS, PUBLIC_SERVANT_FIELD, SALARY_FIELDS, type PersonDetails, type PersonFieldId } from "@/lib/wizard/person-fields"
 import { firstPerson } from "@/lib/wizard/people"
 import type { HouseholdInput, PersonInput } from "./types"
@@ -229,11 +229,10 @@ export function toPeople(answers: WizardAnswers): PersonInput[] {
   return people
 }
 
-/** Without an answer about the childcare, no child under 3 gets the supplement: never a result that is too good */
 function underThreeWithSupplement(answers: WizardAnswers): { own: number; shared: number } {
   const own = Math.min(answers.childrenUnderThree, answers.children)
   const shared = Math.min(answers.sharedChildrenUnderThree, answers.sharedChildren)
-  const inChildcare = needsChildcareUnderThree(answers) ? (answers.childcareUnderThree ?? countUnderThree(answers)) : 0
+  const inChildcare = childrenUnderThreeInChildcare(answers)
   const keptOwn = Math.max(0, own - inChildcare)
   return { own: keptOwn, shared: Math.max(0, shared - (inChildcare - (own - keptOwn))) }
 }
