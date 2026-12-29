@@ -13,6 +13,7 @@ import { getIncompleteItems } from "@/lib/optimisations"
 import { buildFilingGuide } from "@/lib/fiscal/belgium/tax-form/guide"
 import { readTaxFormCodes } from "@/lib/fiscal/belgium/tax-form/read-codes"
 import { toImportedAnswers } from "@/lib/fiscal/belgium/tax-form/to-answers"
+import { pensionAt, suggestedPension } from "@/lib/pension-rule"
 import { withDefaultAnswers, type WizardAnswers } from "@/lib/wizard/answers"
 import { confirmImport, reviewLines } from "@/lib/wizard/import"
 
@@ -115,10 +116,48 @@ describe("what each access level receives", () => {
     expect(pensionExample!.options.at(-1)!.perPerson).toBe(rule("pension_low_max"))
   })
 
-  it("only counts what someone would save on top, and nothing for a pensioner", () => {
-    const saving = answerFor("visitor", { pensionSaving: "Oui", pensionSavingAmount: 600 }).report.pensionExample!
-    expect(saving.isTopUp).toBe(true)
-    expect(saving.options.map((o) => o.paid)).toEqual(saving.options.map((o) => o.perPerson - 600))
+  it("starts from zero every year, also for someone whose older declaration was at the maximum", () => {
+    const fresh = answerFor("visitor", family).report
+    const saver = answerFor("visitor", { ...family, pensionSaving: "Oui", pensionSavingAmount: 1050 }).report
+    const before = { paidIn: 2025, perPerson: 1050, isMax: true }
+    expect(saver.pensionExample).toMatchObject({ isTopUp: false, before, incomeYear: 2025 })
+    expect(fresh.pensionExample!.before).toBeNull()
+    expect(saver.pensionExample!.options).toEqual(fresh.pensionExample!.options)
+    expect(saver.summary.later.max).toBeCloseTo(fresh.summary.later.max, 6)
+  })
+
+  it("compares what was paid with the maximum of its own year", () => {
+    const paid = (taxYear: 2025 | 2026) =>
+      answerFor("visitor", { taxYear, pensionSaving: "Oui", pensionSavingAmount: 1020 }).report.pensionExample!
+    expect(paid(2025).before).toEqual({ paidIn: 2024, perPerson: 1020, isMax: true })
+    expect(paid(2026).before).toEqual({ paidIn: 2025, perPerson: 1020, isMax: false })
+    expect(paid(2025).options.at(-1)!.perPerson).toBe(1050)
+  })
+
+  it("gives the exact gain for any amount, also when the tax runs out", () => {
+    // So little tax that a part of the amount brings nothing more
+    const low = { annualGrossIncome: 17_500, taxesAlreadyPaid: 0 }
+    const rule = loadRuleBook(2027)
+    const input = inputOf(wizard(low))
+    const taxWith = (pensionSavings: number) =>
+      computeHouseholdTax({ ...input, filingYear: 2027, people: [{ ...input.people[0], pensionSavings }] }, rule).totalTax
+    const { pensionExample } = answerFor("visitor", low).report
+    expect(pensionExample!.options.length).toBeGreaterThan(2)
+    // It would be bad advice to propose the maximum here
+    expect(suggestedPension(pensionExample!)).toBeLessThan(700)
+    for (const amount of [100, 228, 437, 600, 911, 1050]) {
+      expect(pensionAt(pensionExample!, amount).gain).toBeCloseTo(taxWith(0) - taxWith(amount), 0)
+    }
+  })
+
+  it("only counts what is missing in the year of the payments, and never proposes a few euros", () => {
+    const saving = (pensionSavingAmount: number) =>
+      answerFor("visitor", { taxYear: 2027, pensionSaving: "Oui", pensionSavingAmount }).report.pensionExample
+    const { isTopUp, before, options } = saving(600)!
+    expect([isTopUp, before]).toEqual([true, null])
+    expect(options.map((o) => o.paid)).toEqual(options.map((o) => o.perPerson - 600))
+    expect(options[0].perPerson).toBe(610)
+    expect(saving(1020)).toBeNull()
     expect(answerFor("visitor", { status: "Retraite" }).report.pensionExample).toBeNull()
   })
 
@@ -158,7 +197,7 @@ describe("the amounts of the advantages", () => {
   it("only promises pension savings below the ceiling", () => {
     const ids = (changes: Partial<WizardAnswers>) => answerFor("paid", changes).report.opportunities.map((o) => o.id)
     expect(ids({ pensionSaving: "Oui", pensionSavingAmount: 500 })).toContain("pension")
-    expect(ids({ pensionSaving: "Oui", pensionSavingAmount: 5_000 })).not.toContain("pension")
+    expect(ids({ taxYear: 2027, pensionSaving: "Oui", pensionSavingAmount: 5_000 })).not.toContain("pension")
   })
 
   it("promises nothing to someone who pays no tax", () => {

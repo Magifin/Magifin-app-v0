@@ -2,12 +2,13 @@
 
 import { useState, type ReactNode } from "react"
 import { PiggyBank } from "lucide-react"
-import { Pills } from "@/components/insurance/pills"
+import { PensionAmount } from "@/components/insurance/pension-amount"
 import { RequestButton } from "@/components/insurance/request-button"
 import { PartnerTag } from "@/components/results/tag"
 import { IconCircle } from "@/components/ui/icon-circle"
 import type { PensionExample as Example } from "@/lib/fiscal/belgium/report-types"
 import { formatMoney } from "@/lib/formatMoney"
+import { pensionAt, suggestedPension, usefulPensionMax } from "@/lib/pension-rule"
 import { cn } from "@/lib/utils"
 
 const TAX_AT_60_URL =
@@ -15,22 +16,22 @@ const TAX_AT_60_URL =
 
 /** On the result of a visitor, starting with the highest amount */
 export function PensionExample({ example }: { example: Example }) {
-  const [index, setIndex] = useState(example.options.length - 1)
+  const [amount, setAmount] = useState(() => suggestedPension(example))
   return (
     <PensionCard
       example={example}
-      index={index}
-      onChange={setIndex}
-      action={<RequestButton product="pension" amount={example.options[index].perPerson} isVisitor />}
+      amount={amount}
+      onChange={setAmount}
+      action={<RequestButton product="pension" amount={pensionAt(example, amount).perPerson} isVisitor />}
     />
   )
 }
 
 interface PensionCardProps {
   example: Example
-  /** The amount that is chosen, among the options of the example */
-  index: number
-  onChange: (index: number) => void
+  /** The amount that is chosen, for each person */
+  amount: number
+  onChange: (amount: number) => void
   /** The general rule, not a calculation for this person */
   isGeneral?: boolean
   /** The button to ask for an offer */
@@ -38,10 +39,11 @@ interface PensionCardProps {
 }
 
 /** What pension savings would change: for this household with the tax engine, or in general */
-export function PensionCard({ example, index, onChange, isGeneral, action }: PensionCardProps) {
-  const { options, payBefore, filingYear, people, isTopUp } = example
-  const { paid, gain } = options[index]
+export function PensionCard({ example, amount, onChange, isGeneral, action }: PensionCardProps) {
+  const { payBefore, filingYear, people, isTopUp, before, incomeYear } = example
+  const { paid, gain } = pensionAt(example, amount)
   const cost = paid - gain
+  const useful = usefulPensionMax(example)
   const parts = [
     { label: "Impôt en moins", value: gain, bar: "bg-primary" },
     { label: "Votre effort réel", value: cost, bar: "bg-muted-foreground/30" },
@@ -60,27 +62,12 @@ export function PensionCard({ example, index, onChange, isGeneral, action }: Pen
           </div>
           <p className="text-sm text-muted-foreground">
             {isGeneral ? "La règle générale" : "Un avantage calculé pour vous"}, déclaration {filingYear}
+            {incomeYear !== null && incomeYear !== payBefore && `, avec vos revenus de ${incomeYear}`}
           </p>
         </div>
       </div>
 
-      {options.length > 1 && (
-        <div className="mt-6">
-          <Pills
-            legend={
-              <>
-                Combien mettre de côté en {payBefore}
-                {isTopUp && ", au total"}
-                {people > 1 && ", par personne"} ?
-              </>
-            }
-            name="pension-amount"
-            options={options.map(({ perPerson }, i) => ({ value: i, label: formatMoney(perPerson) }))}
-            value={index}
-            onChange={onChange}
-          />
-        </div>
-      )}
+      <PensionAmount example={example} value={amount} onChange={onChange} className="mt-6" />
 
       <div aria-live="polite" className="mt-6">
         <p className="font-[family-name:var(--font-heading)] text-xl font-bold text-balance text-card-foreground">
@@ -104,8 +91,21 @@ export function PensionCard({ example, index, onChange, isGeneral, action }: Pen
             </div>
           ))}
         </dl>
+        {amount > useful && (
+          <p className="mt-3 text-sm font-medium text-card-foreground">
+            Au-delà de {formatMoney(useful)}, votre impôt ne baisse plus.
+          </p>
+        )}
       </div>
 
+      {before && (
+        <p className="mt-5 text-sm leading-relaxed text-card-foreground">
+          En {before.paidIn}, vous avez versé {people > 1 && "jusqu'à "}{formatMoney(before.perPerson)}
+          {people > 1 && " par personne"}
+          {before.isMax && `, le maximum de ${before.paidIn}`}. Chaque année compte à part : pour {payBefore}, choisissez
+          votre montant, avec votre contrat actuel ou avec une offre de Maron.
+        </p>
+      )}
       <p className="mt-5 text-sm leading-relaxed text-muted-foreground">
         {isGeneral && "Vous récupérez 30 % de ce que vous versez, si vous payez assez d'impôt. "}
         L&apos;argent reste à vous, bloqué pour votre pension. À verser avant le 31 décembre {payBefore}. En général, une{" "}
