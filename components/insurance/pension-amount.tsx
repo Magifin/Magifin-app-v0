@@ -6,7 +6,7 @@ import { InfoTip } from "@/components/wizard/info-tip"
 import { formatAmount, parseAmount } from "@/lib/amount"
 import type { PensionExample } from "@/lib/fiscal/belgium/report-types"
 import { formatMoney } from "@/lib/formatMoney"
-import { PENSION_HIGH, PENSION_RATE, PENSION_STEP, pensionRange } from "@/lib/pension-rule"
+import { PENSION_HIGH, PENSION_MAX_BEFORE, PENSION_RATE, PENSION_STEP, pensionRange } from "@/lib/pension-rule"
 import { cn } from "@/lib/utils"
 
 interface PensionAmountProps {
@@ -76,12 +76,13 @@ export function PensionAmount({ example, value, onChange, className }: PensionAm
         <span className="flex items-center">
           <span className={cn(isOutside && typed > max && "font-semibold text-amber-800")}>
             Maximum {formatMoney(max)}
-            {people > 1 && " chacun"}
+            {people > 1 && " chacun"} en {payBefore}
           </span>
           <InfoTip
             term="Maximum par an"
             text={`Vous choisissez librement le montant. Jusqu'à ${formatMoney(max)} par personne et par an, l'État rend ${PENSION_RATE * 100}\u00A0%.`}
             points={[
+              `Ce maximum peut changer chaque année. En ${PENSION_MAX_BEFORE.year}, il était de ${formatMoney(PENSION_MAX_BEFORE.max)}.`,
               `La loi permet aussi de verser jusqu'à ${formatMoney(PENSION_HIGH.max)}, mais à ${PENSION_HIGH.rate * 100}\u00A0% sur tout. C'est plus intéressant seulement au-dessus de ${formatMoney((max * PENSION_RATE) / PENSION_HIGH.rate)}.`,
               "Chaque assureur fixe son propre minimum. Maron vous le confirme.",
             ]}

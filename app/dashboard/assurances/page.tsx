@@ -35,7 +35,9 @@ export default function InsurancePage() {
       </p>
     )
   } else if (example) {
-    plan = <PensionPlan example={example} action={request ? null : draft ? "other" : "main"} />
+    plan = (
+      <PensionPlan example={example} action={request ? null : draft ? "other" : "main"} simulationId={simulation?.id} />
+    )
   } else if (!simulation || !tax.report) {
     plan = (
       <>

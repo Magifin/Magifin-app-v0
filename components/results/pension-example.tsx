@@ -1,31 +1,17 @@
 "use client"
 
-import { useState, type ReactNode } from "react"
+import type { ReactNode } from "react"
 import { PiggyBank } from "lucide-react"
 import { PensionAmount } from "@/components/insurance/pension-amount"
-import { RequestButton } from "@/components/insurance/request-button"
 import { PartnerTag } from "@/components/results/tag"
 import { IconCircle } from "@/components/ui/icon-circle"
 import type { PensionExample as Example } from "@/lib/fiscal/belgium/report-types"
 import { formatMoney } from "@/lib/formatMoney"
-import { pensionAt, suggestedPension, usefulPensionMax } from "@/lib/pension-rule"
+import { pensionAt, usefulPensionMax } from "@/lib/pension-rule"
 import { cn } from "@/lib/utils"
 
 const TAX_AT_60_URL =
   "https://www.wikifin.be/fr/pension-et-preparation-de-la-retraite/epargne-pension/comment-votre-epargne-pension-est-elle-taxee"
-
-/** On the result of a visitor, starting with the highest amount */
-export function PensionExample({ example }: { example: Example }) {
-  const [amount, setAmount] = useState(() => suggestedPension(example))
-  return (
-    <PensionCard
-      example={example}
-      amount={amount}
-      onChange={setAmount}
-      action={<RequestButton product="pension" amount={pensionAt(example, amount).perPerson} isVisitor />}
-    />
-  )
-}
 
 interface PensionCardProps {
   example: Example

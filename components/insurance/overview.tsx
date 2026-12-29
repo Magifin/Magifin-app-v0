@@ -1,6 +1,5 @@
 "use client"
 
-import { useState } from "react"
 import Link from "next/link"
 import { InsuranceSteps } from "@/components/insurance/how-it-works"
 import { PensionYears } from "@/components/insurance/pension-years"
@@ -8,7 +7,8 @@ import { RequestButton } from "@/components/insurance/request-button"
 import { PensionCard } from "@/components/results/pension-example"
 import { Button } from "@/components/ui/button"
 import type { PensionExample } from "@/lib/fiscal/belgium/report-types"
-import { pensionAt, suggestedPension } from "@/lib/pension-rule"
+import { pensionAt } from "@/lib/pension-rule"
+import { usePensionAmount } from "@/lib/use-pension-amount"
 
 const WIKIFIN = "https://www.wikifin.be/fr/pension-et-preparation-de-la-retraite/epargne-pension"
 
@@ -34,11 +34,13 @@ interface PensionPlanProps {
   isVisitor?: boolean
   /** The general rule, for someone whose income Magifin does not know yet */
   isGeneral?: boolean
+  /** The saved simulation the example comes from */
+  simulationId?: string
 }
 
 /** The choice of an amount, and what it brings over the years */
-export function PensionPlan({ example, action, isVisitor, isGeneral }: PensionPlanProps) {
-  const [amount, setAmount] = useState(() => suggestedPension(example))
+export function PensionPlan({ example, action, isVisitor, isGeneral, simulationId }: PensionPlanProps) {
+  const [amount, setAmount] = usePensionAmount(example, simulationId)
   const { perPerson, paid, gain } = pensionAt(example, amount)
   return (
     <div className="grid gap-6 xl:grid-cols-[6fr_5fr]">

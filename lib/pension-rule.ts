@@ -3,6 +3,8 @@ import type { PensionExample } from "@/lib/fiscal/belgium/report-types"
 /** The general rule for pension savings. A test compares it with the rules of the tax engine. */
 export const PENSION_RATE = 0.3
 export const PENSION_MAX = 1050
+/** An earlier maximum, to show that it changes from year to year */
+export const PENSION_MAX_BEFORE = { year: 2024, max: 1020 }
 /** The higher maximum of the law, at a lower rate for the whole amount */
 export const PENSION_HIGH = { max: 1350, rate: 0.25 }
 
@@ -40,6 +42,17 @@ export function suggestedPension(example: PensionExample): number {
   const { before } = example
   const most = usefulPensionMax(example)
   return !before || before.isMax ? most : Math.round(Math.min(Math.max(before.perPerson, min), most))
+}
+
+/** The amount on screen: the one chosen on this page or on another one for the same year, or the suggested one */
+export function startingPension(
+  example: PensionExample,
+  choice: { year: number; amount: number } | null,
+  chosenHere: number | null = null,
+): number {
+  const { min, max } = pensionRange(example)
+  const chosen = chosenHere ?? (choice?.year === example.payBefore ? choice.amount : null)
+  return chosen === null ? suggestedPension(example) : Math.min(Math.max(chosen, min), max)
 }
 
 /** What the rule gives for one person who pays enough tax, before Magifin knows any income */
