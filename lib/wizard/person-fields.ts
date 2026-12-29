@@ -57,6 +57,7 @@ export type PersonFieldId =
   | "businessLoanOlder"
   | "businessLoanLost"
   | "businessProfit"
+  | "businessPurchases"
   | "businessContributions"
   | "businessExpenses"
   | "professionIncome"
@@ -444,8 +445,14 @@ export const ACTIVITY_KINDS: ActivityKind[] = [
     fields: [
       {
         id: "businessProfit",
-        label: "Chiffre d'affaires moins les achats de marchandises",
-        help: "Hors TVA. Ne déduisez pas encore vos cotisations sociales ni vos autres frais.",
+        label: "Vos ventes de l'année",
+        help: "Tout ce que vous avez facturé à vos clients, hors TVA. C'est votre chiffre d'affaires.",
+      },
+      {
+        id: "businessPurchases",
+        label: "Vos achats de marchandises",
+        help: "Ce que vous avez acheté pour le revendre ou le transformer, hors TVA. Rien acheté\u00A0? Laissez vide.",
+        info: "Magifin retire ces achats de vos ventes. Si votre stock a baissé pendant l'année, ajoutez la baisse. S'il a augmenté, retirez la hausse. Vos montants viennent d'une déclaration MyMinfin\u00A0? Les achats y sont déjà retirés : laissez vide.",
       },
       { id: "businessContributions", label: "Cotisations sociales payées", help: CONTRIBUTIONS },
       { id: "businessExpenses", label: "Frais professionnels réels", help: REAL_COSTS, info: REAL_COSTS_INFO },

@@ -25,7 +25,6 @@ import { changeAnswers, useExpenses, useTaxSaved } from "@/components/work-expen
 import { formatAmount } from "@/lib/amount"
 import { formatMoney } from "@/lib/formatMoney"
 import { cn } from "@/lib/utils"
-import { personField } from "@/lib/wizard/person-fields"
 import {
   applyExpenses,
   applyStandard,
@@ -33,7 +32,6 @@ import {
   describeExpense,
   EXPENSES,
   expensesFor,
-  INCOME_OF,
   isExpenseComplete,
   type Comparison,
   type ExpenseDetails,
@@ -75,18 +73,13 @@ interface ExpensesHelperProps {
 
 /** Adds up the work expenses in three steps. Every answer is kept at once, so it can be closed at any time. */
 export function ExpensesHelper({ owner, field, name, firstStep, onClose }: ExpensesHelperProps) {
-  const { answers, details, context, total, compare, standardRule } = useExpenses(owner, field)
+  const { answers, details, context, total, compare } = useExpenses(owner, field)
   const [step, setStep] = useState<HelperStep>(firstStep)
   /** Asked for the next step: from then on, what is missing is shown */
   const [isChecked, setIsChecked] = useState(false)
 
   const comparison = compare(total)
-  /** Without the income there is no standard amount, so nothing to compare with */
-  const hasIncome = (comparison?.standard ?? 0) > 0
-  const [asksIncome, setAsksIncome] = useState(false)
-  const payer = field === "helperExpenses" ? (owner === "you" ? "partner" : "you") : owner
-  const income = personField(INCOME_OF[field])
-  const saved = useTaxSaved(answers, owner, field, "calculation", step === "compare" && hasIncome && comparison?.isBetter === true)
+  const saved = useTaxSaved(answers, owner, field, "calculation", step !== "choose" && comparison?.isBetter === true)
   const available = expensesFor(context)
   const chosen = available.filter((id) => details.chosen.includes(id))
   const unfinished = chosen.filter((id) => !isExpenseComplete(details, id, context))
@@ -111,8 +104,6 @@ export function ExpensesHelper({ owner, field, name, firstStep, onClose }: Expen
     const isBlocked = (next !== "choose" && !chosen.length) || (next === "compare" && unfinished.length > 0)
     setIsChecked(isBlocked)
     if (isBlocked) return
-    // Stays on the page while it is typed
-    setAsksIncome(next === "compare" && !hasIncome)
     setStep(next)
   }
   const goBack = () => (step === "choose" ? onClose() : goTo(step === "compare" ? "amounts" : "choose"))
@@ -127,9 +118,7 @@ export function ExpensesHelper({ owner, field, name, firstStep, onClose }: Expen
       ? "Choisissez au moins une dépense."
       : step === "amounts" && unfinished.length
         ? `Complétez ou retirez : ${unfinished.map((id) => EXPENSES[id].label).join(", ")}.`
-        : step === "compare" && !hasIncome
-          ? "Indiquez votre revenu pour comparer."
-          : null
+        : null
 
   return (
     <HelperWindow
@@ -139,22 +128,29 @@ export function ExpensesHelper({ owner, field, name, firstStep, onClose }: Expen
       stepIndex={STEPS.findIndex(({ id }) => id === step)}
       aside={
         step === "amounts" &&
-        comparison && <Counter total={total} comparison={comparison} max={standardRule?.max ?? 0} />
+        comparison && <Counter total={total} comparison={comparison} saved={saved} />
       }
-      summary={step === "amounts" ? { label: "Frais comptés", amount: formatMoney(total) } : undefined}
+      summary={
+        step === "amounts"
+          ? {
+              label: "Frais comptés",
+              amount: formatMoney(total),
+              note: comparison?.isBetter && isGain(saved) ? `Environ ${formatMoney(saved)} d'impôt en moins` : undefined,
+            }
+          : undefined
+      }
       warning={warning}
       nextLabel={
         step === "choose"
           ? "Suivant"
           : step === "amounts"
             ? "Comparer"
-            : hasIncome && !comparison?.isBetter
+            : !comparison?.isBetter
               ? "Garder le forfait"
               : "Utiliser mes frais réels"
       }
       onNext={() => {
         if (step !== "compare") goTo(step === "choose" ? "amounts" : "compare")
-        else if (!hasIncome) setIsChecked(true)
         else finish(comparison?.isBetter ? applyExpenses : applyStandard)
       }}
       onBack={goBack}
@@ -211,32 +207,10 @@ export function ExpensesHelper({ owner, field, name, firstStep, onClose }: Expen
 
       {step === "compare" && comparison && (
         <>
-          {asksIncome && standardRule && (
-            <section className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-7">
-              <h2 className={cn(HEADING, hasIncome ? "text-lg" : "text-2xl sm:text-3xl")}>
-                {hasIncome ? "Votre revenu" : "Il manque votre revenu pour comparer"}
-              </h2>
-              <p className="mt-2 text-muted-foreground">{`Le forfait vaut ${standardRule.text}.`}</p>
-              <p className={cn("mb-1.5 mt-5 text-sm font-medium", hasIncome ? "text-foreground" : "text-amber-800")}>
-                {income.label}
-              </p>
-              <AmountInput
-                value={answers[payer][income.id]}
-                onChange={(value) =>
-                  changeAnswers((all) => ({ ...all, [payer]: { ...all[payer], [income.id]: value } }))
-                }
-                isMissing={!hasIncome}
-                aria-label={income.label}
-              />
-              {income.help && <p className="mt-2 text-sm text-muted-foreground">{income.help}</p>}
-            </section>
-          )}
-          {hasIncome && (
-            <section className="space-y-6 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-7">
-              <Verdict comparison={comparison} saved={saved} />
-              <Bars comparison={comparison} />
-            </section>
-          )}
+          <section className="space-y-6 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-7">
+            <Verdict comparison={comparison} saved={saved} />
+            <Bars comparison={comparison} />
+          </section>
           <section className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-7">
             <h3 className={cn(HEADING, "text-lg")}>Ce qui est compté</h3>
             <ul className="mt-3 divide-y divide-border">
@@ -264,7 +238,7 @@ export function ExpensesHelper({ owner, field, name, firstStep, onClose }: Expen
               )}
             </ul>
           </section>
-          {hasIncome && comparison.isBetter && <Proofs chosen={chosen} />}
+          {comparison.isBetter && <Proofs chosen={chosen} />}
         </>
       )}
     </HelperWindow>
@@ -371,8 +345,12 @@ function ExpenseSection({ id, details, context, isChecked, onChange, onRemove }:
   )
 }
 
+/** Undefined while it is calculated, null when it is not known yet */
+type Saved = number | null | undefined
+const isGain = (saved: Saved): saved is number => typeof saved === "number" && Math.round(saved) > 0
+
 /** The total so far, and where the standard amount is */
-function Counter({ total, comparison, max }: { total: number; comparison: Comparison; max: number }) {
+function Counter({ total, comparison, saved }: { total: number; comparison: Comparison; saved: Saved }) {
   const { standard, net, repaid, helperPaid, isBetter } = comparison
   const shown = Math.max(0, net)
   const scale = Math.max(standard * 1.35, shown * 1.1, 1)
@@ -399,19 +377,20 @@ function Counter({ total, comparison, max }: { total: number; comparison: Compar
         </div>
       )}
       <p className="mt-4 text-sm text-foreground">
-        {standard === 0
-          ? `Le forfait va jusqu'à ${formatMoney(max)}. Vous pourrez comparer à l'étape suivante.`
-          : isBetter
+        {isBetter
           ? `${formatMoney(net - standard)} de plus que le forfait.`
           : total > 0
             ? `Encore ${formatMoney(standard - net)} pour dépasser le forfait.`
             : "Sans rien faire, vous avez déjà droit au forfait."}
       </p>
+      {isBetter && isGain(saved) && (
+        <p className="mt-2 font-semibold text-primary">{`Environ ${formatMoney(saved)} d'impôt en moins`}</p>
+      )}
     </section>
   )
 }
 
-function Verdict({ comparison, saved }: { comparison: Comparison; saved: number | null | undefined }) {
+function Verdict({ comparison, saved }: { comparison: Comparison; saved: Saved }) {
   const { isBetter, standard, net } = comparison
   if (!isBetter) {
     return (
