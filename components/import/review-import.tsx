@@ -135,14 +135,14 @@ export function ReviewImport({ imported, started, file, files, onRestart }: Revi
   /** Changes every year, so an earlier document does not settle it */
   const isOfYear = (line: ReviewLine) => !isSameYear && (line.previous !== undefined || line.missing !== undefined)
   const sections = [
-    { title: isSameYear ? "Vos montants" : "Est-ce toujours correct ?", lines: lines.filter((l) => !isOfYear(l)) },
+    { title: isSameYear ? "Vos montants" : "Est-ce toujours correct\u00A0?", lines: lines.filter((l) => !isOfYear(l)) },
     { title: `Vos montants de ${taxYear - 1}`, lines: lines.filter(isOfYear) },
   ].filter((section) => section.lines.length > 0)
 
   return (
     <div>
       <h1 className="font-[family-name:var(--font-heading)] text-2xl font-bold text-foreground sm:text-3xl">
-        {isSameYear ? "Est-ce correct ?" : "Qu'est-ce qui a changé ?"}
+        {isSameYear ? "Est-ce correct\u00A0?" : "Qu'est-ce qui a changé\u00A0?"}
       </h1>
       <p className="mt-2 text-muted-foreground">
         {imported.filingYear
@@ -156,7 +156,7 @@ export function ReviewImport({ imported, started, file, files, onRestart }: Revi
       </p>
 
       <fieldset className="mt-6">
-        <legend className="text-sm font-semibold text-foreground">Quelle déclaration préparez-vous ?</legend>
+        <legend className="text-sm font-semibold text-foreground">Quelle déclaration préparez-vous&nbsp;?</legend>
         <div className="mt-2 flex flex-wrap gap-2">
           {years.map((year) => (
             <label

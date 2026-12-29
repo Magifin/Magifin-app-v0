@@ -87,7 +87,7 @@ export function PayslipForm({ payslip, answers, onChange, year, taxYear, extraFi
       <div className="mt-3 rounded-xl border border-border p-3">
         <p className="text-sm text-muted-foreground">
           {isEstimate
-            ? "Montants estimés par Magifin. Vous avez déjà la fiche de ce paiement ? Ajoutez-la, ou mettez ses montants."
+            ? "Montants estimés par Magifin. Vous avez déjà la fiche de ce paiement\u00A0? Ajoutez-la, ou mettez ses montants."
             : answers[id].isRead
               ? "Lus sur votre fiche, sans le salaire du mois. À vérifier."
               : isFund
@@ -184,7 +184,7 @@ export function PayslipForm({ payslip, answers, onChange, year, taxYear, extraFi
 
       <div>
         <Choice
-          legend="Cette fiche montre-t-elle un mois complet, avec votre salaire habituel ?"
+          legend="Cette fiche montre-t-elle un mois complet, avec votre salaire habituel&nbsp;?"
           options={YES_NO}
           value={toChoice(answers.isUsualMonth)}
           onChange={(value) => set({ isUsualMonth: value === "yes" })}
@@ -199,7 +199,7 @@ export function PayslipForm({ payslip, answers, onChange, year, taxYear, extraFi
 
       <div>
         <Choice
-          legend={`Travaillez-vous chez cet employeur toute l'année ${incomeYear}, de janvier à décembre ?`}
+          legend={`Travaillez-vous chez cet employeur toute l'année ${incomeYear}, de janvier à décembre\u00A0?`}
           options={YES_NO}
           value={toChoice(answers.isWholeYear)}
           onChange={(value) => set({ isWholeYear: value === "yes" })}
@@ -241,8 +241,8 @@ export function PayslipForm({ payslip, answers, onChange, year, taxYear, extraFi
             <Choice
               legend={
                 isBlueCollar
-                  ? `Avez-vous reçu un pécule de votre caisse de vacances en ${incomeYear} ?`
-                  : `Recevez-vous un double pécule de vacances en ${incomeYear} ?`
+                  ? `Avez-vous reçu un pécule de votre caisse de vacances en ${incomeYear}\u00A0?`
+                  : `Recevez-vous un double pécule de vacances en ${incomeYear}\u00A0?`
               }
               info={
                 <InfoTip
@@ -250,7 +250,7 @@ export function PayslipForm({ payslip, answers, onChange, year, taxYear, extraFi
                   text={
                     isBlueCollar
                       ? "Vos 4 semaines de vacances ne sont pas payées par votre employeur, mais par une caisse de vacances, souvent en mai ou juin. Son montant est donc en plus de votre salaire."
-                      : "Un supplément payé en général en mai ou juin : 92 % d'un mois de salaire brut, si vous avez travaillé toute l'année précédente."
+                      : "Un supplément payé en général en mai ou juin : 92\u00A0% d'un mois de salaire brut, si vous avez travaillé toute l'année précédente."
                   }
                 />
               }
@@ -262,7 +262,7 @@ export function PayslipForm({ payslip, answers, onChange, year, taxYear, extraFi
           </div>
           <div>
             <Choice
-              legend={`Recevez-vous une prime de fin d'année ou un 13e mois en ${incomeYear} ?`}
+              legend={`Recevez-vous une prime de fin d'année ou un 13e mois en ${incomeYear}\u00A0?`}
               info={
                 <InfoTip
                   term="La prime de fin d'année"

@@ -294,13 +294,13 @@ const ONE_COLUMN = new Set([1001, 1002, 1003, 1101, 1030, 1031, 1038, 1034, 1035
 
 const COPY_CERTIFICATE = "Reprenez le montant de l'attestation 281.61 de votre banque."
 const NOTES: Record<number, string> = {
-  1001: "Veuf ou veuve ? Cochez plutôt 1010-57.",
+  1001: "Veuf ou veuve\u00A0? Cochez plutôt 1010-57.",
   1034: "Si les enfants sont fiscalement à charge de l'autre parent, utilisez plutôt 1036-31.",
   1035: "Si les enfants sont fiscalement à charge de l'autre parent, utilisez plutôt 1037-30.",
   1054: "Si les enfants sont fiscalement à charge de l'autre parent, utilisez plutôt 1058-09.",
-  1228: "Pension de survie ou complémentaire ? Reprenez le code imprimé sur votre fiche 281.11.",
+  1228: "Pension de survie ou complémentaire\u00A0? Reprenez le code imprimé sur votre fiche 281.11.",
   1271: "Reprenez le code imprimé sur votre fiche s'il est différent.",
-  1445: "Intérêts d'un compte d'épargne réglementé ? Utilisez plutôt 1151-13, ou 2151-80 à droite.",
+  1445: "Intérêts d'un compte d'épargne réglementé\u00A0? Utilisez plutôt 1151-13, ou 2151-80 à droite.",
   3322: "Seulement si c'est toujours votre seule habitation.",
   3324: COPY_CERTIFICATE,
   3355: COPY_CERTIFICATE,

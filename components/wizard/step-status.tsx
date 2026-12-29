@@ -42,7 +42,7 @@ export function StepStatus({ value, onChange }: StepStatusProps) {
     <div>
       <StepHeading
         hint="Un salarié, un indépendant et un pensionné n'ont pas droit aux mêmes déductions."
-        title="Quel est votre statut professionnel ?"
+        title="Quel est votre statut professionnel&nbsp;?"
         text="Choisissez votre activité principale."
       />
       <ChoiceCards options={statuses} value={value} onChange={onChange} />

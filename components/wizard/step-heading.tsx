@@ -37,7 +37,7 @@ interface StepHeadingProps {
 
 export function StepHeading({
   hint,
-  hintTitle = "Pourquoi cette question ?",
+  hintTitle = "Pourquoi cette question\u00A0?",
   title,
   text,
   document,

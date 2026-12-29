@@ -40,7 +40,7 @@ export function StepChildren({ answers, onChange }: StepChildrenProps) {
     <div className="divide-y divide-border/60">
       <Counter
         label="Dont avec un handicap lourd"
-        help="Handicap reconnu d'au moins 66 %"
+        help="Handicap reconnu d'au moins 66&nbsp;%"
         info={CHILD_DISABILITY}
         value={answers[disabled]}
         max={max}
@@ -59,9 +59,9 @@ export function StepChildren({ answers, onChange }: StepChildrenProps) {
   return (
     <div>
       <StepHeading
-        hintTitle="Quels enfants comptent ?"
+        hintTitle="Quels enfants comptent&nbsp;?"
         hint={childrenHint(answers.taxYear)}
-        title="Combien d'enfants avez-vous à charge ?"
+        title="Combien d'enfants avez-vous à charge&nbsp;?"
         text={`Comptez la situation au 1er janvier ${year}. Les enfants en garde alternée viennent en dessous.`}
       />
 
@@ -97,7 +97,7 @@ export function StepChildren({ answers, onChange }: StepChildrenProps) {
       )}
 
       <h2 className="mt-10 font-[family-name:var(--font-heading)] text-lg font-bold text-foreground">
-        Quelqu&apos;un d&apos;autre à charge ?
+        Quelqu&apos;un d&apos;autre à charge&nbsp;?
       </h2>
       <div className="mt-3 divide-y divide-border/60 overflow-hidden rounded-xl border border-border bg-card">
         <Counter

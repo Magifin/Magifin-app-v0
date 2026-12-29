@@ -30,7 +30,7 @@ export function StepPropertyUse({ value, onChange }: StepPropertyUseProps) {
     <div>
       <StepHeading
         hint="L'habitation propre et unique bénéficie d'avantages fiscaux spécifiques en Belgique."
-        title="Comment utilisez-vous ce bien ?"
+        title="Comment utilisez-vous ce bien&nbsp;?"
         text="L'usage du bien pour lequel vous remboursez le prêt."
       />
       <ChoiceCards options={propertyUseOptions} value={value} onChange={onChange} />

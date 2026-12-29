@@ -49,7 +49,7 @@ export function ImportCard({ href, filledText, isShort }: ImportCardProps) {
     >
       {isShort ? (
         <>
-          <p className="text-sm text-muted-foreground">Vous avez le PDF de MyMinfin ?</p>
+          <p className="text-sm text-muted-foreground">Vous avez le PDF de MyMinfin&nbsp;?</p>
           <p className="mt-1 flex flex-wrap items-center gap-x-4 text-sm">
             <button
               type="button"
@@ -59,7 +59,7 @@ export function ImportCard({ href, filledText, isShort }: ImportCardProps) {
               Remplir avec mon PDF
             </button>
             <Link href={href} className="text-muted-foreground underline underline-offset-4 hover:text-foreground">
-              Où le trouver ?
+              Où le trouver&nbsp;?
             </Link>
           </p>
         </>
@@ -91,7 +91,7 @@ export function ImportCard({ href, filledText, isShort }: ImportCardProps) {
             <p className="mt-0.5 text-sm text-muted-foreground">
               Magifin lit le PDF de MyMinfin et remplit vos réponses.{" "}
               <Link href={href} className="font-medium text-primary underline underline-offset-4">
-                Où le trouver ?
+                Où le trouver&nbsp;?
               </Link>
             </p>
           </div>

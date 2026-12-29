@@ -149,10 +149,10 @@ export const OTHER_INCOME_GROUPS: FieldGroup[] = [
       { id: "workBonusB", label: "Bonus à l'emploi, au taux le plus élevé" },
       {
         id: "overtimeBaseA",
-        label: "Heures supplémentaires à 66,81 %",
+        label: "Heures supplémentaires à 66,81\u00A0%",
         info: "Certaines heures supplémentaires donnent droit à une réduction d'impôt. Le montant à indiquer est la base de calcul de votre fiche, pas le salaire reçu.",
       },
-      { id: "overtimeBaseB", label: "Heures supplémentaires à 57,75 %" },
+      { id: "overtimeBaseB", label: "Heures supplémentaires à 57,75\u00A0%" },
       {
         id: "holidayPay",
         label: "Pécule de vacances anticipé",
@@ -232,31 +232,31 @@ export const OTHER_INCOME_GROUPS: FieldGroup[] = [
       },
       {
         id: "dividendTaxWithheld",
-        info: "Votre banque retient en général 30 % sur vos dividendes. Une première partie de vos dividendes d'actions est exonérée : l'impôt retenu dessus vous est rendu si vous le demandez.",
+        info: "Votre banque retient en général 30\u00A0% sur vos dividendes. Une première partie de vos dividendes d'actions est exonérée : l'impôt retenu dessus vous est rendu si vous le demandez.",
         label: "Précompte mobilier retenu sur vos dividendes",
         help: "Vous pouvez récupérer le précompte sur une première partie de vos dividendes d'actions.",
       },
       {
         id: "capitalGains",
         fromYear: 2027,
-        info: "Depuis le 1er janvier 2026, le gain sur la vente d'actions, d'obligations, de fonds, de crypto-monnaies ou d'or est imposé à 10 %. Une première partie est exonérée chaque année, pour chaque personne. Seul le gain réalisé depuis 2026 compte : pour un placement plus ancien, partez de sa valeur au 31 décembre 2025.",
+        info: "Depuis le 1er janvier 2026, le gain sur la vente d'actions, d'obligations, de fonds, de crypto-monnaies ou d'or est imposé à 10\u00A0%. Une première partie est exonérée chaque année, pour chaque personne. Seul le gain réalisé depuis 2026 compte : pour un placement plus ancien, partez de sa valeur au 31 décembre 2025.",
         label: "Gain sur la vente d'actions, de fonds ou de crypto-monnaies",
-        help: "Vos gains moins vos pertes de l'année. Pas encore compris : une participation de 20 % ou plus dans une société.",
+        help: "Vos gains moins vos pertes de l'année. Pas encore compris : une participation de 20\u00A0% ou plus dans une société.",
       },
       {
         id: "capitalGainsTaxWithheld",
         fromYear: 2027,
-        info: "Votre banque retient 10 % sans tenir compte de la partie exonérée. Vous pouvez récupérer ce qu'elle a retenu en trop, si vous indiquez aussi votre gain.",
+        info: "Votre banque retient 10\u00A0% sans tenir compte de la partie exonérée. Vous pouvez récupérer ce qu'elle a retenu en trop, si vous indiquez aussi votre gain.",
         label: "Impôt retenu par la banque sur ces gains",
       },
       {
         id: "investmentStandard",
-        label: "Intérêts et dividendes sans précompte, imposés à 30 %",
+        label: "Intérêts et dividendes sans précompte, imposés à 30\u00A0%",
       },
       {
         id: "investmentReduced",
         label: "Intérêts de comptes d'épargne au-dessus de la partie exonérée, sans précompte",
-        help: "Imposés à 15 %.",
+        help: "Imposés à 15\u00A0%.",
       },
       {
         id: "investmentIncome",
@@ -358,19 +358,19 @@ export const OTHER_EXPENSE_FIELDS: PersonField[] = [
   },
   {
     id: "startupShares",
-    label: "Actions d'une start-up, réduction de 30 %",
+    label: "Actions d'une start-up, réduction de 30\u00A0%",
     help: "Montant investi.",
     info: "En investissant dans une jeune petite société, directement ou par une plateforme de financement participatif reconnue, vous réduisez votre impôt. Vous devez garder les actions 4 ans.",
   },
   {
     id: "smallStartupShares",
-    label: "Actions d'une très petite start-up, réduction de 45 %",
+    label: "Actions d'une très petite start-up, réduction de 45\u00A0%",
     help: "Montant investi.",
     info: "Même système que pour une start-up, avec un taux plus élevé pour les microsociétés.",
   },
   {
     id: "growthShares",
-    label: "Actions d'une société en croissance, réduction de 25 %",
+    label: "Actions d'une société en croissance, réduction de 25\u00A0%",
     help: "Montant investi.",
     info: "Même système que pour une start-up, pour une société un peu plus ancienne qui grandit vite.",
   },
@@ -384,7 +384,7 @@ export const OTHER_EXPENSE_FIELDS: PersonField[] = [
     id: "businessLoanOlder",
     label: "Prêt Coup de pouce, à partir de la 5e année ou conclu dès juin 2026",
     help: "Moyenne du solde au 1er janvier et au 31 décembre.",
-    info: "Le crédit d'impôt est de 2,5 % par an, au lieu de 4 % les premières années des anciens prêts.",
+    info: "Le crédit d'impôt est de 2,5\u00A0% par an, au lieu de 4\u00A0% les premières années des anciens prêts.",
   },
   {
     id: "businessLoanLost",
@@ -406,7 +406,7 @@ const CONTRIBUTIONS =
 const REAL_COSTS =
   "Le total de vos frais déductibles, sans les cotisations sociales. Vide, le forfait légal est appliqué : Magifin garde toujours le plus avantageux des deux."
 const REAL_COSTS_INFO =
-  "Par exemple : loyer et énergie du local, matériel, téléphone, comptable, assurances, formation, amortissements. Certains frais ne comptent qu'en partie : 69 % pour le restaurant, 50 % pour les cadeaux et les réceptions, et un pourcentage propre à votre voiture. Indiquez le montant après cette limite, et gardez vos preuves."
+  "Par exemple : loyer et énergie du local, matériel, téléphone, comptable, assurances, formation, amortissements. Certains frais ne comptent qu'en partie : 69\u00A0% pour le restaurant, 50\u00A0% pour les cadeaux et les réceptions, et un pourcentage propre à votre voiture. Indiquez le montant après cette limite, et gardez vos preuves."
 
 export interface ActivityKind {
   id: string
@@ -446,7 +446,7 @@ export const ACTIVITY_KINDS: ActivityKind[] = [
   {
     id: "director",
     title: "Dirigeant de votre société",
-    text: "Vous êtes administrateur ou gérant d'une SRL, SA ou autre société, qui vous remet une fiche 281.20. Directeur ou manager avec un contrat d'employé (fiche 281.10) ? Indiquez plutôt votre salaire.",
+    text: "Vous êtes administrateur ou gérant d'une SRL, SA ou autre société, qui vous remet une fiche 281.20. Directeur ou manager avec un contrat d'employé (fiche 281.10)\u00A0? Indiquez plutôt votre salaire.",
     fields: [
       {
         id: "directorPay",
@@ -466,7 +466,7 @@ export const ACTIVITY_KINDS: ActivityKind[] = [
       { id: "directorExpenses", label: "Frais professionnels réels", help: REAL_COSTS, info: REAL_COSTS_INFO },
       {
         id: "directorEmployee",
-        label: "Quel est votre statut social pour cette rémunération ?",
+        label: "Quel est votre statut social pour cette rémunération\u00A0?",
         help: "La plupart des administrateurs et gérants sont indépendants : ils paient eux-mêmes leurs cotisations sociales. Salarié : la société retient l'ONSS sur leur rémunération.",
         info: "Les personnes soumises à la sécurité sociale des salariés doivent une cotisation spéciale en plus de l'impôt. Les indépendants ne la doivent pas.",
         options: [
@@ -478,7 +478,7 @@ export const ACTIVITY_KINDS: ActivityKind[] = [
       {
         id: "directorContributionWithheld",
         label: "Acompte déjà retenu pour la cotisation spéciale",
-        help: "Les salariés doivent une cotisation spéciale de sécurité sociale. La société en retient souvent une partie pendant l'année : ce montant est sur votre fiche 281.20. Rien sur la fiche ? Indiquez 0, elle sera à payer en entier.",
+        help: "Les salariés doivent une cotisation spéciale de sécurité sociale. La société en retient souvent une partie pendant l'année : ce montant est sur votre fiche 281.20. Rien sur la fiche\u00A0? Indiquez 0, elle sera à payer en entier.",
         onlyWith: "directorEmployee",
       },
     ],
@@ -493,7 +493,7 @@ export const ACTIVITY_KINDS: ActivityKind[] = [
         id: "helperPaid",
         label: "Rémunération attribuée au conjoint aidant",
         help: "Dans la colonne de la personne qui la paie. Ne la comptez pas aussi dans les frais réels.",
-        info: "En principe, maximum 30 % du revenu net de l'activité, sauf si l'aide justifie clairement une part plus grande. Le conjoint aidant doit payer ses propres cotisations sociales d'indépendant.",
+        info: "En principe, maximum 30\u00A0% du revenu net de l'activité, sauf si l'aide justifie clairement une part plus grande. Le conjoint aidant doit payer ses propres cotisations sociales d'indépendant.",
       },
       {
         id: "helperContributions",
@@ -549,12 +549,12 @@ export const RARE_ACTIVITY_FIELDS: PersonField[] = [
   },
   {
     id: "gains10",
-    label: "Plus-values ou indemnités de cessation imposées à 10 %",
+    label: "Plus-values ou indemnités de cessation imposées à 10\u00A0%",
     info: "Des taux réduits s'appliquent à certains montants reçus en vendant ou en arrêtant votre activité. Votre comptable vous dit quel taux s'applique.",
   },
-  { id: "gains12", label: "Primes et indemnités imposées à 12,5 %" },
-  { id: "gains16", label: "Plus-values ou indemnités imposées à 16,5 %" },
-  { id: "gains33", label: "Plus-values ou indemnités imposées à 33 %" },
+  { id: "gains12", label: "Primes et indemnités imposées à 12,5\u00A0%" },
+  { id: "gains16", label: "Plus-values ou indemnités imposées à 16,5\u00A0%" },
+  { id: "gains33", label: "Plus-values ou indemnités imposées à 33\u00A0%" },
 ]
 
 /** A director has to say which social security they fall under */
@@ -568,3 +568,10 @@ export const ACTIVITY_FIELDS: PersonField[] = [
   ...ADVANCE_FIELDS,
   ...RARE_ACTIVITY_FIELDS,
 ]
+
+/** The name and explanation of an amount, to ask it outside its own page */
+export function personField(id: PersonFieldId): PersonField {
+  const field = [...SALARY_FIELDS, ...ACTIVITY_FIELDS].find((one) => one.id === id)
+  if (!field) throw new Error(`Unknown amount: ${id}`)
+  return field
+}

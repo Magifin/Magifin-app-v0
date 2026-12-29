@@ -89,7 +89,7 @@ export function StepSituation({ answers, onChange, onAnswer }: StepSituationProp
     <div>
       <StepHeading
         hint="Un couple marié ou cohabitant légal fait une seule déclaration, et une partie du revenu peut être partagée."
-        title="Quelle est votre situation familiale ?"
+        title="Quelle est votre situation familiale&nbsp;?"
         text="Choisissez la situation de votre ménage."
       />
       <ChoiceCards options={situations} value={value} onChange={onChange} />
