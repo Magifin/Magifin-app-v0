@@ -8,6 +8,7 @@ import { RequestButton } from "@/components/insurance/request-button"
 import { PensionCard } from "@/components/results/pension-example"
 import { Button } from "@/components/ui/button"
 import type { PensionExample } from "@/lib/fiscal/belgium/report-types"
+import { pensionAt, suggestedPension } from "@/lib/pension-rule"
 
 const WIKIFIN = "https://www.wikifin.be/fr/pension-et-preparation-de-la-retraite/epargne-pension"
 
@@ -37,14 +38,14 @@ interface PensionPlanProps {
 
 /** The choice of an amount, and what it brings over the years */
 export function PensionPlan({ example, action, isVisitor, isGeneral }: PensionPlanProps) {
-  const [index, setIndex] = useState(example.options.length - 1)
-  const { perPerson, paid, gain } = example.options[index]
+  const [amount, setAmount] = useState(() => suggestedPension(example))
+  const { perPerson, paid, gain } = pensionAt(example, amount)
   return (
     <div className="grid gap-6 xl:grid-cols-[6fr_5fr]">
       <PensionCard
         example={example}
-        index={index}
-        onChange={setIndex}
+        amount={amount}
+        onChange={setAmount}
         isGeneral={isGeneral}
         action={action && <RequestButton product="pension" amount={perPerson} isMain={action === "main"} isVisitor={isVisitor} />}
       />
