@@ -14,6 +14,7 @@ import {
   contextOf,
   countExpenses,
   describeExpense,
+  describeStandard,
   detailsOf,
   isCalculated,
   type ExpenseDetails,
@@ -196,5 +197,21 @@ describe("changing it later", () => {
     expect(readAnswers({ ...trader, expenseDetails: odd })?.expenseDetails).toEqual({
       you: { businessExpenses: { chosen: ["car"], values: { car: { co2: 120 } } } },
     })
+  })
+})
+
+describe("the standard amount without an income", () => {
+  const rule = (id: string) =>
+    ({ business_expenses_rate: 0.3, business_expenses_max: 5930, profession_expenses_max: 5210 })[id] ?? NaN
+
+  it("is explained with its rate and its maximum", () => {
+    expect(describeStandard("businessExpenses", rule)).toEqual({
+      max: 5930,
+      text: "30\u00A0% de votre revenu, avec un maximum de 5\u202F930\u00A0€",
+    })
+  })
+
+  it("has no single rate for a profession", () => {
+    expect(describeStandard("professionExpenses", rule).text).toMatch(/^une partie de votre revenu/)
   })
 })

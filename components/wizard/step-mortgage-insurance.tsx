@@ -48,7 +48,7 @@ export function StepMortgageInsurance({
     <div>
       <StepHeading
         hint="Certaines assurances liées au crédit logement peuvent offrir des avantages fiscaux."
-        title="Avez-vous souscrit une assurance à l'occasion de votre crédit logement ?"
+        title="Avez-vous souscrit une assurance à l'occasion de votre crédit logement&nbsp;?"
         text="Exemples : solde restant dû (assurance vie), incendie habitation, protection juridique…"
       />
       <YesNoChoice
@@ -63,7 +63,7 @@ export function StepMortgageInsurance({
       {value === "Oui" && (
         <div className="mt-6 rounded-xl border border-border/60 bg-card p-5">
           <p className="mb-4 text-sm font-medium text-foreground">
-            {"Est-ce une assurance solde restant dû (assurance vie liée au crédit) ?"}
+            {"Est-ce une assurance solde restant dû (assurance vie liée au crédit)\u00A0?"}
           </p>
 
           <div className="flex flex-col gap-3 sm:flex-row">

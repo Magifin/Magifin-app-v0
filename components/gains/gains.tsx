@@ -47,7 +47,7 @@ function GainsOfPerson({ owner, name }: { owner: GainOwner; name: string | null 
       <p className="mt-1 text-sm text-muted-foreground">
         {isUsed
           ? "Gardez vos relevés et la valeur au 31 décembre 2025."
-          : `Elle retient 10 % sur chaque gain, sans compter vos pertes ni ${tax ? `les ${formatMoney(tax.exempt)} exonérés` : "la partie exonérée"} par an. Magifin calcule votre impôt réel et la différence à récupérer.`}
+          : `Elle retient 10\u00A0% sur chaque gain, sans compter vos pertes ni ${tax ? `les ${formatMoney(tax.exempt)} exonérés` : "la partie exonérée"} par an. Magifin calcule votre impôt réel et la différence à récupérer.`}
       </p>
 
       {isUsed && (

@@ -22,8 +22,10 @@ import { HELPER_HEADING as HEADING, HelperWindow } from "@/components/wizard/hel
 import { InfoTip } from "@/components/wizard/info-tip"
 import { TopicCard } from "@/components/wizard/topic-card"
 import { changeAnswers, useExpenses, useTaxSaved } from "@/components/work-expenses/use-expenses"
+import { formatAmount } from "@/lib/amount"
 import { formatMoney } from "@/lib/formatMoney"
 import { cn } from "@/lib/utils"
+import { personField } from "@/lib/wizard/person-fields"
 import {
   applyExpenses,
   applyStandard,
@@ -31,6 +33,7 @@ import {
   describeExpense,
   EXPENSES,
   expensesFor,
+  INCOME_OF,
   isExpenseComplete,
   type Comparison,
   type ExpenseDetails,
@@ -72,13 +75,18 @@ interface ExpensesHelperProps {
 
 /** Adds up the work expenses in three steps. Every answer is kept at once, so it can be closed at any time. */
 export function ExpensesHelper({ owner, field, name, firstStep, onClose }: ExpensesHelperProps) {
-  const { answers, details, context, total, compare } = useExpenses(owner, field)
+  const { answers, details, context, total, compare, standardRule } = useExpenses(owner, field)
   const [step, setStep] = useState<HelperStep>(firstStep)
   /** Asked for the next step: from then on, what is missing is shown */
   const [isChecked, setIsChecked] = useState(false)
 
   const comparison = compare(total)
-  const saved = useTaxSaved(answers, owner, field, "calculation", step === "compare" && comparison?.isBetter === true)
+  /** Without the income there is no standard amount, so nothing to compare with */
+  const hasIncome = (comparison?.standard ?? 0) > 0
+  const [asksIncome, setAsksIncome] = useState(false)
+  const payer = field === "helperExpenses" ? (owner === "you" ? "partner" : "you") : owner
+  const income = personField(INCOME_OF[field])
+  const saved = useTaxSaved(answers, owner, field, "calculation", step === "compare" && hasIncome && comparison?.isBetter === true)
   const available = expensesFor(context)
   const chosen = available.filter((id) => details.chosen.includes(id))
   const unfinished = chosen.filter((id) => !isExpenseComplete(details, id, context))
@@ -102,7 +110,10 @@ export function ExpensesHelper({ owner, field, name, firstStep, onClose }: Expen
   const goTo = (next: HelperStep) => {
     const isBlocked = (next !== "choose" && !chosen.length) || (next === "compare" && unfinished.length > 0)
     setIsChecked(isBlocked)
-    if (!isBlocked) setStep(next)
+    if (isBlocked) return
+    // Stays on the page while it is typed
+    setAsksIncome(next === "compare" && !hasIncome)
+    setStep(next)
   }
   const goBack = () => (step === "choose" ? onClose() : goTo(step === "compare" ? "amounts" : "choose"))
   const finish = (update: typeof applyExpenses) => {
@@ -116,7 +127,9 @@ export function ExpensesHelper({ owner, field, name, firstStep, onClose }: Expen
       ? "Choisissez au moins une dépense."
       : step === "amounts" && unfinished.length
         ? `Complétez ou retirez : ${unfinished.map((id) => EXPENSES[id].label).join(", ")}.`
-        : null
+        : step === "compare" && !hasIncome
+          ? "Indiquez votre revenu pour comparer."
+          : null
 
   return (
     <HelperWindow
@@ -124,7 +137,10 @@ export function ExpensesHelper({ owner, field, name, firstStep, onClose }: Expen
       name={name}
       steps={STEPS.map(({ label }) => label)}
       stepIndex={STEPS.findIndex(({ id }) => id === step)}
-      aside={step === "amounts" && comparison && <Counter total={total} comparison={comparison} />}
+      aside={
+        step === "amounts" &&
+        comparison && <Counter total={total} comparison={comparison} max={standardRule?.max ?? 0} />
+      }
       summary={step === "amounts" ? { label: "Frais comptés", amount: formatMoney(total) } : undefined}
       warning={warning}
       nextLabel={
@@ -132,17 +148,15 @@ export function ExpensesHelper({ owner, field, name, firstStep, onClose }: Expen
           ? "Suivant"
           : step === "amounts"
             ? "Comparer"
-            : comparison?.isBetter
-              ? "Utiliser mes frais réels"
-              : "Garder le forfait"
+            : hasIncome && !comparison?.isBetter
+              ? "Garder le forfait"
+              : "Utiliser mes frais réels"
       }
-      onNext={() =>
-        step === "choose"
-          ? goTo("amounts")
-          : step === "amounts"
-            ? goTo("compare")
-            : comparison && finish(comparison.isBetter ? applyExpenses : applyStandard)
-      }
+      onNext={() => {
+        if (step !== "compare") goTo(step === "choose" ? "amounts" : "compare")
+        else if (!hasIncome) setIsChecked(true)
+        else finish(comparison?.isBetter ? applyExpenses : applyStandard)
+      }}
       onBack={goBack}
       onClose={onClose}
     >
@@ -150,7 +164,7 @@ export function ExpensesHelper({ owner, field, name, firstStep, onClose }: Expen
         <>
           <div>
             <h2 className={cn(HEADING, "text-2xl sm:text-3xl")}>
-              {`${name === "Partenaire" ? "Qu'a payé votre partenaire" : "Qu'avez-vous payé"} pour travailler en ${incomeYear} ?`}
+              {`${name === "Partenaire" ? "Qu'a payé votre partenaire" : "Qu'avez-vous payé"} pour travailler en ${incomeYear}\u00A0?`}
             </h2>
             <p className="mt-2 text-muted-foreground">Choisissez tout ce qui s&apos;applique.</p>
           </div>
@@ -172,7 +186,7 @@ export function ExpensesHelper({ owner, field, name, firstStep, onClose }: Expen
       {step === "amounts" && (
         <>
           <div>
-            <h2 className={cn(HEADING, "text-2xl sm:text-3xl")}>{`Combien en ${incomeYear} ?`}</h2>
+            <h2 className={cn(HEADING, "text-2xl sm:text-3xl")}>{`Combien en ${incomeYear}\u00A0?`}</h2>
             <p className="mt-2 text-muted-foreground">
               Indiquez les montants totaux{context.isEmployee ? "" : ", hors TVA si vous la récupérez"}. Magifin
               calcule la partie déductible.
@@ -197,10 +211,32 @@ export function ExpensesHelper({ owner, field, name, firstStep, onClose }: Expen
 
       {step === "compare" && comparison && (
         <>
-          <section className="space-y-6 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-7">
-            <Verdict comparison={comparison} saved={saved} />
-            <Bars comparison={comparison} />
-          </section>
+          {asksIncome && standardRule && (
+            <section className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-7">
+              <h2 className={cn(HEADING, hasIncome ? "text-lg" : "text-2xl sm:text-3xl")}>
+                {hasIncome ? "Votre revenu" : "Il manque votre revenu pour comparer"}
+              </h2>
+              <p className="mt-2 text-muted-foreground">{`Le forfait vaut ${standardRule.text}.`}</p>
+              <p className={cn("mb-1.5 mt-5 text-sm font-medium", hasIncome ? "text-foreground" : "text-amber-800")}>
+                {income.label}
+              </p>
+              <AmountInput
+                value={answers[payer][income.id]}
+                onChange={(value) =>
+                  changeAnswers((all) => ({ ...all, [payer]: { ...all[payer], [income.id]: value } }))
+                }
+                isMissing={!hasIncome}
+                aria-label={income.label}
+              />
+              {income.help && <p className="mt-2 text-sm text-muted-foreground">{income.help}</p>}
+            </section>
+          )}
+          {hasIncome && (
+            <section className="space-y-6 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-7">
+              <Verdict comparison={comparison} saved={saved} />
+              <Bars comparison={comparison} />
+            </section>
+          )}
           <section className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-7">
             <h3 className={cn(HEADING, "text-lg")}>Ce qui est compté</h3>
             <ul className="mt-3 divide-y divide-border">
@@ -228,7 +264,7 @@ export function ExpensesHelper({ owner, field, name, firstStep, onClose }: Expen
               )}
             </ul>
           </section>
-          {comparison.isBetter && <Proofs chosen={chosen} />}
+          {hasIncome && comparison.isBetter && <Proofs chosen={chosen} />}
         </>
       )}
     </HelperWindow>
@@ -293,8 +329,8 @@ function ExpenseSection({ id, details, context, isChecked, onChange, onRemove }:
             </div>
           )
         })}
-        <div className="grid items-end gap-x-6 gap-y-4 sm:grid-cols-2">
-          {amounts.map(({ id: key, label: name, unit, isOptional, max }) => {
+        <div className="grid items-start gap-x-6 gap-y-4 sm:grid-cols-2">
+          {amounts.map(({ id: key, label: name, unit, isOptional, max, help, unusualAbove }) => {
             const value = values[key]
             return (
               <div key={key}>
@@ -310,6 +346,12 @@ function ExpenseSection({ id, details, context, isChecked, onChange, onRemove }:
                   isMissing={isChecked && !isOptional && !(typeof value === "number" && value > 0)}
                   aria-label={`${label}, ${name}`}
                 />
+                {help && <p className="mt-1.5 text-xs text-muted-foreground">{help}</p>}
+                {unusualAbove !== undefined && typeof value === "number" && value > unusualAbove && (
+                  <p className="mt-1.5 text-xs font-medium text-amber-800">
+                    {`${formatAmount(value)} ${unit} par trajet : vérifiez ce nombre.`}
+                  </p>
+                )}
               </div>
             )
           })}
@@ -330,7 +372,7 @@ function ExpenseSection({ id, details, context, isChecked, onChange, onRemove }:
 }
 
 /** The total so far, and where the standard amount is */
-function Counter({ total, comparison }: { total: number; comparison: Comparison }) {
+function Counter({ total, comparison, max }: { total: number; comparison: Comparison; max: number }) {
   const { standard, net, repaid, helperPaid, isBetter } = comparison
   const shown = Math.max(0, net)
   const scale = Math.max(standard * 1.35, shown * 1.1, 1)
@@ -357,7 +399,9 @@ function Counter({ total, comparison }: { total: number; comparison: Comparison 
         </div>
       )}
       <p className="mt-4 text-sm text-foreground">
-        {isBetter
+        {standard === 0
+          ? `Le forfait va jusqu'à ${formatMoney(max)}. Vous pourrez comparer à l'étape suivante.`
+          : isBetter
           ? `${formatMoney(net - standard)} de plus que le forfait.`
           : total > 0
             ? `Encore ${formatMoney(standard - net)} pour dépasser le forfait.`

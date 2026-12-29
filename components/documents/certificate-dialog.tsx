@@ -404,7 +404,7 @@ export function CertificateDialog({
         ) : (
           <>
             <DialogHeader>
-              <DialogTitle>Est-ce correct ?</DialogTitle>
+              <DialogTitle>Est-ce correct&nbsp;?</DialogTitle>
               <DialogDescription>
                 {payslipAnswers
                   ? `${certificate.name}. Avec quelques réponses, Magifin estime toute votre année ${incomeYear}.`
@@ -434,7 +434,7 @@ export function CertificateDialog({
 
             {couple && (
               <Choice
-                legend="À qui est cette fiche ?"
+                legend="À qui est cette fiche&nbsp;?"
                 options={[
                   { value: "you", label: "À vous" },
                   { value: "partner", label: "À votre partenaire" },

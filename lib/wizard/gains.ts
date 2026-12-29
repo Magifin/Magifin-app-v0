@@ -64,7 +64,7 @@ export const KINDS: Record<GainKind, KindInfo> = {
     description: "Actions, fonds, ETF, obligations",
     isWithheld: true,
     isKnown: true,
-    info: "Depuis le 1er juin 2026, votre banque retient 10 % sur chaque gain, sauf si vous avez demandé de ne rien retenir. Elle ne compte ni la partie exonérée, ni vos pertes. Son relevé annuel donne les montants. Une participation de 20 % ou plus dans une société suit d'autres règles : elle n'est pas encore comprise.",
+    info: "Depuis le 1er juin 2026, votre banque retient 10\u00A0% sur chaque gain, sauf si vous avez demandé de ne rien retenir. Elle ne compte ni la partie exonérée, ni vos pertes. Son relevé annuel donne les montants. Une participation de 20\u00A0% ou plus dans une société suit d'autres règles : elle n'est pas encore comprise.",
   },
   abroad: {
     label: "Courtier étranger",

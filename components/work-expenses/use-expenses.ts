@@ -10,6 +10,7 @@ import {
   compareExpenses,
   contextOf,
   countExpenses,
+  describeStandard,
   detailsOf,
   type ExpenseFieldId,
   type ExpenseOwner,
@@ -32,7 +33,8 @@ export function useExpenses(owner: ExpenseOwner, field: ExpenseFieldId) {
   const total = countExpenses(details, context)
   const compare = (expenses: number) =>
     rules && compareExpenses(answers, owner, field, expenses, toRuleBook(rules))
-  return { answers, details, context, total, compare, used: answers[owner][field] }
+  const standardRule = rules && describeStandard(field, toRuleBook(rules))
+  return { answers, details, context, total, compare, standardRule, used: answers[owner][field] }
 }
 
 export const changeAnswers = (change: (answers: WizardAnswers) => WizardAnswers) => wizardStore.changeAnswers(change)

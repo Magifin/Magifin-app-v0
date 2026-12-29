@@ -72,7 +72,7 @@ export function RequestStatus({ request, onCancelled }: RequestStatusProps) {
           </AlertDialogTrigger>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Annuler votre demande ?</AlertDialogTitle>
+              <AlertDialogTitle>Annuler votre demande&nbsp;?</AlertDialogTitle>
               <AlertDialogDescription>
                 Maron ne vous préparera pas d&apos;offre. Vous pourrez refaire une demande à tout moment.
               </AlertDialogDescription>

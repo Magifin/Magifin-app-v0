@@ -81,6 +81,10 @@ export interface ExpenseAmount {
   unit: "€" | "km" | "jours" | "m²" | "%" | "g/km"
   isOptional?: boolean
   max?: number
+  /** Where to find it */
+  help?: string
+  /** Above this, it is probably a typing mistake */
+  unusualAbove?: number
 }
 
 export interface ExpenseChoice {
@@ -157,7 +161,7 @@ export const EXPENSES: Record<ExpenseId, Expense> = {
     choices: (context) => [
       {
         id: "mode",
-        question: "Comment allez-vous au travail ?",
+        question: "Comment allez-vous au travail\u00A0?",
         options: [
           { value: "car", label: "Voiture" },
           { value: "bike", label: "Vélo" },
@@ -168,7 +172,7 @@ export const EXPENSES: Record<ExpenseId, Expense> = {
         ? [
             {
               id: "newCar",
-              question: "En voiture : est-ce une voiture essence ou diesel achetée depuis janvier 2026 ?",
+              question: "En voiture : est-ce une voiture essence ou diesel achetée depuis janvier 2026\u00A0?",
               options: [
                 { value: "no", label: "Non" },
                 { value: "yes", label: "Oui" },
@@ -183,7 +187,7 @@ export const EXPENSES: Record<ExpenseId, Expense> = {
       ...(choice("mode") === "public"
         ? total("Abonnements et billets de l'année")
         : [
-            { id: "km", label: "Distance, aller simple", unit: "km" as const },
+            { id: "km", label: "Distance, aller simple", unit: "km" as const, unusualAbove: 150 },
             { id: "days", label: "Jours au travail dans l'année", unit: "jours" as const, max: 366 },
           ]),
       ...(isEmployee
@@ -222,7 +226,7 @@ export const EXPENSES: Record<ExpenseId, Expense> = {
     choices: (context) => [
       {
         id: "fuel",
-        question: "Quel moteur ?",
+        question: "Quel moteur\u00A0?",
         options: [
           { value: "petrol", label: "Essence" },
           { value: "diesel", label: "Diesel" },
@@ -232,7 +236,7 @@ export const EXPENSES: Record<ExpenseId, Expense> = {
       },
       {
         id: "bought",
-        question: "Quand l'avez-vous achetée ?",
+        question: "Quand l'avez-vous achetée\u00A0?",
         options: [
           { value: "before2018", label: "Avant 2018" },
           { value: "beforeJuly2023", label: "De 2018 à juin 2023" },
@@ -256,7 +260,15 @@ export const EXPENSES: Record<ExpenseId, Expense> = {
       { id: "allKm", label: "Kilomètres au total", unit: "km" },
       ...(["electric", "plugIn"].includes(choice("fuel") ?? "") || choice("bought") === "since2026"
         ? []
-        : [{ id: "co2", label: "CO₂, sur le certificat d'immatriculation", unit: "g/km" as const, max: 999 }]),
+        : [
+            {
+              id: "co2",
+              label: "CO₂ de la voiture",
+              unit: "g/km" as const,
+              max: 999,
+              help: "Certificat d'immatriculation, code V.7. Pas indiqué\u00A0? Certificat de conformité, point 49.",
+            },
+          ]),
     ],
     info: () =>
       "Carburant, assurance, taxe, entretien, leasing ou part du prix d'achat. Plus la voiture pollue, moins elle compte. Hybride sans prise : choisissez son carburant. Hybride rechargeable : le pourcentage dépend de la batterie, votre comptable ou votre garage peut vous le donner. Les trajets vers votre lieu de travail fixe ne vont pas ici.",
@@ -291,7 +303,7 @@ export const EXPENSES: Record<ExpenseId, Expense> = {
     label: "Téléphone et internet",
     description: "La part utilisée pour le travail",
     amounts: () => [...total(), { id: "part", label: "Part pour le travail", unit: "%", max: 100 }],
-    info: () => "Estimez une part réaliste. 100 % est rarement accepté pour un téléphone aussi privé.",
+    info: () => "Estimez une part réaliste. 100\u00A0% est rarement accepté pour un téléphone aussi privé.",
     count: (value) => ({
       amount: value("cost") * ratio(value("part"), 100),
       how: `${percent(ratio(value("part"), 100))} pour le travail`,
@@ -303,7 +315,7 @@ export const EXPENSES: Record<ExpenseId, Expense> = {
     choices: () => [
       {
         id: "years",
-        question: "Sur combien d'années le compter ?",
+        question: "Sur combien d'années le compter\u00A0?",
         options: [
           { value: "1", label: "1 an" },
           { value: "3", label: "3 ans" },
@@ -439,6 +451,33 @@ export interface Comparison {
   /** Pay of a helping partner, which already counts as a real expense */
   helperPaid: number
   isBetter: boolean
+}
+
+/** Rate and maximum of the standard amount. The rate of a profession goes down as the income goes up. */
+const STANDARD_RULES: Record<ExpenseFieldId, { rate?: string; max: string }> = {
+  actualWorkExpenses: { rate: "work_expenses_rate", max: "work_expenses_max" },
+  businessExpenses: { rate: "business_expenses_rate", max: "business_expenses_max" },
+  professionExpenses: { max: "profession_expenses_max" },
+  directorExpenses: { rate: "director_expenses_rate", max: "director_expenses_max" },
+  helperExpenses: { rate: "helper_expenses_rate", max: "helper_expenses_max" },
+}
+
+/** How the law sets the standard amount, for someone whose income is not known yet */
+export function describeStandard(field: ExpenseFieldId, rule: RuleBook) {
+  const { rate, max } = STANDARD_RULES[field]
+  return {
+    max: rule(max),
+    text: `${rate ? percent(rule(rate)) : "une partie"} de votre revenu, avec un maximum de ${euros(rule(max))}`,
+  }
+}
+
+/** The income that the standard amount is a part of. The pay of a helping partner is with the one who pays it. */
+export const INCOME_OF: Record<ExpenseFieldId, PersonFieldId> = {
+  actualWorkExpenses: "salary",
+  businessExpenses: "businessProfit",
+  professionExpenses: "professionIncome",
+  directorExpenses: "directorPay",
+  helperExpenses: "helperPaid",
 }
 
 /** The real expenses against the standard amount of this person */

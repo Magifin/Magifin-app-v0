@@ -4,8 +4,8 @@ import { formatCents } from "@/lib/formatMoney"
 import { EXAMPLE } from "@/lib/landing/example"
 
 const ADDED = [
-  { icon: ToyBrick, title: "Frais de garde", text: "1 500 € payés, 190 jours", amount: EXAMPLE.childcare },
-  { icon: Gift, title: "Dons", text: "200 € donnés, avec attestation", amount: EXAMPLE.donations },
+  { icon: ToyBrick, title: "Frais de garde", text: "1 500\u00A0€ payés, 190 jours", amount: EXAMPLE.childcare },
+  { icon: Gift, title: "Dons", text: "200\u00A0€ donnés, avec attestation", amount: EXAMPLE.donations },
 ]
 
 /** What two forgotten amounts change for an invented family */

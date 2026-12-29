@@ -17,20 +17,20 @@ export const DISABILITY: Explanation = {
   term: "Handicap lourd reconnu",
   text: "Une plus grande partie de vos revenus n'est pas imposée. Le handicap doit être reconnu avant vos 65 ans.",
   points: [
-    "Un cas suffit : 66 % d'incapacité permanente, 9 points de perte d'autonomie, ou une capacité de gain d'un tiers ou moins (invalidité de la mutuelle).",
+    "Un cas suffit : 66\u00A0% d'incapacité permanente, 9 points de perte d'autonomie, ou une capacité de gain d'un tiers ou moins (invalidité de la mutuelle).",
     ...DISABILITY_PROOF,
   ],
 }
 
 export const CHILD_DISABILITY: Explanation = {
   term: "Enfant avec un handicap lourd",
-  text: "Il compte pour deux enfants dans le calcul. Son handicap doit être reconnu officiellement, à 66 % au moins.",
+  text: "Il compte pour deux enfants dans le calcul. Son handicap doit être reconnu officiellement, à 66\u00A0% au moins.",
   points: DISABILITY_PROOF,
 }
 
 export const childrenHint = (filingYear: number | null) =>
   `Chaque enfant à charge augmente la partie de vos revenus qui n'est pas imposée. Il habite chez vous au 1er janvier${filingYear ? ` ${filingYear}` : ""} et a peu de revenus à lui${
-    filingYear && filingYear >= 2026 ? " : environ 12 000 € nets par an au maximum" : ""
+    filingYear && filingYear >= 2026 ? " : environ 12 000\u00A0€ nets par an au maximum" : ""
   }. Un job d'étudiant ne compte qu'en partie.`
 
 export const DEPENDANT_66: Explanation = {

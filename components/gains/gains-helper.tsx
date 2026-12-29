@@ -142,7 +142,7 @@ export function GainsHelper({ owner, name, firstStep, onClose }: GainsHelperProp
         <>
           <div>
             <h2 className={cn(HEADING, "text-2xl sm:text-3xl")}>
-              {`${name === "Partenaire" ? "Qu'a vendu votre partenaire" : "Qu'avez-vous vendu"} en ${incomeYear} ?`}
+              {`${name === "Partenaire" ? "Qu'a vendu votre partenaire" : "Qu'avez-vous vendu"} en ${incomeYear}\u00A0?`}
             </h2>
             <p className="mt-2 text-muted-foreground">
               Choisissez tout ce qui vous concerne. Un placement que vous gardez ne compte pas.
@@ -167,7 +167,7 @@ export function GainsHelper({ owner, name, firstStep, onClose }: GainsHelperProp
         <>
           <div>
             <h2 className={cn(HEADING, "text-2xl sm:text-3xl")}>
-              {name === "Partenaire" ? "Combien votre partenaire a-t-il gagné ?" : "Combien avez-vous gagné ?"}
+              {name === "Partenaire" ? "Combien votre partenaire a-t-il gagné\u00A0?" : "Combien avez-vous gagné\u00A0?"}
             </h2>
             {name && (
               <p className="mt-2 text-muted-foreground">
@@ -234,7 +234,7 @@ function HoldingSection({ kind, details, files, incomeYear, isChecked, onChange,
         </TextButton>
       </div>
       <Pills
-        question="Avez-vous un relevé avec le gain ?"
+        question="Avez-vous un relevé avec le gain&nbsp;?"
         options={[
           { value: true, label: "Oui" },
           { value: false, label: "Non, à calculer" },
@@ -418,7 +418,7 @@ function SaleFields({ label, sale, isChecked, onChange }: SaleFieldsProps) {
   return (
     <div className="space-y-4">
       <Pills
-        question="Quand l'aviez-vous acheté ?"
+        question="Quand l'aviez-vous acheté&nbsp;?"
         options={[
           { value: true, label: "Avant 2026" },
           { value: false, label: "Depuis 2026" },

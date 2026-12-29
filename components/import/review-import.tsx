@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react"
 import { useRouter } from "next/navigation"
-import { ArrowRight, Check, ChevronRight, CircleAlert } from "lucide-react"
+import { ArrowRight, Check, CircleAlert } from "lucide-react"
 import { KeepCopyNote, useKeepCopy } from "@/components/documents/keep-copy"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -154,14 +154,14 @@ export function ReviewImport({ imported, started, file, files, onRestart }: Revi
   /** Changes every year, so an earlier document does not settle it */
   const isOfYear = (line: ReviewLine) => !isSameYear && (line.previous !== undefined || line.missing !== undefined)
   const sections = [
-    { title: isSameYear ? "Vos montants" : "Est-ce toujours correct ?", lines: lines.filter((l) => !isOfYear(l)) },
+    { title: isSameYear ? "Vos montants" : "Est-ce toujours correct\u00A0?", lines: lines.filter((l) => !isOfYear(l)) },
     { title: `Vos montants de ${taxYear - 1}`, lines: lines.filter(isOfYear) },
   ].filter((section) => section.lines.length > 0)
 
   return (
     <div>
       <h1 className="font-[family-name:var(--font-heading)] text-2xl font-bold text-foreground sm:text-3xl">
-        {isSameYear ? "Est-ce correct ?" : "Qu'est-ce qui a changé ?"}
+        {isSameYear ? "Est-ce correct\u00A0?" : "Qu'est-ce qui a changé\u00A0?"}
       </h1>
       <p className="mt-2 text-muted-foreground">
         {imported.filingYear
@@ -175,7 +175,7 @@ export function ReviewImport({ imported, started, file, files, onRestart }: Revi
       </p>
 
       <fieldset className="mt-6">
-        <legend className="text-sm font-semibold text-foreground">Quelle déclaration préparez-vous ?</legend>
+        <legend className="text-sm font-semibold text-foreground">Quelle déclaration préparez-vous&nbsp;?</legend>
         <div className="mt-2 flex flex-wrap gap-2">
           {years.map((year) => (
             <label
@@ -299,6 +299,7 @@ export function ReviewImport({ imported, started, file, files, onRestart }: Revi
                           )}
                         </p>
                       )}
+                      {line.note && <p className="mt-1 text-xs text-muted-foreground">{line.note}</p>}
                       {line.missing && !line.current && (
                         <p className="mt-1 text-xs text-muted-foreground">
                           {line.missing}
@@ -427,23 +428,13 @@ export function ReviewImport({ imported, started, file, files, onRestart }: Revi
           <div key={group.title} className="mt-5">
             <h3 className="text-sm font-semibold text-foreground">{group.title}</h3>
             <p className="text-xs text-muted-foreground">{group.text}</p>
-            <ul className="mt-2 divide-y divide-border border-y border-border">
+            <ul className="mt-3 flex flex-wrap gap-2">
               {group.pages.map((page) => (
                 <li key={page.id}>
-                  <button
-                    type="button"
-                    disabled={isSaving}
-                    onClick={() => confirm(page.stepId)}
-                    className="group flex w-full cursor-pointer items-center justify-between gap-4 py-3 text-left text-sm"
-                  >
-                    <span>
-                      <span className="block font-medium text-foreground underline-offset-4 group-hover:underline">
-                        {page.name}
-                      </span>
-                      {page.text && <span className="block text-xs text-muted-foreground">{page.text}</span>}
-                    </span>
-                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-                  </button>
+                  <Button variant="outline" size="sm" disabled={isSaving} onClick={() => confirm(page.stepId)}>
+                    {page.name}
+                    <ArrowRight className="h-4 w-4" aria-hidden />
+                  </Button>
                 </li>
               ))}
             </ul>
