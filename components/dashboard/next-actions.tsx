@@ -60,7 +60,7 @@ export function NextActions({
         ))}
         {!isAnswered && (
           <SpaceRow
-            title="Avez-vous un compte ou une assurance-vie à l'étranger ?"
+            title="Avez-vous un compte ou une assurance-vie à l'étranger&nbsp;?"
             status={<StatusLine icon={CircleAlert} tone="todo" label="Réponse manquante" className="text-xs" />}
           >
             {[true, false].map((value) => (

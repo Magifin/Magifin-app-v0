@@ -22,7 +22,7 @@ const PAGES: Record<PageId, Pick<WizardPage, "group" | "name" | "text">> = {
   children: { group: "main", name: "Enfants", text: "" },
   salary: { group: "main", name: "Salaire", text: "" },
   activity: { group: "main", name: "Indépendant", text: "" },
-  otherIncome: { group: "secondary", name: "Autres revenus", text: "Dividendes, pension, allocations" },
+  otherIncome: { group: "secondary", name: "Autres revenus", text: "Dividendes, pension, chômage, mutuelle" },
   expenses: { group: "secondary", name: "Dépenses", text: "Garde d'enfants, épargne pension, dons" },
   home: { group: "secondary", name: "Logement", text: "Votre prêt et son assurance" },
   property: { group: "secondary", name: "Autre bien", text: "Seconde résidence, terrain, location" },

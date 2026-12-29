@@ -29,16 +29,16 @@ import { INSURANCE_REQUESTS_API } from "@/lib/use-insurance-request"
 import { cn } from "@/lib/utils"
 
 const HEADINGS: Record<RequestStep, { title: string; text: string }> = {
-  amount: { title: "Comment voulez-vous épargner ?", text: "Vous pourrez changer le montant chaque année." },
+  amount: { title: "Comment voulez-vous épargner\u00A0?", text: "Vous pourrez changer le montant chaque année." },
   wish: {
-    title: "Qu'est-ce qui compte le plus pour vous ?",
+    title: "Qu'est-ce qui compte le plus pour vous\u00A0?",
     text: "Maron prépare une offre dans ce sens. Rien n'est définitif.",
   },
   birth: {
-    title: "Quelle est votre date de naissance ?",
+    title: "Quelle est votre date de naissance\u00A0?",
     text: "Votre âge change la durée du contrat et l'impôt à la fin.",
   },
-  contact: { title: "Comment Maron peut vous joindre ?", text: "Maron vous appelle pour présenter son offre." },
+  contact: { title: "Comment Maron peut vous joindre\u00A0?", text: "Maron vous appelle pour présenter son offre." },
   check: { title: "Vérifiez votre demande", text: "Voici tout ce que Maron recevra, et rien de plus." },
 }
 
@@ -225,7 +225,7 @@ export function RequestForm({
           </div>
         )}
         <fieldset className="flex flex-col gap-3">
-          <legend className="mb-2 text-sm font-semibold text-card-foreground">Quand voulez-vous verser ?</legend>
+          <legend className="mb-2 text-sm font-semibold text-card-foreground">Quand voulez-vous verser&nbsp;?</legend>
           {(["month", "year"] as const).map((rhythm) => (
             <Choice
               key={rhythm}

@@ -12,24 +12,18 @@ import { formatMoney } from "@/lib/formatMoney"
 import type { PersonDetails, PersonField } from "@/lib/wizard/person-fields"
 import {
   applyStandard,
+  INCOME_OF,
   isCalculated,
   isExpenseComplete,
   type ExpenseFieldId,
   type ExpenseOwner,
 } from "@/lib/wizard/work-expenses"
 
-const INCOME = {
-  actualWorkExpenses: "salary",
-  businessExpenses: "businessProfit",
-  professionExpenses: "professionIncome",
-  directorExpenses: "directorPay",
-} as const
-
 /** Whether this person has the income that these expenses belong to */
 function hasIncomeFor(field: ExpenseFieldId, details: PersonDetails, other: PersonDetails | null) {
   if ((details[field] ?? 0) > 0) return true
   // The pay of a helping partner is with the one who pays it
-  return field === "helperExpenses" ? (other?.helperPaid ?? 0) > 0 : (details[INCOME[field]] ?? 0) > 0
+  return ((field === "helperExpenses" ? other : details)?.[INCOME_OF[field]] ?? 0) > 0
 }
 
 interface WorkExpensesProps {
@@ -72,7 +66,7 @@ export function WorkExpenses({ field, you, partner, isNamed = false }: WorkExpen
 const countOf = (n: number) => `${n} dépense${n > 1 ? "s" : ""}`
 
 function ExpensesOfPerson({ owner, field, name }: { owner: ExpenseOwner; field: ExpenseFieldId; name: string | null }) {
-  const { answers, details, context, total, compare, used = 0 } = useExpenses(owner, field)
+  const { answers, details, context, total, compare, standardRule, used = 0 } = useExpenses(owner, field)
   const [step, setStep] = useState<HelperStep | null>(null)
   const [isTyping, setIsTyping] = useState(false)
 
@@ -90,12 +84,10 @@ function ExpensesOfPerson({ owner, field, name }: { owner: ExpenseOwner; field: 
     ? ["Vos frais réels remplacent le forfait", `Ils sont plus élevés que le forfait de ${formatMoney(standard)}. Gardez vos preuves.`]
     : used > 0 && comparison
       ? ["Le forfait reste plus avantageux", `Magifin garde le forfait de ${formatMoney(standard)}, sans preuve à fournir.`]
-      : standard > 0
-        ? [
-            "Le forfait est déjà compté pour vous",
-            `L'administration retire ${formatMoney(standard)} sans preuve. Si vous avez dépensé plus pour travailler, vous pouvez payer moins d'impôt.`,
-          ]
-        : ["Le forfait est compté sans rien faire", "Son montant dépend de votre revenu : indiquez-le d'abord."]
+      : [
+          "Le forfait est déjà compté pour vous",
+          `L'administration retire ${standard > 0 ? formatMoney(standard) : (standardRule?.text ?? "un montant fixe")} sans preuve. Si vous avez dépensé plus pour travailler, vous pouvez payer moins d'impôt.`,
+        ]
 
   return (
     <section className="rounded-xl border border-border bg-card p-4 sm:p-5">

@@ -31,11 +31,11 @@ interface StepRevenuProps {
 }
 
 const BRACKETS: { value: NonNullable<IncomeBracket>; label: string }[] = [
-  { value: "0-20000", label: "Moins de 20 000 €" },
-  { value: "20000-35000", label: "20 000 € à 35 000 €" },
-  { value: "35000-50000", label: "35 000 € à 50 000 €" },
-  { value: "50000-80000", label: "50 000 € à 80 000 €" },
-  { value: "80000+", label: "Plus de 80 000 €" },
+  { value: "0-20000", label: "Moins de 20 000\u00A0€" },
+  { value: "20000-35000", label: "20 000\u00A0€ à 35 000\u00A0€" },
+  { value: "35000-50000", label: "35 000\u00A0€ à 50 000\u00A0€" },
+  { value: "50000-80000", label: "50 000\u00A0€ à 80 000\u00A0€" },
+  { value: "80000+", label: "Plus de 80 000\u00A0€" },
 ]
 
 export function StepRevenu({
@@ -60,7 +60,7 @@ export function StepRevenu({
   return (
     <div>
       <StepHeading
-        hintTitle="Où trouver ces montants ?"
+        hintTitle="Où trouver ces montants&nbsp;?"
         hint="Prenez la fiche fiscale 281.10 de votre employeur. Vous y trouverez ces trois montants."
         title={isPensioner ? "L'impôt déjà retenu sur votre pension" : "Votre salaire et les impôts déjà retenus"}
         text={

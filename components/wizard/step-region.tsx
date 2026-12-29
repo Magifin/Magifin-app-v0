@@ -21,7 +21,7 @@ export function StepRegion({ value, onChange }: StepRegionProps) {
     <div>
       <StepHeading
         hint="Les réductions d'impôt changent selon la région."
-        title="Dans quelle région habitez-vous ?"
+        title="Dans quelle région habitez-vous&nbsp;?"
         text="La région de votre domicile."
       />
       <ChoicePills options={regions} value={value} onChange={onChange} />

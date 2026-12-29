@@ -13,9 +13,9 @@ interface Message {
 }
 
 const SUGGESTED = [
-  "Quelles déductions puis-je réclamer pour mes enfants ?",
-  "Comment fonctionne la réduction titres-services ?",
-  "Quel est le plafond de l\u2019épargne pension ?",
+  "Quelles déductions puis-je réclamer pour mes enfants\u00A0?",
+  "Comment fonctionne la réduction titres-services\u00A0?",
+  "Quel est le plafond de l\u2019épargne pension\u00A0?",
 ]
 
 export default function AssistantPage() {
@@ -23,7 +23,7 @@ export default function AssistantPage() {
     {
       role: "assistant",
       content:
-        "Bonjour ! Je suis Magi, votre assistant fiscal intelligent. Comment puis-je vous aider aujourd\u2019hui ?",
+        "Bonjour\u00A0! Je suis Magi, votre assistant fiscal intelligent. Comment puis-je vous aider aujourd\u2019hui\u00A0?",
     },
   ])
   const [input, setInput] = useState("")

@@ -71,7 +71,7 @@ export function PensionCard({ example, index, onChange, isGeneral, action }: Pen
               <>
                 Combien mettre de côté en {payBefore}
                 {isTopUp && ", au total"}
-                {people > 1 && ", par personne"} ?
+                {people > 1 && ", par personne"}&nbsp;?
               </>
             }
             name="pension-amount"
@@ -107,7 +107,7 @@ export function PensionCard({ example, index, onChange, isGeneral, action }: Pen
       </div>
 
       <p className="mt-5 text-sm leading-relaxed text-muted-foreground">
-        {isGeneral && "Vous récupérez 30 % de ce que vous versez, si vous payez assez d'impôt. "}
+        {isGeneral && "Vous récupérez 30\u00A0% de ce que vous versez, si vous payez assez d'impôt. "}
         L&apos;argent reste à vous, bloqué pour votre pension. À verser avant le 31 décembre {payBefore}. En général, une{" "}
         <a
           href={TAX_AT_60_URL}

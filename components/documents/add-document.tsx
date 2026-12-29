@@ -13,7 +13,7 @@ import { wizardStore, type WizardAnswers } from "@/lib/wizard-store"
 /** The questions whose amounts are on a certificate that Magifin can read */
 const CERTIFICATES = {
   revenu: { name: "Votre fiche de salaire 281.10", button: "Ajouter ma fiche" },
-  activity: { name: "Votre fiche de dirigeant 281.20", button: "Ajouter ma fiche" },
+  activity: { name: "Vous avez une société\u00A0? Votre fiche 281.20", button: "Ajouter ma fiche" },
   otherIncome: { name: "Votre fiche de pension, de chômage ou de mutuelle", button: "Ajouter ma fiche" },
   pension: { name: "Votre attestation d'épargne pension 281.60", button: "Ajouter mon attestation" },
 }

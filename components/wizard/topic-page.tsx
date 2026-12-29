@@ -302,18 +302,18 @@ export function TopicPage({ pageId, openTopic }: TopicPageProps) {
     <div id={pageId === "otherIncome" ? "question-otherIncome" : undefined}>
       {pageId === "expenses" ? (
         <PageTitle
-          title={`Qu'avez-vous payé${year} ?`}
+          title={`Qu'avez-vous payé${year}\u00A0?`}
           text="Ces dépenses peuvent baisser votre impôt. Choisissez tout ce qui vous concerne."
         />
       ) : (
         <StepHeading
-          hintTitle="Où trouver ces montants ?"
+          hintTitle="Où trouver ces montants&nbsp;?"
           hint={
             isPensioner
               ? "Le montant de votre pension est sur la fiche 281.11 de votre caisse de pension."
               : "Ces montants se trouvent sur vos fiches fiscales. Pour beaucoup de salariés, il n'y a rien à choisir ici."
           }
-          title={isPensioner ? "Votre pension et vos autres revenus" : `Avez-vous eu d'autres revenus${year} ?`}
+          title={isPensioner ? "Votre pension et vos autres revenus" : `Avez-vous eu d'autres revenus${year}\u00A0?`}
           text={
             isPensioner
               ? "Indiquez le montant imposable de votre pension. L'impôt déjà retenu vient à la page suivante."

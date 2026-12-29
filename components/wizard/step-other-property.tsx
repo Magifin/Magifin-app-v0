@@ -27,7 +27,7 @@ export function StepOtherProperty({ value, taxYear, hasLoanQuestion, onChange, p
     <div>
       <StepHeading
         hint="Le logement où vous habitez n'est pas imposé. Vos autres biens le sont, sur la base de leur revenu cadastral."
-        title="Possédez-vous un autre bien que votre logement ?"
+        title="Possédez-vous un autre bien que votre logement&nbsp;?"
         text="Par exemple une seconde résidence, un terrain ou un appartement en location."
       />
       <YesNoChoice

@@ -25,6 +25,8 @@ export interface ImportedAmount {
   stepId: string
   /** Not on the tax form, so `value` is 0. The reason why Magifin asks for it. */
   missing?: string
+  /** What the amount means, when it is not clear by itself */
+  note?: string
   /** First and last declaration year that needs this amount */
   fromYear?: number
   untilYear?: number

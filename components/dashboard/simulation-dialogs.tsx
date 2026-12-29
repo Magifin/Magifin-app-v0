@@ -119,7 +119,7 @@ export function DeleteSimulationDialog({ simulationId, onClose, onDeleted }: Del
     <Dialog open={simulationId !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent role="alertdialog">
         <DialogHeader>
-          <DialogTitle>Supprimer cette simulation ?</DialogTitle>
+          <DialogTitle>Supprimer cette simulation&nbsp;?</DialogTitle>
           <DialogDescription>
             Cette action est irréversible. La simulation sera définitivement supprimée.
           </DialogDescription>

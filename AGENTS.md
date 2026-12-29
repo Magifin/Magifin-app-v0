@@ -46,6 +46,8 @@ Merging into `main` puts the site live. Never push to `main`, and never skip a t
 - Everybody only reaches their own rows: each new table gets access rules, tried with two accounts and a visitor.
 - Certificates and declarations are read on the device. Only the amounts and codes are sent.
 - No real tax document, name or national number in the code, the tests or the issues.
+- What Gaetan tested and approved stays as it is. Change only what was asked. A better idea for another part is proposed first, not built along.
+- Long pages are split into parts with the same title style, the same space and a line between them. A question mark, "%" or "€" never starts a line: put a non-breaking space before it.
 
 ## When you change this, also change that
 

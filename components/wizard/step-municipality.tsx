@@ -64,8 +64,8 @@ export function StepMunicipality({ taxYear, value, suggested, onChange }: StepMu
   return (
     <div>
       <StepHeading
-        hint="Chaque commune ajoute son propre pourcentage à votre impôt. Il va de 0 à près de 9 %."
-        title="Dans quelle commune habitez-vous ?"
+        hint="Chaque commune ajoute son propre pourcentage à votre impôt. Il va de 0 à près de 9&nbsp;%."
+        title="Dans quelle commune habitez-vous&nbsp;?"
         text={`Choisissez la commune où vous étiez domicilié(e) le 1er janvier ${year}.`}
       />
 
@@ -73,8 +73,8 @@ export function StepMunicipality({ taxYear, value, suggested, onChange }: StepMu
         <div className="mt-6 rounded-xl border border-border bg-card p-4">
           <p className="text-sm font-semibold text-foreground">
             {inDocument.length === 1
-              ? `Votre déclaration mentionne ${inDocument[0].name}. Y étiez-vous domicilié(e) le 1er janvier ${year} ?`
-              : `Votre déclaration mentionne ces communes. Où étiez-vous domicilié(e) le 1er janvier ${year} ?`}
+              ? `Votre déclaration mentionne ${inDocument[0].name}. Y étiez-vous domicilié(e) le 1er janvier ${year}\u00A0?`
+              : `Votre déclaration mentionne ces communes. Où étiez-vous domicilié(e) le 1er janvier ${year}\u00A0?`}
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {inDocument.map((m) => (

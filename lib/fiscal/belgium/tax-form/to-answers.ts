@@ -68,6 +68,9 @@ const LOAN_YEAR = "Votre déclaration ne la donne pas, et l'avantage en dépend.
 const LOAN_AMOUNT = "Seule une première partie du prêt donne un avantage. Le montant figure dans votre contrat de prêt."
 const cents = (value: number) => Math.round(value * 100) / 100
 
+const EXEMPT_NOTE =
+  "Repris de votre déclaration. Ce montant est exonéré\u00A0: il n'augmente pas votre impôt. Votre employeur a remboursé plus\u00A0? Indiquez le total de votre fiche 281.10."
+
 /** Turns the codes of a tax return into answers of the questionnaire. Never guesses: what is not clear stays a question. */
 export function toImportedAnswers(
   { filingYear, region, values, unsure }: TaxFormCodes,
@@ -124,11 +127,10 @@ export function toImportedAnswers(
       slot: { person, field },
       stepId: "otherIncome",
     })
+    // Only the exempt part is there: then the employer paid at least that much, and it is not taxed
     if (!paid) {
-      amounts.push({
-        ...line("commutingOther", 0),
-        missing: `Votre déclaration indique une partie exonérée de ${formatAmount(exempt)} €, mais Magifin n'y a pas trouvé le total payé par votre employeur. Il figure sur votre fiche 281.10.`,
-      })
+      if (publicTransport > 0) amounts.push(line("commutingPublicTransport", publicTransport))
+      amounts.push({ ...line("commutingOther", publicTransport > 0 ? max! : exempt), note: EXEMPT_NOTE })
       return
     }
     if (publicTransport <= 0) return

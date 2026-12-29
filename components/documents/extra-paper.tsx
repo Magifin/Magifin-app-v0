@@ -91,7 +91,7 @@ export function ExtraPaper({ label, name, id, incomeYear, usual, canHoldSalary, 
       )}
       {paper && canHoldSalary && !paper.payslip.extra && (
         <Choice
-          legend="Votre salaire du mois est-il aussi sur cette fiche ?"
+          legend="Votre salaire du mois est-il aussi sur cette fiche&nbsp;?"
           name={`${id}-salary`}
           options={[
             { value: "yes", label: "Oui, tout est ensemble" },
