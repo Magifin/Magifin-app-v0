@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react"
 import { ArrowLeft, ArrowRight, Check, CircleAlert, Lock } from "lucide-react"
 import { BirthDate } from "@/components/insurance/birth-date"
+import { PensionAmount } from "@/components/insurance/pension-amount"
 import { Pills } from "@/components/insurance/pills"
 import { RequestRecap } from "@/components/insurance/request-recap"
 import { Button } from "@/components/ui/button"
@@ -24,6 +25,7 @@ import {
   type RequestStep,
   type SavedInsuranceRequest,
 } from "@/lib/insurance-request"
+import { pensionAt } from "@/lib/pension-rule"
 import { requestJson } from "@/lib/request-json"
 import { INSURANCE_REQUESTS_API } from "@/lib/use-insurance-request"
 import { cn } from "@/lib/utils"
@@ -113,7 +115,7 @@ export function RequestForm({
       product,
       year,
       people: example?.people === 2 ? 2 : 1,
-      hasContract: !!example?.isTopUp,
+      hasContract: !!example && (example.isTopUp || !!example.before),
       rhythm: "month",
       birthDate: "",
       name,
@@ -139,7 +141,7 @@ export function RequestForm({
   const step = STEPS[index]
   const isLast = step === "check"
   const isChange = !!saved || isFromSummary
-  const chosen = example?.options.find(({ perPerson }) => perPerson === answers.amount)
+  const chosen = example && answers.amount !== null && pensionAt(example, answers.amount)
 
   useEffect(() => {
     if (isFirstView.current) {
@@ -208,13 +210,7 @@ export function RequestForm({
       <>
         {example && answers.amount !== null && (
           <div>
-            <Pills
-              legend={`Montant en ${year}${example.isTopUp ? ", au total" : ""}${example.people > 1 ? ", par personne" : ""}`}
-              name="amount"
-              options={example.options.map(({ perPerson }) => ({ value: perPerson, label: formatMoney(perPerson) }))}
-              value={answers.amount}
-              onChange={(value) => change({ amount: value })}
-            />
+            <PensionAmount example={example} value={answers.amount} onChange={(amount) => change({ amount })} />
             {chosen && (
               <p aria-live="polite" className="mt-3 text-card-foreground">
                 <strong className="text-accent">{formatMoney(chosen.gain)} d&apos;impôt en moins</strong> dans votre

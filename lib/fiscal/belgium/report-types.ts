@@ -29,17 +29,27 @@ export interface Opportunity {
   details?: OpportunityDetails
 }
 
-/** What pension savings would bring this household, for a few amounts to choose from */
+/** What pension savings would bring this household. Between two options, the gain grows in a straight line. */
 export interface PensionExample {
   payBefore: number
   filingYear: number
   /** How many people of the household would pay the amount */
   people: number
-  /** Someone already saves a part of it */
+  /** A part is already paid in the year that counts */
   isTopUp: boolean
+  /** Paid in an earlier year, as the declaration says. It has to be paid again every year. */
+  before: {
+    paidIn: number
+    /** The highest amount of the two, for a couple */
+    perPerson: number
+    /** It was at least the maximum of that year */
+    isMax: boolean
+  } | null
+  /** The incomes of this year are used, as long as those of the year that counts are not known. Null for the general rule. */
+  incomeYear: number | null
   options: {
     perPerson: number
-    /** For the whole household, on top of what is already saved */
+    /** For the whole household, on top of what is already paid this year */
     paid: number
     gain: number
   }[]
