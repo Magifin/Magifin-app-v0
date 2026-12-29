@@ -27,12 +27,16 @@ import { cn } from "@/lib/utils"
 import { INCOME_OF, isExpenseField } from "@/lib/wizard/work-expenses"
 import type { YesNo } from "@/lib/wizard-store"
 
+/** Where the questionnaire sends someone who has not answered one of these questions yet */
+export const CASES_ID = "cas-particuliers"
+export const SALARY_ID = "aussi-un-salaire"
+
 interface StepActivityProps extends PeopleProps {
   /** A way to fill in the amounts from a document */
   document: ReactNode
   taxYear: number | null
   onClear: (ids: PersonFieldId[]) => void
-  /** Situations that Magifin does not calculate yet. The rest of the page follows after "none of these". */
+  /** Situations that Magifin does not calculate yet. The rest of the page is left out for someone in one of them. */
   cases: UncoveredCasesProps
   /** Asked here when self-employed is the main status. The amounts follow on the next page. */
   salary: { value: YesNo; onChange: (value: YesNo) => void } | null
@@ -68,7 +72,7 @@ export function StepActivity({ document, taxYear, onClear, cases, salary, ...peo
     setOpened(open ? [...opened, kind.id] : opened.filter((id) => id !== kind.id))
   }
 
-  const isCovered = cases.value !== null && !cases.options.some(({ id }) => cases.value?.includes(id))
+  const isStopped = cases.options.some(({ id }) => cases.value?.includes(id))
 
   return (
     <div>
@@ -80,77 +84,86 @@ export function StepActivity({ document, taxYear, onClear, cases, salary, ...peo
         document={document}
       />
 
-      <ActivitySection
-        title="Êtes-vous dans un de ces cas&nbsp;?"
-        text="Magifin ne les calcule pas encore. Votre réponse vous évite un résultat faux."
-        isFirst
-      >
-        <UncoveredCases {...cases} />
+      <ActivitySection title="Votre type d'activité" isFirst>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {kinds.map((kind) => {
+            const open = isOpen(kind)
+            return (
+              <label
+                key={kind.id}
+                className={cn(
+                  "flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors",
+                  open ? "border-primary bg-primary/5" : "border-border bg-card hover:border-primary/40",
+                )}
+              >
+                <Checkbox
+                  checked={open}
+                  onCheckedChange={(on) => {
+                    toggle(kind, on === true)
+                    if (on !== true) onClear(kind.fields.map((field) => field.id))
+                  }}
+                  className="mt-0.5"
+                />
+                <span>
+                  <span className="block text-sm font-semibold text-foreground">{kind.title}</span>
+                  <span className="mt-0.5 block text-xs text-muted-foreground">{kind.text}</span>
+                </span>
+              </label>
+            )
+          })}
+        </div>
+        <div ref={boxes}>
+          {kinds.filter(isOpen).map((kind) => (
+            <div key={kind.id} className="mt-4 rounded-xl border border-border bg-card p-4 sm:p-5">
+              <h3 className="mb-5 text-sm font-semibold text-foreground">{kind.title}</h3>
+              <div className="space-y-6">
+                <AskedAmount amount={askedAmount}>
+                  {kind.fields.map(({ id, ...field }) =>
+                    isExpenseField(id) ? (
+                      <WorkExpenses
+                        key={id}
+                        field={{ ...field, id }}
+                        {...people}
+                        onAskIncome={(person) => setAsked({ id: INCOME_OF[id], person })}
+                      />
+                    ) : (
+                      <div key={id} data-field={id}>
+                        <PersonAmount field={{ ...field, id }} {...people} />
+                        {id === "businessPurchases" && <SalesMinusPurchases {...people} />}
+                      </div>
+                    ),
+                  )}
+                </AskedAmount>
+              </div>
+            </div>
+          ))}
+        </div>
       </ActivitySection>
 
-      {isCovered && (
-        <>
-          <ActivitySection title="Votre type d'activité">
-            <div ref={boxes} className="space-y-3">
-              {kinds.map((kind) => {
-                const open = isOpen(kind)
-                return (
-                  <div
-                    key={kind.id}
-                    className={cn("rounded-xl border p-4", open ? "border-primary bg-primary/5" : "border-border bg-card")}
-                  >
-                    <label className="flex cursor-pointer items-start gap-3">
-                      <Checkbox
-                        checked={open}
-                        onCheckedChange={(on) => {
-                          toggle(kind, on === true)
-                          if (on !== true) onClear(kind.fields.map((field) => field.id))
-                        }}
-                        className="mt-0.5"
-                      />
-                      <span>
-                        <span className="block text-sm font-semibold text-foreground">{kind.title}</span>
-                        <span className="mt-0.5 block text-xs text-muted-foreground">{kind.text}</span>
-                      </span>
-                    </label>
-                    {open && (
-                      <div className="mt-5 space-y-6 pl-7">
-                        <AskedAmount amount={askedAmount}>
-                          {kind.fields.map(({ id, ...field }) =>
-                            isExpenseField(id) ? (
-                              <WorkExpenses
-                                key={id}
-                                field={{ ...field, id }}
-                                {...people}
-                                onAskIncome={(person) => setAsked({ id: INCOME_OF[id], person })}
-                              />
-                            ) : (
-                              <div key={id} data-field={id}>
-                                <PersonAmount field={{ ...field, id }} {...people} />
-                                {id === "businessPurchases" && <SalesMinusPurchases {...people} />}
-                              </div>
-                            ),
-                          )}
-                        </AskedAmount>
-                      </div>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          </ActivitySection>
+      <div id={CASES_ID} className="scroll-mt-6">
+        <ActivitySection
+          title="Êtes-vous aussi dans un de ces cas&nbsp;?"
+          text="Magifin ne les calcule pas encore. Votre réponse vous évite un résultat faux."
+        >
+          <UncoveredCases {...cases} />
+        </ActivitySection>
+      </div>
 
+      {!isStopped && (
+        <>
           {salary && (
-            <ActivitySection
-              title={`${people.partner ? "Avez-vous, vous ou votre partenaire," : "Avez-vous"} aussi reçu un salaire, une pension, du chômage ou des indemnités de mutuelle${year}\u00A0?`}
-            >
-              <YesNoChoice
-                {...salary}
-                icon={Briefcase}
-                yes="Les montants sont demandés à la page suivante"
-                no="Uniquement des revenus d'indépendant"
-              />
-            </ActivitySection>
+            <div id={SALARY_ID} className="scroll-mt-6">
+              <ActivitySection
+                title={`${people.partner ? "Avez-vous, vous ou votre partenaire," : "Avez-vous"} aussi reçu un salaire, une pension, du chômage ou des indemnités de mutuelle${year}\u00A0?`}
+              >
+                <YesNoChoice
+                  {...salary}
+                  icon={Briefcase}
+                  yes="Les montants sont demandés à la page suivante"
+                  no="Uniquement des revenus d'indépendant"
+                />
+              </ActivitySection>
+            </div>
           )}
 
           <ActivitySection title="Votre situation d'indépendant" text="Cochez ce qui vous concerne.">

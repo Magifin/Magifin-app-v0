@@ -17,56 +17,56 @@ export const PEOPLE: Record<NonNullable<Status>, { name: string; isCovered: bool
 }
 
 /**
- * Situations of independents that would give a wrong amount today. The questionnaire asks about them first, and
- * shows no amount for someone in one of them. Remove a line here only when the tax engine calculates it.
+ * Situations of independents that would give a wrong amount today, the most common first. The questionnaire asks
+ * about them, and shows no amount for someone in one of them. Remove a line here only when the tax engine calculates it.
  */
 export const UNCOVERED_CASES = [
   {
+    id: "copyright",
+    label: "Droits d'auteur",
+    text: "Textes, photos, musique, dessins…",
+  },
+  {
+    id: "stopped",
+    label: "Activité arrêtée",
+    text: "Avec encore des revenus, des frais ou des cotisations après l'arrêt.",
+  },
+  {
+    id: "exceptional",
+    label: "Montant exceptionnel",
+    text: "Indemnité de départ, bonus ou pécule de vacances anticipé de votre société, honoraires payés en retard par une administration.",
+  },
+  {
+    id: "abroad",
+    label: "Activité imposée à l'étranger",
+    text: "Vous payez aussi des impôts dans un autre pays pour cette activité.",
+  },
+  {
+    id: "familyHelper",
+    label: "Aidant d'un membre de la famille",
+    text: "Dans son activité d'indépendant, en habitant à la même adresse.",
+  },
+  {
+    id: "sport",
+    label: "Sportif, entraîneur ou arbitre",
+    text: "Payé pour cela comme indépendant.",
+  },
+  {
+    id: "flatRateFarmer",
+    label: "Agriculteur au forfait",
+    text: "Revenu calculé par hectare ou par animal, et non avec vos ventes.",
+  },
+  {
     id: "attributedShare",
-    label: "Une part de vos revenus est attribuée à votre partenaire, qui vous aide",
-    text: "Votre partenaire n'a pas son propre statut complet de conjoint aidant. Par exemple : il ou elle est né(e) avant 1956, ou a déjà un autre emploi.",
+    label: "Revenus partagés avec un partenaire aidant",
+    text: "Rare. Votre partenaire vous aide sans son propre statut complet : né avant 1956, ou avec déjà un autre emploi.",
     /** Only for two people on one declaration */
     isForCouples: true,
   },
   {
-    id: "familyHelper",
-    label: "Vous êtes l'aidant d'un membre de votre famille",
-    text: "Vous l'aidez dans son activité d'indépendant et vous habitez à la même adresse.",
-  },
-  {
-    id: "flatRateFarmer",
-    label: "Vous êtes agriculteur, imposé au forfait",
-    text: "Votre revenu est calculé par hectare ou par animal, et non avec vos ventes et vos achats.",
-  },
-  {
-    id: "copyright",
-    label: "Vous recevez des droits d'auteur",
-    text: "Par exemple pour des textes, des photos, de la musique ou des dessins.",
-  },
-  {
-    id: "sport",
-    label: "Vous êtes sportif, entraîneur ou arbitre",
-    text: "Et vous êtes payé(e) pour cela comme indépendant.",
-  },
-  {
-    id: "stopped",
-    label: "Vous avez arrêté votre activité",
-    text: "Et vous avez encore reçu de l'argent, ou payé des frais ou des cotisations, après l'arrêt.",
-  },
-  {
-    id: "exceptional",
-    label: "Vous avez reçu un montant exceptionnel",
-    text: "Une indemnité de départ, un bonus ou un pécule de vacances anticipé de votre société, ou des honoraires payés en retard par une administration.",
-  },
-  {
-    id: "abroad",
-    label: "Une partie de votre activité est imposée à l'étranger",
-    text: "Vous payez aussi des impôts dans un autre pays pour cette activité.",
-  },
-  {
     id: "unknown",
-    label: "Vous ne savez pas dans quelle activité vous classer",
-    text: "Commerçant, artisan, agriculteur, profession libérale ou dirigeant de votre société : rien ne vous correspond.",
+    label: "Autre activité",
+    text: "Aucun type d'activité de la liste ne vous correspond.",
   },
 ] as const satisfies readonly { id: string; label: string; text: string; isForCouples?: boolean }[]
 

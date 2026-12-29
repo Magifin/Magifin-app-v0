@@ -448,7 +448,7 @@ describe("self-employed work on the form", () => {
 describe("situations that Magifin does not calculate yet", () => {
   it("are read from the form, also in the column of the partner", () => {
     const { answers, openSteps } = accept([1001, "X"], [1650, "30.000,00"], [1658, "5.000,00"], [2616, "4.000,00"])
-    expect(answers.uncoveredCases).toEqual(["attributedShare", "sport"])
+    expect(answers.uncoveredCases).toEqual(["sport", "attributedShare"])
     expect(openSteps).toContain("activity")
   })
   it("are also asked when only the end of an activity is on the form", () => {

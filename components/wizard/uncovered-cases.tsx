@@ -1,10 +1,10 @@
 "use client"
 
-import { Check, CircleAlert, ExternalLink } from "lucide-react"
+import { Check, CircleAlert } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import type { UncoveredCase } from "@/lib/coverage"
-import { MYMINFIN_URL } from "@/lib/myminfin"
+import { cn } from "@/lib/utils"
 
 export interface UncoveredCasesProps {
   options: readonly { id: UncoveredCase; label: string; text: string }[]
@@ -33,29 +33,42 @@ export function UncoveredCases({ options, value, onChange }: UncoveredCasesProps
 
   return (
     <>
-      <div className="divide-y divide-border/60 rounded-xl border border-border bg-card">
-        {options.map(({ id, label, text }) => (
-          <label key={id} className="flex cursor-pointer items-start gap-3 p-4">
-            <Checkbox
-              checked={value?.includes(id) ?? false}
-              onCheckedChange={(on) => {
-                const next = [...chosen.map((one) => one.id).filter((one) => one !== id), ...(on === true ? [id] : [])]
-                onChange(next.length ? next : null)
-              }}
-              className="mt-0.5"
-            />
-            <span>
-              <span className="block text-sm font-medium text-foreground">{label}</span>
-              <span className="mt-0.5 block text-xs text-muted-foreground">{text}</span>
-            </span>
-          </label>
-        ))}
-      </div>
-      {chosen.length === 0 ? (
-        <Button className="mt-4 w-full sm:w-auto" onClick={() => onChange([])}>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <button
+          type="button"
+          onClick={() => onChange([])}
+          className="flex min-h-14 items-center gap-3 rounded-xl border border-primary bg-card p-4 text-left text-sm font-semibold text-primary transition-colors hover:bg-primary/5 sm:col-span-2"
+        >
+          <Check className="h-4 w-4 shrink-0" aria-hidden />
           Aucun de ces cas
-        </Button>
-      ) : (
+        </button>
+        {options.map(({ id, label, text }) => {
+          const isChosen = value?.includes(id) ?? false
+          return (
+            <label
+              key={id}
+              className={cn(
+                "flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors",
+                isChosen ? "border-primary bg-primary/5" : "border-border bg-card hover:border-primary/40",
+              )}
+            >
+              <Checkbox
+                checked={isChosen}
+                onCheckedChange={(on) => {
+                  const next = [...chosen.map((one) => one.id).filter((one) => one !== id), ...(on === true ? [id] : [])]
+                  onChange(next.length ? next : null)
+                }}
+                className="mt-0.5"
+              />
+              <span>
+                <span className="block text-sm font-semibold text-foreground">{label}</span>
+                <span className="mt-0.5 block text-xs text-muted-foreground">{text}</span>
+              </span>
+            </label>
+          )
+        })}
+      </div>
+      {chosen.length > 0 && (
         <div role="status" className="mt-4 rounded-xl border border-border bg-card p-5">
           <p className="flex items-start gap-2 font-semibold text-foreground">
             <CircleAlert className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
@@ -63,14 +76,8 @@ export function UncoveredCases({ options, value, onChange }: UncoveredCasesProps
           </p>
           <p className="mt-2 text-sm text-foreground">
             Nous n&apos;affichons aucun montant, car il pourrait être faux. Pour cette déclaration, utilisez MyMinfin ou
-            demandez l&apos;aide d&apos;un comptable. Vous avez coché par erreur&nbsp;? Décochez la ligne pour continuer.
+            demandez l&apos;aide d&apos;un comptable.
           </p>
-          <Button variant="outline" className="mt-4" asChild>
-            <a href={MYMINFIN_URL} target="_blank" rel="noopener noreferrer">
-              Ouvrir MyMinfin
-              <ExternalLink className="h-4 w-4" aria-hidden />
-            </a>
-          </Button>
         </div>
       )}
     </>
