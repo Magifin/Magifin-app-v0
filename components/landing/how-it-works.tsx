@@ -15,7 +15,7 @@ const STEPS = [
   {
     icon: FileCheck,
     title: "Complétez votre déclaration",
-    text: "Magifin vous montre chaque ligne à recopier dans MyMinfin. C'est la seule étape payante.",
+    text: "Magifin vous montre chaque ligne à recopier dans MyMinfin.",
   },
 ]
 
