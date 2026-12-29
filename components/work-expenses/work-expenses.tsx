@@ -9,7 +9,8 @@ import { ExpensesHelper, type HelperStep } from "@/components/work-expenses/expe
 import { changeAnswers, useExpenses, useTaxSaved } from "@/components/work-expenses/use-expenses"
 import { formatAmount } from "@/lib/amount"
 import { formatMoney } from "@/lib/formatMoney"
-import type { PersonDetails, PersonField } from "@/lib/wizard/person-fields"
+import { cn } from "@/lib/utils"
+import { personField, type PersonDetails, type PersonField } from "@/lib/wizard/person-fields"
 import {
   applyStandard,
   INCOME_OF,
@@ -32,10 +33,12 @@ interface WorkExpensesProps {
   partner: PersonDetails | null
   /** The card around it already has the name */
   isNamed?: boolean
+  /** The box of the income is on the same page: shows there that it is needed first. Otherwise it is asked here. */
+  onAskIncome?: (payer: ExpenseOwner) => void
 }
 
 /** The work expenses of each person: the standard amount counts, unless they add up their own */
-export function WorkExpenses({ field, you, partner, isNamed = false }: WorkExpensesProps) {
+export function WorkExpenses({ field, you, partner, isNamed = false, onAskIncome }: WorkExpensesProps) {
   const everyone: ExpenseOwner[] = partner ? ["you", "partner"] : ["you"]
   const withIncome = everyone.filter((owner) =>
     owner === "you" ? hasIncomeFor(field.id, you, partner) : hasIncomeFor(field.id, partner!, you),
@@ -56,6 +59,7 @@ export function WorkExpenses({ field, you, partner, isNamed = false }: WorkExpen
             owner={owner}
             field={field.id}
             name={partner ? (owner === "you" ? "Vous" : "Partenaire") : null}
+            onAskIncome={onAskIncome}
           />
         ))}
       </div>
@@ -65,14 +69,32 @@ export function WorkExpenses({ field, you, partner, isNamed = false }: WorkExpen
 
 const countOf = (n: number) => `${n} dépense${n > 1 ? "s" : ""}`
 
-function ExpensesOfPerson({ owner, field, name }: { owner: ExpenseOwner; field: ExpenseFieldId; name: string | null }) {
+interface ExpensesOfPersonProps {
+  owner: ExpenseOwner
+  field: ExpenseFieldId
+  name: string | null
+  onAskIncome?: (payer: ExpenseOwner) => void
+}
+
+function ExpensesOfPerson({ owner, field, name, onAskIncome }: ExpensesOfPersonProps) {
   const { answers, details, context, total, compare, standardRule, used = 0 } = useExpenses(owner, field)
   const [step, setStep] = useState<HelperStep | null>(null)
   const [isTyping, setIsTyping] = useState(false)
+  const [asksIncome, setAsksIncome] = useState(false)
 
   const fromCalculation = isCalculated(answers, owner, field)
   const comparison = compare(used)
   const standard = comparison?.standard ?? 0
+  // The pay of a helping partner is with the one who pays it
+  const payer = field === "helperExpenses" ? (owner === "you" ? "partner" : "you") : owner
+  const income = personField(INCOME_OF[field])
+  /** The standard amount is a part of the income: without it there is nothing to compare with */
+  const hasIncome = standard > 0 || (answers[payer][income.id] ?? 0) > 0
+  const open = (next: HelperStep) => {
+    if (hasIncome) return setStep(next)
+    setAsksIncome(true)
+    onAskIncome?.(payer)
+  }
   const isUsed = used > 0 && comparison?.isBetter === true
   const saved = useTaxSaved(answers, owner, field, "answer", isUsed && step === null)
   const chosen = details.chosen.length
@@ -118,7 +140,7 @@ function ExpensesOfPerson({ owner, field, name }: { owner: ExpenseOwner; field: 
       <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
         {fromCalculation ? (
           <>
-            <Button type="button" variant="outline" onClick={() => setStep("amounts")}>
+            <Button type="button" variant="outline" onClick={() => open("amounts")}>
               Modifier
             </Button>
             <button
@@ -130,7 +152,7 @@ function ExpensesOfPerson({ owner, field, name }: { owner: ExpenseOwner; field: 
             </button>
           </>
         ) : (
-          <Button type="button" variant={showOwnTotal ? "outline" : "default"} onClick={() => setStep(isStarted ? "amounts" : "choose")}>
+          <Button type="button" variant={showOwnTotal ? "outline" : "default"} onClick={() => open(isStarted ? "amounts" : "choose")}>
             {isStarted ? (isComplete ? "Modifier mon calcul" : "Continuer mon calcul") : "Calculer mes frais"}
           </Button>
         )}
@@ -162,6 +184,27 @@ function ExpensesOfPerson({ owner, field, name }: { owner: ExpenseOwner; field: 
             <p className="mt-2 text-sm text-muted-foreground">
               {`Avec les frais réels, les ${formatAmount(comparison.repaid)} € de trajets remboursés par votre employeur deviennent imposables.`}
             </p>
+          )}
+        </div>
+      )}
+
+      {asksIncome && (!hasIncome || !onAskIncome) && (
+        <div className="mt-3">
+          <p role={hasIncome ? undefined : "alert"} className={cn("text-sm font-medium", hasIncome ? "text-foreground" : "text-amber-800")}>
+            {onAskIncome
+              ? `Remplissez d'abord « ${income.label} », plus haut. Magifin en a besoin pour comparer.`
+              : `Indiquez d'abord : ${income.label}`}
+          </p>
+          {!onAskIncome && (
+            <div className="mt-2">
+              <AmountInput
+                value={answers[payer][income.id]}
+                onChange={(value) => changeAnswers((all) => ({ ...all, [payer]: { ...all[payer], [income.id]: value } }))}
+                isMissing={!hasIncome}
+                aria-label={`${income.label}${name ? `, ${name}` : ""}`}
+              />
+              {income.help && <p className="mt-1.5 text-xs text-muted-foreground">{income.help}</p>}
+            </div>
           )}
         </div>
       )}
