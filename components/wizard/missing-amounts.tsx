@@ -7,7 +7,7 @@ import { getIncompleteItems } from "@/lib/optimisations"
 import type { WizardAnswers } from "@/lib/wizard-store"
 
 export type Person = "you" | "partner"
-interface MissingAmount {
+export interface MissingAmount {
   id: AmountId
   /** Whose amount it is. Undefined: of anyone in the household. */
   people?: Person[]
@@ -24,6 +24,12 @@ export function MissingAmounts({ answers, isShown, children }: { answers: Wizard
       })
     : []
   return <MissingContext.Provider value={missing}>{children}</MissingContext.Provider>
+}
+
+/** Marks one more amount as missing, because something on this page cannot start without it */
+export function AskedAmount({ amount, children }: { amount: MissingAmount | null; children: ReactNode }) {
+  const missing = useContext(MissingContext)
+  return <MissingContext.Provider value={amount ? [...missing, amount] : missing}>{children}</MissingContext.Provider>
 }
 
 export function useIsMissing() {

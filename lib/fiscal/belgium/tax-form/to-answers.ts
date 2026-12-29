@@ -30,7 +30,13 @@ import type { TaxFormCodes } from "./read-codes"
 
 const FIELDS: { stepId: string; fields: PersonField[] }[] = [
   { stepId: "revenu", fields: SALARY_FIELDS },
-  { stepId: "activity", fields: ACTIVITY_FIELDS },
+  {
+    stepId: "activity",
+    // On the tax form the purchases are already taken off
+    fields: ACTIVITY_FIELDS.map((field) =>
+      field.id === "businessProfit" ? { ...field, label: "Ventes moins achats de marchandises" } : field,
+    ),
+  },
   { stepId: "otherIncome", fields: OTHER_INCOME_GROUPS.flatMap((group) => group.fields) },
   { stepId: "services", fields: [{ ...VOUCHERS_FIELD, label: "Titres-services" }] },
   { stepId: "pension", fields: [{ ...PENSION_FIELD, label: "Épargne pension" }] },

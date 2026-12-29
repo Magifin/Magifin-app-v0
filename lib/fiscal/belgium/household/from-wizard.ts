@@ -96,11 +96,20 @@ function person(details: PersonDetails): PersonInput {
     publicServant,
     directorEmployee,
     directorContributionWithheld,
+    businessProfit,
+    businessPurchases = 0,
+    businessExpenses,
     salary = 0,
     ...same
   } = details
   return {
     ...same,
+    // The tax form asks the sales minus the purchases. More purchases than sales is a loss.
+    businessProfit: businessProfit && Math.max(0, businessProfit - businessPurchases),
+    businessExpenses:
+      businessPurchases > (businessProfit ?? 0)
+        ? (businessExpenses ?? 0) + businessPurchases - (businessProfit ?? 0)
+        : businessExpenses,
     salary,
     commuting: { publicTransport: commutingPublicTransport, other: commutingOther },
     previousAverageRate:
