@@ -89,7 +89,7 @@ export function StepMortgage({
     <div>
       <StepHeading
         hint="En Wallonie, l'avantage fiscal dépend surtout de l'année de votre prêt."
-        title="Avez-vous remboursé un crédit hypothécaire cette année ?"
+        title="Avez-vous remboursé un crédit hypothécaire cette année&nbsp;?"
         text="Ces montants figurent sur l'attestation fiscale annuelle de votre banque."
       />
       <YesNoChoice
@@ -189,7 +189,7 @@ export function StepMortgage({
 
           {borrowers && (
             <div>
-              <p className="mb-2 text-sm font-medium text-foreground">Qui a emprunté ?</p>
+              <p className="mb-2 text-sm font-medium text-foreground">Qui a emprunté&nbsp;?</p>
               <div className="flex flex-wrap gap-2">
                 {BORROWERS.map((option) => {
                   const selected = (borrowers.value ?? "both") === option.value

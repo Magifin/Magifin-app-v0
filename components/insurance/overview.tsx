@@ -19,7 +19,7 @@ const FACTS = [
   },
   {
     title: "Une seule taxe, puis plus rien",
-    text: "8 % à 60 ans, ou après 10 ans si vous commencez à 55 ans ou plus. Vos versements suivants ne sont plus taxés.",
+    text: "8\u00A0% à 60 ans, ou après 10 ans si vous commencez à 55 ans ou plus. Vos versements suivants ne sont plus taxés.",
   },
   {
     title: "Un seul contrat compte par an",
@@ -77,7 +77,7 @@ export const InsuranceNotice = ({ title, text, href, action }: InsuranceNoticePr
 /** From the general rule to the amount of this person */
 export const OwnCalculation = ({ href, action = "Calculer avec mes revenus" }: { href: string; action?: string }) => (
   <InsuranceNotice
-    title="Et avec vos revenus ?"
+    title="Et avec vos revenus&nbsp;?"
     text="Ajoutez votre déclaration pré-remplie ou répondez à quelques questions : Magifin calcule l'impôt en moins pour vous. C'est gratuit."
     href={href}
     action={action}

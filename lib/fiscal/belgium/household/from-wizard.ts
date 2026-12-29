@@ -96,11 +96,20 @@ function person(details: PersonDetails): PersonInput {
     publicServant,
     directorEmployee,
     directorContributionWithheld,
+    businessProfit,
+    businessPurchases = 0,
+    businessExpenses,
     salary = 0,
     ...same
   } = details
   return {
     ...same,
+    // The tax form asks the sales minus the purchases. More purchases than sales is a loss.
+    businessProfit: businessProfit && Math.max(0, businessProfit - businessPurchases),
+    businessExpenses:
+      businessPurchases > (businessProfit ?? 0)
+        ? (businessExpenses ?? 0) + businessPurchases - (businessProfit ?? 0)
+        : businessExpenses,
     salary,
     commuting: { publicTransport: commutingPublicTransport, other: commutingOther },
     previousAverageRate:
@@ -179,6 +188,35 @@ function addHomeLoan(answers: WizardAnswers, people: PersonInput[]): void {
   }
 }
 
+/** Everyone on the declaration for the tax engine, without the home loan */
+export function toPeople(answers: WizardAnswers): PersonInput[] {
+  const vouchers = answers.serviceVouchers === "Oui"
+  const pensionSavings = answers.pensionSaving === "Oui"
+  const property = answers.hasOtherProperty === "Oui"
+  // Amounts can stay in the answers after the person goes back and answers "Non"
+  const onlyWhatApplies = (details: PersonDetails): PersonDetails => ({
+    ...details,
+    serviceVouchers: vouchers ? details.serviceVouchers : undefined,
+    pensionSavings: pensionSavings ? details.pensionSavings : undefined,
+    otherCadastralIncome: property ? details.otherCadastralIncome : undefined,
+    businessCadastralIncome: property ? details.businessCadastralIncome : undefined,
+    businessRent: property ? details.businessRent : undefined,
+  })
+  const people = detailsOf(answers).map((d) => person(onlyWhatApplies(d)))
+  // The helping partner receives what the other one pays
+  if (people.length === 2) {
+    people[0].helperPay = people[1].helperPaid
+    people[1].helperPay = people[0].helperPaid
+    // Cadres XX and XXII: the start and the status of the activity also count for the one who helps
+    const [first, second] = people.map(({ starter, secondaryActivity }) => ({ starter, secondaryActivity }))
+    if (people[0].helperPay) Object.assign(people[0], second)
+    if (people[1].helperPay) Object.assign(people[1], first)
+  } else {
+    people[0].helperPaid = undefined
+  }
+  return people
+}
+
 /** The household for the tax engine, from the answers of the wizard */
 export function mapWizardAnswers(answers: WizardAnswers): WizardMapping {
   const incomplete = (stepId: string, message: string): WizardMapping => ({
@@ -207,38 +245,13 @@ export function mapWizardAnswers(answers: WizardAnswers): WizardMapping {
   if (!answers.householdSituation) return incomplete("situation", "Indiquez votre situation familiale.")
 
   const couple = isCouple(answers)
-  const vouchers = answers.serviceVouchers === "Oui"
-  const pensionSavings = answers.pensionSaving === "Oui"
-  const property = answers.hasOtherProperty === "Oui"
-  // Amounts can stay in the answers after the person goes back and answers "Non"
-  const onlyWhatApplies = (details: PersonDetails): PersonDetails => ({
-    ...details,
-    serviceVouchers: vouchers ? details.serviceVouchers : undefined,
-    pensionSavings: pensionSavings ? details.pensionSavings : undefined,
-    otherCadastralIncome: property ? details.otherCadastralIncome : undefined,
-    businessCadastralIncome: property ? details.businessCadastralIncome : undefined,
-    businessRent: property ? details.businessRent : undefined,
-  })
-
   if (!hasIncome(answers) && !answers.noIncome) {
     const stepId = hasActivity(answers) ? "activity" : answers.status === "Retraite" ? "otherIncome" : "revenu"
     return incomplete(stepId, "Indiquez vos revenus, ou confirmez que vous n'en avez pas eu.")
   }
 
-  const people = detailsOf(answers).map((d) => person(onlyWhatApplies(d)))
+  const people = toPeople(answers)
   addHomeLoan(answers, people)
-  // The helping partner receives what the other one pays
-  if (people.length === 2) {
-    people[0].helperPay = people[1].helperPaid
-    people[1].helperPay = people[0].helperPaid
-    // Cadres XX and XXII: the start and the status of the activity also count for the one who helps
-    const [first, second] = people.map(({ starter, secondaryActivity }) => ({ starter, secondaryActivity }))
-    if (people[0].helperPay) Object.assign(people[0], second)
-    if (people[1].helperPay) Object.assign(people[1], first)
-  } else {
-    people[0].helperPaid = undefined
-  }
-
   return {
     status: "ready",
     approximate: usesBracket(answers),

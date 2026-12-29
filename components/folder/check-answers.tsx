@@ -285,7 +285,7 @@ export function CheckAnswers({
                   Il reste 1 question
                 </p>
                 <p className="mt-1 font-medium text-foreground">
-                  Avez-vous un compte ou une assurance-vie à l&apos;étranger ?
+                  Avez-vous un compte ou une assurance-vie à l&apos;étranger&nbsp;?
                 </p>
                 <p className="mt-1 text-sm text-muted-foreground">
                   Par exemple dans une banque en ligne étrangère. Comptez aussi{" "}

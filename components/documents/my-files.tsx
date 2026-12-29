@@ -155,7 +155,7 @@ function DeleteDialog({ document, onDelete, onClose }: DeleteDialogProps) {
     <Dialog open onOpenChange={(open) => !open && !isDeleting && onClose()}>
       <DialogContent role="alertdialog">
         <DialogHeader>
-          <DialogTitle>Supprimer ce document ?</DialogTitle>
+          <DialogTitle>Supprimer ce document&nbsp;?</DialogTitle>
           <DialogDescription className="break-words">
             « {document.name} » sera supprimé définitivement de Magifin. Gardez une copie si l&apos;administration peut
             encore le demander.

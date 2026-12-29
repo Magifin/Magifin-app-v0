@@ -1,11 +1,13 @@
 "use client"
 
-import { useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Briefcase } from "lucide-react"
 import { Checkbox } from "@/components/ui/checkbox"
+import { Fold } from "@/components/ui/fold"
+import { InfoTip } from "@/components/wizard/info-tip"
+import { AskedAmount, type MissingAmount } from "@/components/wizard/missing-amounts"
 import { OptionalAmounts } from "@/components/wizard/optional-amounts"
 import { PersonAmount, type PeopleProps } from "@/components/wizard/person-amounts"
-import { PersonChoice } from "@/components/wizard/person-choice"
 import { StepHeading } from "@/components/wizard/step-heading"
 import {
   ACTIVITY_CHOICES,
@@ -13,10 +15,15 @@ import {
   ADVANCE_FIELDS,
   RARE_ACTIVITY_FIELDS,
   type ActivityKind,
+  type PersonDetails,
+  type PersonField,
   type PersonFieldId,
 } from "@/lib/wizard/person-fields"
+import { WorkExpenses } from "@/components/work-expenses/work-expenses"
 import { YesNoChoice } from "@/components/wizard/yes-no-choice"
+import { formatMoney } from "@/lib/formatMoney"
 import { cn } from "@/lib/utils"
+import { INCOME_OF, isExpenseField } from "@/lib/wizard/work-expenses"
 import type { YesNo } from "@/lib/wizard-store"
 
 interface StepActivityProps extends PeopleProps {
@@ -34,6 +41,26 @@ export function StepActivity({ document, taxYear, onClear, salary, ...people }: 
   const isOpen = ({ id, fields }: ActivityKind) =>
     opened.includes(id) || fields.some((f) => people.you[f.id] !== undefined || people.partner?.[f.id] !== undefined)
 
+  const year = taxYear ? ` en ${taxYear - 1}` : ""
+  const isFilled = ({ id }: PersonField) => (people.you[id] ?? people.partner?.[id]) !== undefined
+  const [isAdvancesOpen, setIsAdvancesOpen] = useState(false)
+  const hasAdvances = isAdvancesOpen || ADVANCE_FIELDS.some(isFilled)
+  // Only when the page opens: it should not close while someone unticks a line
+  const [startsWithRare] = useState(() => RARE_ACTIVITY_FIELDS.some(isFilled))
+  const toggleAdvances = (open: boolean) => {
+    setIsAdvancesOpen(open)
+    if (!open) onClear(ADVANCE_FIELDS.map(({ id }) => id))
+  }
+
+  /** The income that the calculation of the expenses needs first */
+  const [asked, setAsked] = useState<{ id: PersonFieldId; person: "you" | "partner" } | null>(null)
+  const isAnswered = asked !== null && ((people[asked.person]?.[asked.id] ?? 0) > 0)
+  const askedAmount: MissingAmount | null = asked && !isAnswered ? { id: asked.id, people: [asked.person] } : null
+  const boxes = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (asked) boxes.current?.querySelector<HTMLInputElement>(`[data-field="${asked.id}"] input[data-missing]`)?.focus()
+  }, [asked])
+
   const toggle = (kind: ActivityKind, open: boolean) => {
     setOpened(open ? [...opened, kind.id] : opened.filter((id) => id !== kind.id))
   }
@@ -41,83 +68,176 @@ export function StepActivity({ document, taxYear, onClear, salary, ...people }: 
   return (
     <div>
       <StepHeading
-        hintTitle="Où trouver ces montants ?"
+        hintTitle="Où trouver ces montants&nbsp;?"
         hint="Prenez votre comptabilité de l'année, ou la fiche 281.20 de votre société."
         title="Votre activité d'indépendant"
         text="Cochez ce qui vous concerne, puis indiquez les montants de l'année, hors TVA."
         document={document}
       />
 
-      <div className="mt-8 space-y-3">
-        {kinds.map((kind) => {
-          const open = isOpen(kind)
-          return (
-            <div
-              key={kind.id}
-              className={cn("rounded-xl border p-4", open ? "border-primary bg-primary/5" : "border-border bg-card")}
-            >
-              <label className="flex cursor-pointer items-start gap-3">
-                <Checkbox
-                  checked={open}
-                  onCheckedChange={(on) => {
-                    toggle(kind, on === true)
-                    if (on !== true) onClear(kind.fields.map((field) => field.id))
-                  }}
-                  className="mt-0.5"
-                />
-                <span>
-                  <span className="block text-sm font-semibold text-foreground">{kind.title}</span>
-                  <span className="mt-0.5 block text-xs text-muted-foreground">{kind.text}</span>
-                </span>
-              </label>
-              {open && (
-                <div className="mt-5 space-y-6 pl-7">
-                  {kind.fields.map((field) => (
-                    <PersonAmount key={field.id} field={field} {...people} />
-                  ))}
-                </div>
-              )}
-            </div>
-          )
-        })}
-      </div>
-
-      <div className="mt-10 space-y-3">
-        <h3 className="text-sm font-semibold text-foreground">Votre situation d&apos;indépendant</h3>
-        {ACTIVITY_CHOICES.map((field) => (
-          <PersonChoice key={field.id} field={field} {...people} />
-        ))}
-      </div>
-
-      <div className="mt-10">
-        <h3 className="text-sm font-semibold text-foreground">Versements anticipés{taxYear ? ` en ${taxYear - 1}` : ""}</h3>
-        <p className="mb-5 mt-1 text-xs text-muted-foreground">
-          Les acomptes d&apos;impôt payés vous-même au SPF Finances. Laissez vide si vous n&apos;en avez pas fait. Ne
-          comptez ni la TVA, ni vos cotisations sociales.
-        </p>
-        <div className="space-y-6">
-          {ADVANCE_FIELDS.map((field) => (
-            <PersonAmount key={field.id} field={field} {...people} />
-          ))}
+      <ActivitySection title="Votre type d'activité" isFirst>
+        <div ref={boxes} className="space-y-3">
+          {kinds.map((kind) => {
+            const open = isOpen(kind)
+            return (
+              <div
+                key={kind.id}
+                className={cn("rounded-xl border p-4", open ? "border-primary bg-primary/5" : "border-border bg-card")}
+              >
+                <label className="flex cursor-pointer items-start gap-3">
+                  <Checkbox
+                    checked={open}
+                    onCheckedChange={(on) => {
+                      toggle(kind, on === true)
+                      if (on !== true) onClear(kind.fields.map((field) => field.id))
+                    }}
+                    className="mt-0.5"
+                  />
+                  <span>
+                    <span className="block text-sm font-semibold text-foreground">{kind.title}</span>
+                    <span className="mt-0.5 block text-xs text-muted-foreground">{kind.text}</span>
+                  </span>
+                </label>
+                {open && (
+                  <div className="mt-5 space-y-6 pl-7">
+                    <AskedAmount amount={askedAmount}>
+                      {kind.fields.map(({ id, ...field }) =>
+                        isExpenseField(id) ? (
+                          <WorkExpenses
+                            key={id}
+                            field={{ ...field, id }}
+                            {...people}
+                            onAskIncome={(person) => setAsked({ id: INCOME_OF[id], person })}
+                          />
+                        ) : (
+                          <div key={id} data-field={id}>
+                            <PersonAmount field={{ ...field, id }} {...people} />
+                            {id === "businessPurchases" && <SalesMinusPurchases {...people} />}
+                          </div>
+                        ),
+                      )}
+                    </AskedAmount>
+                  </div>
+                )}
+              </div>
+            )
+          })}
         </div>
-      </div>
-
-      <div className="mt-10">
-        <OptionalAmounts groups={[{ title: "Plus rare", fields: RARE_ACTIVITY_FIELDS }]} {...people} />
-      </div>
+      </ActivitySection>
 
       {salary && (
-        <div className="mt-10 border-t border-border pt-8">
-          <h3 className="font-[family-name:var(--font-heading)] text-lg font-bold text-foreground">
-            {people.partner ? "Avez-vous, vous ou votre partenaire," : "Avez-vous"} aussi reçu un salaire, une pension ou une
-            allocation{taxYear ? ` en ${taxYear - 1}` : ""} ?
-          </h3>
+        <ActivitySection
+          title={`${people.partner ? "Avez-vous, vous ou votre partenaire," : "Avez-vous"} aussi reçu un salaire, une pension, du chômage ou des indemnités de mutuelle${year}\u00A0?`}
+        >
           <YesNoChoice
             {...salary}
             icon={Briefcase}
             yes="Les montants sont demandés à la page suivante"
             no="Uniquement des revenus d'indépendant"
           />
+        </ActivitySection>
+      )}
+
+      <ActivitySection title="Votre situation d'indépendant" text="Cochez ce qui vous concerne.">
+        <div className="divide-y divide-border/60 rounded-xl border border-border bg-card">
+          {ACTIVITY_CHOICES.map((field) => (
+            <PersonTicks key={field.id} field={field} {...people} />
+          ))}
+          <div className="p-4">
+            <div className="flex items-center gap-2">
+              <label className="flex flex-1 cursor-pointer items-center gap-3">
+                <Checkbox checked={hasAdvances} onCheckedChange={(on) => toggleAdvances(on === true)} />
+                <span className="flex-1 text-sm text-foreground">Versements anticipés{year}</span>
+              </label>
+              <InfoTip
+                term="Versements anticipés"
+                text="Les acomptes d'impôt que vous avez payés vous-même au SPF Finances pendant l'année. Ne comptez ni la TVA, ni vos cotisations sociales."
+              />
+            </div>
+            {hasAdvances && (
+              <div className="mt-4 grid gap-x-6 gap-y-5 pl-7 sm:grid-cols-2">
+                {ADVANCE_FIELDS.map((field) => (
+                  <PersonAmount key={field.id} field={field} {...people} />
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+        <Fold title="Cas plus rares" defaultOpen={startsWithRare} className="mt-4">
+          <OptionalAmounts groups={[{ title: "", fields: RARE_ACTIVITY_FIELDS }]} {...people} />
+        </Fold>
+      </ActivitySection>
+    </div>
+  )
+}
+
+/** The amount that counts, once there is something to subtract */
+function SalesMinusPurchases({ you, partner }: PeopleProps) {
+  const lines = [
+    { name: partner ? "Vous : ventes" : "Ventes", details: you },
+    ...(partner ? [{ name: "Partenaire : ventes", details: partner }] : []),
+  ].filter(({ details }) => (details.businessPurchases ?? 0) > 0 && (details.businessProfit ?? 0) > 0)
+  return lines.map(({ name, details }) => (
+    <p key={name} aria-live="polite" className="mt-3 text-sm text-foreground">
+      {name} moins achats :{" "}
+      <strong>{formatMoney((details.businessProfit ?? 0) - (details.businessPurchases ?? 0))}</strong>
+    </p>
+  ))
+}
+
+/** One part of this long page. All parts look the same, with a line between them. */
+function ActivitySection({
+  title,
+  text,
+  isFirst = false,
+  children,
+}: {
+  title: string
+  text?: string
+  isFirst?: boolean
+  children: ReactNode
+}) {
+  return (
+    <section className={isFirst ? "mt-8" : "mt-10 border-t border-border pt-8"}>
+      <h2 className="font-[family-name:var(--font-heading)] text-lg font-bold text-balance text-foreground">{title}</h2>
+      {text && <p className="mt-1 text-sm text-muted-foreground">{text}</p>}
+      <div className="mt-4">{children}</div>
+    </section>
+  )
+}
+
+/** A line to tick, in the same style as the amounts below it. A couple ticks it for each person. */
+function PersonTicks({ field, ...people }: PeopleProps & { field: PersonField }) {
+  const tick = (details: PersonDetails, onChange: PeopleProps["onYouChange"], name: string) => (
+    <Checkbox
+      checked={Boolean(details[field.id])}
+      onCheckedChange={(on) => onChange(field.id, on === true ? 1 : undefined)}
+      aria-label={`${field.label}, ${name}`}
+    />
+  )
+  return (
+    <div className="p-4">
+      <div className="flex items-center gap-2">
+        {people.partner ? (
+          <p className="flex-1 text-sm text-foreground">{field.label}</p>
+        ) : (
+          <label className="flex flex-1 cursor-pointer items-center gap-3">
+            {tick(people.you, people.onYouChange, "Vous")}
+            <span className="flex-1 text-sm text-foreground">{field.label}</span>
+          </label>
+        )}
+        {field.info && <InfoTip term={field.label} text={field.info} />}
+      </div>
+      {people.partner && (
+        <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
+          <label className="flex cursor-pointer items-center gap-2 text-sm text-foreground">
+            {tick(people.you, people.onYouChange, "Vous")}
+            Vous
+          </label>
+          <label className="flex cursor-pointer items-center gap-2 text-sm text-foreground">
+            {tick(people.partner, people.onPartnerChange, "Partenaire")}
+            Partenaire
+          </label>
         </div>
       )}
     </div>

@@ -1,4 +1,5 @@
 import type { PersonDetails, PersonFieldId } from "@/lib/wizard/person-fields"
+import type { AllExpenseDetails } from "@/lib/wizard/work-expenses"
 
 // The answers and the order of the questions. No browser code here: the server uses it too.
 
@@ -121,6 +122,8 @@ export interface WizardAnswers {
   readCertificates: string[]
   /** Salary that Magifin estimated from a payslip of one month. Only counts while the salary is still this amount. */
   salaryEstimates: { you?: number; partner?: number }
+  /** How the actual work expenses of each person were added up. The total itself is with the person. */
+  expenseDetails: AllExpenseDetails
   /** Files in the user's documents, by what they are: the tax return, the income or saving of a certificate, or another paper */
   keptDocuments: Partial<Record<"taxReturn" | PersonFieldId | PaperId, string[]>>
 }
@@ -307,6 +310,7 @@ export const defaultAnswers: WizardAnswers = {
   documentSteps: [],
   readCertificates: [],
   salaryEstimates: {},
+  expenseDetails: {},
   keptDocuments: {},
 }
 

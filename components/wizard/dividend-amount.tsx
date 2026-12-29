@@ -19,7 +19,7 @@ export function DividendAmount(people: PeopleProps) {
   return (
     <div>
       <p id="dividend-choice" className="text-sm font-semibold text-foreground">
-        Quel montant connaissez-vous ?
+        Quel montant connaissez-vous&nbsp;?
       </p>
       <div role="group" aria-labelledby="dividend-choice" className="mt-2 flex flex-wrap gap-2">
         {CHOICES.map((choice) => (

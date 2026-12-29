@@ -36,7 +36,7 @@ export function StepHousing({ value, onChange }: StepHousingProps) {
     <div>
       <StepHeading
         hint="Votre situation de logement peut ouvrir des droits fiscaux importants, surtout si vous êtes propriétaire."
-        title="Quelle est votre situation de logement ?"
+        title="Quelle est votre situation de logement&nbsp;?"
         text="Le logement où vous habitez."
       />
       <ChoiceCards options={housingOptions} value={value} onChange={onChange} />
