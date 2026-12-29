@@ -1,6 +1,6 @@
 import { hasIncome } from "@/lib/fiscal/belgium/household/from-wizard"
 import { getAvailableSteps, type WizardAnswers } from "@/lib/wizard/answers"
-import { isOptional, isStepAnswered } from "@/lib/wizard/open-questions"
+import { isFilledIn, isOptional, isStepAnswered } from "@/lib/wizard/open-questions"
 import { firstPerson } from "@/lib/wizard/people"
 
 /*
@@ -30,7 +30,12 @@ function answeredSteps(answers: WizardAnswers, completedStepIds: string[]): stri
   const opened = [...completedStepIds, ...answers.importedSteps]
   return getAvailableSteps(answers)
     .map(({ id }) => id)
-    .filter((id) => !PLACE_STEPS.includes(id) && (isOptional(id) ? opened.includes(id) : isStepAnswered(id, answers)))
+    .filter(
+      (id) =>
+        !PLACE_STEPS.includes(id) &&
+        // An amount counts by itself: a document can fill one in on a question that nobody opened yet
+        (isFilledIn(id, answers) || (isOptional(id) ? opened.includes(id) : isStepAnswered(id, answers))),
+    )
 }
 
 /** The income year of the amounts, or null without any. After a change of year they are still the earlier ones. */

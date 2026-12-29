@@ -1,6 +1,8 @@
+import { STEP_FIELDS } from "@/lib/answer-edit"
 import { hasIncome } from "@/lib/fiscal/belgium/household/from-wizard"
 import { getIncompleteItems } from "@/lib/optimisations"
 import { getAvailableSteps, isCouple, receivedDividends, type WizardAnswers, type WizardStep } from "@/lib/wizard/answers"
+import { firstPerson } from "@/lib/wizard/people"
 import { needsDirectorStatus } from "@/lib/wizard/person-fields"
 
 /** There is no result without these, when the question applies */
@@ -61,6 +63,15 @@ export function isStepAnswered(stepId: string, answers: WizardAnswers): boolean 
     default:
       return isOptional(stepId)
   }
+}
+
+/** Something is filled in on this question, also when another part of it has no answer yet */
+export function isFilledIn(stepId: string, answers: WizardAnswers): boolean {
+  const people = [firstPerson(answers), ...(isCouple(answers) ? [answers.partner] : [])]
+  return (
+    (STEP_FIELDS[stepId] ?? []).some(({ id }) => people.some((details) => details[id] !== undefined)) ||
+    (stepId === "expenses" && answers.donations > 0)
+  )
 }
 
 /** The question to open for someone who wants to go on: the first one without an answer */

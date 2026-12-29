@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import { mapWizardAnswers } from "@/lib/fiscal/belgium/household/from-wizard"
 import { withDefaultAnswers } from "@/lib/wizard/answers"
 import { confirmImport, reviewLines, type ImportedAnswers } from "@/lib/wizard/import"
+import { isFilledIn } from "@/lib/wizard/open-questions"
 import { countBeforeResult } from "@/lib/wizard/pages"
 import { readAnswers } from "@/lib/wizard/read-answers"
 import { amountsYear, keepForYear, markChecked } from "@/lib/wizard/year-change"
@@ -44,6 +45,15 @@ describe("another declaration year", () => {
     const all = markChecked(main, ["otherIncome", "services", "pension", "expenses"])
     expect(all.earlierAnswers).toBeNull()
     expect(mapWizardAnswers(all).status).toBe("ready")
+  })
+
+  it("also checks an amount on a question that nobody opened, like one that a document filled in", () => {
+    const imported = { ...answers, hasDividends: null, you: { ...answers.you, commutingOther: 650 }, donations: 100 }
+    const kept = keepForYear(imported, ["status", "situation", "revenu"], 2026)
+    expect(kept.earlierAnswers?.stepIds).toEqual(expect.arrayContaining(["otherIncome", "expenses"]))
+    expect(kept.earlierAnswers?.stepIds).not.toContain("children")
+    expect(isFilledIn("otherIncome", kept)).toBe(true)
+    expect(isFilledIn("otherIncome", { ...kept, you: answers.you })).toBe(false)
   })
 
   it("knows that untouched amounts still are the ones of the first year", () => {

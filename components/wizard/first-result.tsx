@@ -52,7 +52,7 @@ export function FirstResult({ answers, estimate, pages, onOpen, onBack, onNext, 
             <p
               className={cn(
                 "mt-1 font-[family-name:var(--font-heading)] text-4xl font-extrabold tracking-tight sm:text-5xl",
-                isToPay ? "text-foreground" : "text-amount",
+                isToPay ? "text-amount-due" : "text-amount",
               )}
             >
               {amount}
