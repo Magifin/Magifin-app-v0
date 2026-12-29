@@ -114,7 +114,7 @@ describe("what each access level receives", () => {
       expect(paid).toBe(perPerson)
       expect(taxWith(0) - taxWith(perPerson)).toBeCloseTo(gain, 6)
     }
-    expect(pensionExample!.options.at(-1)!.perPerson).toBe(rule("pension_low_max"))
+    expect(pensionExample!.options.at(-1)!.perPerson).toBe(rule("pension_high_max"))
   })
 
   it("starts from zero every year, also for someone whose older declaration was at the maximum", () => {
@@ -132,7 +132,9 @@ describe("what each access level receives", () => {
       answerFor("visitor", { taxYear, pensionSaving: "Oui", pensionSavingAmount: 1020 }).report.pensionExample!
     expect(paid(2025).before).toEqual({ paidIn: 2024, perPerson: 1020, isMax: true })
     expect(paid(2026).before).toEqual({ paidIn: 2025, perPerson: 1020, isMax: false })
-    expect(paid(2025).options.at(-1)!.perPerson).toBe(1050)
+    expect(paid(2025).options.at(-1)!.perPerson).toBe(1350)
+    // The limits of the year of the payments, not of the declaration
+    expect(paid(2025).limits).toEqual({ low: 1050, lowRate: 0.3, high: 1350, highRate: 0.25 })
   })
 
   it("gives the exact gain for any amount, also when the tax runs out", () => {
@@ -146,7 +148,7 @@ describe("what each access level receives", () => {
     expect(pensionExample!.options.length).toBeGreaterThan(2)
     // It would be bad advice to propose the maximum here
     expect(suggestedPension(pensionExample!)).toBeLessThan(700)
-    for (const amount of [100, 228, 437, 600, 911, 1050]) {
+    for (const amount of [100, 228, 437, 600, 911, 1050, 1051, 1200, 1350]) {
       expect(pensionAt(pensionExample!, amount).gain).toBeCloseTo(taxWith(0) - taxWith(amount), 0)
     }
   })

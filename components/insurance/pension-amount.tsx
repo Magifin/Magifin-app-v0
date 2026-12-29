@@ -6,7 +6,7 @@ import { InfoTip } from "@/components/wizard/info-tip"
 import { formatAmount, parseAmount } from "@/lib/amount"
 import type { PensionExample } from "@/lib/fiscal/belgium/report-types"
 import { formatMoney } from "@/lib/formatMoney"
-import { PENSION_HIGH, PENSION_MAX_BEFORE, PENSION_RATE, PENSION_STEP, pensionRange } from "@/lib/pension-rule"
+import { aboveFirstMax, PENSION_MAX_BEFORE, PENSION_STEP, pensionRange, usefulPensionMax } from "@/lib/pension-rule"
 import { cn } from "@/lib/utils"
 
 interface PensionAmountProps {
@@ -17,10 +17,15 @@ interface PensionAmountProps {
   className?: string
 }
 
+const percent = (rate: number) => `${Math.round(rate * 100)}\u00A0%`
+
 /** Everyone chooses the amount: with the slider, or by typing it */
 export function PensionAmount({ example, value, onChange, className }: PensionAmountProps) {
   const { payBefore, isTopUp, people } = example
+  const { low, lowRate, high, highRate } = example.limits
   const { min, max } = pensionRange(example)
+  // Someone with little tax reaches the limit before: the card says that already
+  const above = usefulPensionMax(example) < low ? null : aboveFirstMax(example, value)
   const id = useId()
   const [text, setText] = useState(() => formatAmount(value))
   // The slider moves the text, but not while a number is half typed
@@ -71,24 +76,57 @@ export function PensionAmount({ example, value, onChange, className }: PensionAm
         aria-valuetext={formatMoney(value)}
         className="mt-2 block h-6 w-full cursor-pointer accent-primary"
       />
-      <div id={`${id}-range`} className="flex items-center justify-between text-sm text-muted-foreground">
+      <div className="relative h-5 text-sm text-muted-foreground">
         <span className={cn(isOutside && typed < min && "font-semibold text-amber-800")}>Dès {formatMoney(min)}</span>
-        <span className="flex items-center">
-          <span className={cn(isOutside && typed > max && "font-semibold text-amber-800")}>
-            Maximum {formatMoney(max)}
-            {people > 1 && " chacun"} en {payBefore}
-          </span>
-          <InfoTip
-            term="Maximum par an"
-            text={`Vous choisissez librement le montant. Jusqu'à ${formatMoney(max)} par personne et par an, l'État rend ${PENSION_RATE * 100}\u00A0%.`}
-            points={[
-              `Ce maximum peut changer chaque année. En ${PENSION_MAX_BEFORE.year}, il était de ${formatMoney(PENSION_MAX_BEFORE.max)}.`,
-              `La loi permet aussi de verser jusqu'à ${formatMoney(PENSION_HIGH.max)}, mais à ${PENSION_HIGH.rate * 100}\u00A0% sur tout. C'est plus intéressant seulement au-dessus de ${formatMoney((max * PENSION_RATE) / PENSION_HIGH.rate)}.`,
-              "Chaque assureur fixe son propre minimum. Maron vous le confirme.",
-            ]}
-          />
+        {low > min && low < max && (
+          <button
+            type="button"
+            onClick={() => keep(low)}
+            // The thumb of the slider is 16 pixels wide and stays inside the track
+            style={{ left: `calc(8px + (100% - 16px) * ${(low - min) / (max - min)})` }}
+            className="absolute top-0 -translate-x-1/2 cursor-pointer whitespace-nowrap underline-offset-4 before:absolute before:-top-1.5 before:left-1/2 before:h-1.5 before:w-px before:bg-muted-foreground hover:underline"
+          >
+            {formatMoney(low)}
+          </button>
+        )}
+        <span className={cn("absolute top-0 right-0", isOutside && typed > max && "font-semibold text-amber-800")}>
+          {formatMoney(max)}
         </span>
       </div>
+      <div id={`${id}-range`} className="mt-2 flex items-center text-sm text-muted-foreground">
+        <span>
+          En {payBefore}
+          {people > 1 && ", par personne"}&nbsp;: {percent(lowRate)} rendus jusqu&apos;à {formatMoney(low)}, ou{" "}
+          {percent(highRate)} jusqu&apos;à {formatMoney(high)}.
+        </span>
+        <InfoTip
+          term={`Les deux maximums de ${payBefore}`}
+          text="Vous choisissez librement le montant. L'État vous rend une partie de ce que vous versez."
+          points={[
+            `Jusqu'à ${formatMoney(low)}, il rend ${percent(lowRate)}.`,
+            `Au-dessus, il rend ${percent(highRate)} sur tout le montant, jusqu'à ${formatMoney(high)}. Vous gagnez donc plus seulement à partir de ${formatMoney((low * lowRate) / highRate)}.`,
+            `Pour dépasser ${formatMoney(low)}, vous devez le demander clairement à la banque ou à l'assureur, chaque année.`,
+            `Ces maximums peuvent changer chaque année. En ${PENSION_MAX_BEFORE.year}, le premier était de ${formatMoney(PENSION_MAX_BEFORE.max)}.`,
+            "Chaque assureur fixe son propre minimum. Maron vous le confirme.",
+          ]}
+        />
+      </div>
+      {above && (
+        <p role="status" className="mt-2 text-sm font-medium text-card-foreground">
+          {above.extraGain >= 1
+            ? `Comparé à ${formatMoney(low)}, vous versez ${formatMoney(above.extraPaid)} de plus, et votre impôt baisse de ${formatMoney(above.extraGain)} de plus.`
+            : `Avec ${formatMoney(low)}, vous versez moins et votre impôt baisse au moins autant.`}
+          {above.extraGain < 1 && (
+            <button
+              type="button"
+              onClick={() => keep(low)}
+              className="ml-2 cursor-pointer font-semibold text-primary underline underline-offset-4"
+            >
+              Choisir {formatMoney(low)}
+            </button>
+          )}
+        </p>
+      )}
     </div>
   )
 }

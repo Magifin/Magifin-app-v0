@@ -47,6 +47,8 @@ export interface PensionExample {
   } | null
   /** The incomes of this year are used, as long as those of the year that counts are not known. Null for the general rule. */
   incomeYear: number | null
+  /** The two rules of this year, for each person: up to `low` at `lowRate`, or up to `high` at `highRate` on everything */
+  limits: { low: number; lowRate: number; high: number; highRate: number }
   options: {
     perPerson: number
     /** For the whole household, on top of what is already paid this year */
