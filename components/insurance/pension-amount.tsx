@@ -114,7 +114,7 @@ export function PensionAmount({ example, value, onChange, className }: PensionAm
       {above && (
         <p role="status" className="mt-2 text-sm font-medium text-card-foreground">
           {above.extraGain >= 1
-            ? `Comparé à ${formatMoney(low)}, vous versez ${formatMoney(above.extraPaid)} de plus, et votre impôt baisse de ${formatMoney(above.extraGain)} de plus.`
+            ? `Comparé à ${formatMoney(low)}, vous versez ${formatMoney(above.extraPaid)} de plus, et votre impôt baisse de ${formatMoney(above.shownGain)} de plus.`
             : `Avec ${formatMoney(low)}, vous versez moins et votre impôt baisse au moins autant.`}
           {above.extraGain < 1 && (
             <button

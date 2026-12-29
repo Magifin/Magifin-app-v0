@@ -41,6 +41,12 @@ describe("the general rule of pension savings", () => {
     expect(aboveFirstMax(example, 1100)).toMatchObject({ extraPaid: 50, extraGain: -40 })
     expect(aboveFirstMax(example, 1260)!.extraGain).toBeCloseTo(0, 6)
     expect(aboveFirstMax(example, 1350)).toMatchObject({ extraPaid: 300, extraGain: 22.5 })
+    // 364,50 and 340,20 are shown as 365 and 340, so the page says 25
+    const points = [
+      { perPerson: 1050, paid: 1050, gain: 340.2 },
+      { perPerson: 1350, paid: 1350, gain: 364.5 },
+    ]
+    expect(aboveFirstMax({ ...example, options: points }, 1350)!.shownGain).toBe(25)
     // The best rate stays the suggestion
     expect(suggestedPension(example)).toBe(1050)
   })
