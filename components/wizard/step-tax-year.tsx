@@ -1,15 +1,35 @@
 "use client"
 
+import { useState } from "react"
 import { ChoicePills } from "@/components/wizard/choice-cards"
 import { StepHeading } from "@/components/wizard/step-heading"
+import { YearChangeDialog } from "@/components/wizard/year-change-dialog"
 import { getAvailableTaxYears } from "@/lib/fiscal/tax-year"
+import { wizardStore, type WizardAnswers } from "@/lib/wizard-store"
+import { amountsYear } from "@/lib/wizard/year-change"
 
 interface StepTaxYearProps {
-  value: number | null
-  onChange: (value: number) => void
+  answers: WizardAnswers
+  completedStepIds: string[]
+  isSaved: boolean
 }
 
-export function StepTaxYear({ value, onChange }: StepTaxYearProps) {
+export function StepTaxYear({ answers, completedStepIds, isSaved }: StepTaxYearProps) {
+  /** The year that was clicked, while the person decides what happens to the amounts */
+  const [asked, setAsked] = useState<number | null>(null)
+  const { taxYear } = answers
+  const incomeYear = amountsYear(answers, completedStepIds)
+
+  const choose = (year: number) => {
+    if (year === taxYear) return
+    if (incomeYear !== null && incomeYear !== year - 1) setAsked(year)
+    else wizardStore.changeYear(year, true)
+  }
+  const change = (keep: boolean) => {
+    if (asked) wizardStore.changeYear(asked, keep)
+    setAsked(null)
+  }
+
   return (
     <div>
       <StepHeading
@@ -22,9 +42,20 @@ export function StepTaxYear({ value, onChange }: StepTaxYearProps) {
           label: `Déclaration ${year}`,
           description: `Revenus de ${year - 1}`,
         }))}
-        value={value}
-        onChange={onChange}
+        value={taxYear}
+        onChange={choose}
       />
+      {asked && taxYear && incomeYear && (
+        <YearChangeDialog
+          from={taxYear}
+          to={asked}
+          incomeYear={incomeYear}
+          isSaved={isSaved}
+          onKeep={() => change(true)}
+          onEmpty={() => change(false)}
+          onCancel={() => setAsked(null)}
+        />
+      )}
     </div>
   )
 }

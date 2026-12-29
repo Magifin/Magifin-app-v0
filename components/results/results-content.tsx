@@ -73,7 +73,8 @@ function Header({ isVisitor, editUrl }: { isVisitor: boolean; editUrl: string })
 function Unfinished({ mapping }: { mapping: Exclude<WizardMapping, { status: "ready" }> }) {
   const { state, setAnswer } = useWizard()
   const { taxYear } = state.answers
-  const isIncomeMissing = mapping.status === "incomplete" && ["revenu", "activity", "otherIncome"].includes(mapping.stepId)
+  const isCheck = state.answers.earlierAnswers !== null
+  const isIncomeMissing = !isCheck && mapping.status === "incomplete" && ["revenu", "activity", "otherIncome"].includes(mapping.stepId)
   return (
     <section>
       <h1 className="font-[family-name:var(--font-heading)] text-3xl font-bold text-balance text-foreground">
@@ -84,7 +85,7 @@ function Unfinished({ mapping }: { mapping: Exclude<WizardMapping, { status: "re
         <div className="mt-5 flex flex-wrap gap-3">
           <Button asChild>
             <Link href={buildResumeUrl(mapping.stepId)}>
-              {isIncomeMissing ? "Indiquer mes revenus" : "Compléter"}
+              {isIncomeMissing ? "Indiquer mes revenus" : isCheck ? "Vérifier mes réponses" : "Compléter"}
               <ArrowRight className="ml-2 h-4 w-4" />
             </Link>
           </Button>

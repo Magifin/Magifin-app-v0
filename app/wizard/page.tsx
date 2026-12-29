@@ -13,6 +13,7 @@ import { ImportCard } from "@/components/import/import-card"
 import { SaveConflict } from "@/components/results/save-conflict"
 import { SaveSimulationDialog } from "@/components/results/save-simulation-dialog"
 import { StartedDraftChoice } from "@/components/started-draft-choice"
+import { EarlierAnswersNote } from "@/components/wizard/earlier-answers-note"
 import { EstimateCard, EstimateLine } from "@/components/wizard/estimate"
 import { FirstResult } from "@/components/wizard/first-result"
 import { getIncompleteItems } from "@/lib/optimisations"
@@ -38,6 +39,7 @@ import {
   getPreviousStepId,
   type WizardPage,
 } from "@/lib/wizard/pages"
+import { markChecked } from "@/lib/wizard/year-change"
 import { checkSaved } from "@/lib/save-draft"
 import { track } from "@/lib/track"
 import { cn } from "@/lib/utils"
@@ -66,6 +68,7 @@ function WizardContent() {
   const resultsLabel = returnTab === "remplir" ? "Revenir à ma relecture" : "Voir mes résultats"
 
   const { currentStepId } = state
+  const { earlierAnswers } = answers
   const pages = getPages(answers)
   // A question can disappear after another answer changes, for example in a saved draft
   const page = getPageOf(currentStepId, answers)
@@ -188,7 +191,8 @@ function WizardContent() {
   const isAnswered = page.stepIds.every((id) => isStepAnswered(id, { ...answers, ...declined }))
   const beforeResult = countBeforeResult(answers, completedStepIds, currentStepId)
   const canViewResults = beforeResult === 0
-  const estimate = useEstimate(answers, isReady && canViewResults)
+  // What is on this page is checked by reading it: the amount follows while it is open
+  const estimate = useEstimate(answers, isReady && canViewResults, page.stepIds.join())
   // After an import, or when someone came back to change one answer, the result is what they are waiting for
   const isResultFirst = canViewResults && (resultOpened || answers.importedSteps.length > 0)
 
@@ -219,7 +223,8 @@ function WizardContent() {
 
   // A secondary question can wait: the result page offers it again
   const canPass =
-    page.group === "secondary" && (mapWizardAnswers(answers).status === "ready" || answers.importedSteps.length > 0)
+    page.group === "secondary" &&
+    (mapWizardAnswers(answers).status === "ready" || answers.importedSteps.length > 0 || earlierAnswers !== null)
   // Someone can open a secondary page first, from the check of a document: a result still needs the main questions
   const firstMissingMain = canViewResults
     ? undefined
@@ -236,8 +241,10 @@ function WizardContent() {
     for (const [key, value] of Object.entries(changes)) setAnswer(key as keyof WizardAnswers, value as never)
     // An optional question where something was just filled in was not skipped, even if the page has others without an answer
     const filled = isUnchanged ? [] : page.stepIds.filter(isOptional)
+    const checked = answers.earlierAnswers?.stepIds.filter((id) => page.stepIds.includes(id)) ?? []
+    if (checked.length) wizardStore.changeAnswers((current) => markChecked(current, checked))
     setCompletedStepIds([
-      ...new Set([...completedStepIds, ...getAnsweredSteps(page, { ...answers, ...changes }), ...filled]),
+      ...new Set([...completedStepIds, ...getAnsweredSteps(page, { ...answers, ...changes }), ...filled, ...checked]),
     ])
   }
 
@@ -449,6 +456,9 @@ function WizardContent() {
                       }
                     />
                   </div>
+                )}
+                {earlierAnswers && (page.id === "place" || page.stepIds.some((id) => earlierAnswers.stepIds.includes(id))) && (
+                  <EarlierAnswersNote incomeYear={earlierAnswers.incomeYear} taxYear={answers.taxYear!} isStart={page.id === "place"} />
                 )}
                 <p className="mb-1 text-sm text-muted-foreground">
                   <span className="font-semibold text-primary">

@@ -12,6 +12,7 @@ import type { FolderTab } from "@/lib/resume-url"
 import { eraseWaitingFiles } from "@/lib/waiting-files"
 import { defaultAnswers, getAvailableSteps, withDefaultAnswers, type WizardAnswers } from "@/lib/wizard/answers"
 import { replaceStatementFile } from "@/lib/wizard/gains"
+import { keepForYear } from "@/lib/wizard/year-change"
 
 export * from "@/lib/wizard/answers"
 
@@ -168,6 +169,27 @@ function createWizardStore() {
   /** Several answers at once, for example from a document that was read and checked */
   const changeAnswers = (change: (answers: WizardAnswers) => WizardAnswers) => {
     state = { ...state, answers: change(state.answers), resultSeen: false }
+    persist()
+    emit()
+  }
+
+  /**
+   * Another declaration year. With `keep`, the answers stay and the person checks them again. Without, only the
+   * municipality stays. A saved simulation keeps its own year, so this becomes a new one.
+   */
+  const changeYear = (taxYear: number, keep: boolean) => {
+    const { answers, completedStepIds, editingSimulationId, ownerId } = state
+    const { region, municipality } = answers
+    const next = keep ? keepForYear(answers, completedStepIds, taxYear) : withDefaultAnswers({ taxYear, region, municipality })
+    if (editingSimulationId) next.keptDocuments = {}
+    const isBack = keep && !next.earlierAnswers
+    state = {
+      ...defaultState,
+      answers: next,
+      currentStepId: "taxYear",
+      completedStepIds: isBack ? (answers.earlierAnswers?.stepIds ?? completedStepIds) : [],
+      ownerId,
+    }
     persist()
     emit()
   }
@@ -351,6 +373,7 @@ function createWizardStore() {
     followSaved,
     setAnswer,
     changeAnswers,
+    changeYear,
     goToStep,
     markStepComplete,
     setCompletedStepIds,

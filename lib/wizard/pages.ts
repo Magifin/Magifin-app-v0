@@ -120,6 +120,12 @@ export function countBeforeResult(answers: WizardAnswers, completedStepIds: stri
     main.filter(({ stepIds }) => stepIds.some((id) => isAsked(id) && !isDone(id))).length
 
   const required = count((id) => isRequired(id, answers))
+  if (answers.earlierAnswers) {
+    const { stepIds: unchecked } = answers.earlierAnswers
+    const isLeft = ({ stepIds }: WizardPage) => stepIds.some((id) => unchecked.includes(id) && !open.includes(id))
+    const isMissing = ({ stepIds }: WizardPage) => stepIds.some((id) => isRequired(id, answers) && !isDone(id))
+    return getPages(answers).filter((page) => isLeft(page) || (page.group === "main" && isMissing(page))).length
+  }
   if (required === 0 || answers.importedSteps.length > 0) return required
   return count((id) => isRequired(id, answers) || isOptional(id))
 }
