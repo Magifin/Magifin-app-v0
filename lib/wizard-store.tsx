@@ -32,6 +32,8 @@ export interface WizardState {
   resultOpened: boolean
   /** The tab of the folder to go back to after a change. Null: the results. */
   returnTab: FolderTab | null
+  /** Pension savings chosen for a year, for each person. Every page starts from it. */
+  pensionChoice: { year: number; amount: number } | null
 }
 
 const defaultState: WizardState = {
@@ -45,6 +47,7 @@ const defaultState: WizardState = {
   resultSeen: false,
   resultOpened: false,
   returnTab: null,
+  pensionChoice: null,
 }
 
 const STORAGE_KEY = "magifin_wizard_v1"
@@ -116,6 +119,7 @@ function createWizardStore() {
       resultSeen: draft.resultSeen ?? false,
       resultOpened: draft.resultOpened ?? draft.resultSeen ?? false,
       returnTab: draft.returnTab ?? null,
+      pensionChoice: draft.pensionChoice ?? null,
     }
     emit()
   }
@@ -273,6 +277,7 @@ function createWizardStore() {
       resultSeen: false,
       resultOpened: true,
       returnTab,
+      pensionChoice: state.editingSimulationId === saved.id ? state.pensionChoice : null,
     }
     persist()
     emit()
@@ -302,6 +307,13 @@ function createWizardStore() {
     )
     const gainDetails = replaceStatementFile(state.answers.gainDetails, waitingId, documentId)
     state = { ...state, answers: { ...state.answers, keptDocuments, gainDetails } }
+    persist()
+    emit()
+  }
+
+  const choosePension = (year: number, amount: number) => {
+    hydrate()
+    state = { ...state, pensionChoice: { year, amount } }
     persist()
     emit()
   }
@@ -381,6 +393,7 @@ function createWizardStore() {
     detachFromSaved,
     linkToSaved,
     replaceDocument,
+    choosePension,
     markResultSeen,
     hasUnsavedChanges,
     wouldLoseDraft,

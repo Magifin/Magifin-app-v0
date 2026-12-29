@@ -37,7 +37,7 @@ export function useStartedDraft(): StartedDraft | null {
     title: isChange
       ? "Vos changements ne sont pas encore sauvegardés"
       : answers.taxYear
-        ? `Votre déclaration ${answers.taxYear} est commencée`
+        ? `Votre déclaration fiscale ${answers.taxYear} est commencée`
         : "Votre simulation est commencée",
     text: missing
       ? `Il manque une réponse pour calculer votre résultat. ${missing}`
@@ -45,7 +45,7 @@ export function useStartedDraft(): StartedDraft | null {
         ? `Encore ${before} question${before > 1 ? "s" : ""} avant votre premier résultat. ${kept}`
         : kept,
     resumeUrl: resultOpened || missing ? "/results" : buildResumeUrl(),
-    resumeLabel: isChange ? "Reprendre mes changements" : "Continuer ma déclaration",
+    resumeLabel: isChange ? "Reprendre mes changements" : "Continuer ma déclaration fiscale",
     isChange,
   }
 }

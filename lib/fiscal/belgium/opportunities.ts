@@ -19,7 +19,7 @@ export interface FullOpportunity extends Opportunity {
   /** Without a maximum: which part of the expense comes back */
   rate?: number
   /** Only for pension savings */
-  example?: Pick<PensionExample, "people" | "isTopUp" | "before" | "incomeYear" | "options">
+  example?: Pick<PensionExample, "people" | "isTopUp" | "before" | "incomeYear" | "limits" | "options">
 }
 
 export interface PaymentYear {
@@ -166,7 +166,7 @@ const pensionSaved = ({ people }: HouseholdInput) => people.reduce((total, p) =>
  * What the amounts bring, up to everything that counts. Only the amounts where the gain changes its pace are needed:
  * a part that is a straight line has just a start and an end.
  */
-function pensionOptions(input: HouseholdInput, rule: RuleBook, max: number): PensionExample["options"] {
+function pensionOptions(input: HouseholdInput, rule: RuleBook, max: number, high: number): PensionExample["options"] {
   const at = (perPerson: number) => {
     const { filled, gain } = fillUp(input, rule, "pensionSavings", perPerson)
     return { perPerson, paid: pensionSaved(filled) - pensionSaved(input), gain }
@@ -182,7 +182,8 @@ function pensionOptions(input: HouseholdInput, rule: RuleBook, max: number): Pen
   // Someone who already paid a part this year starts above it
   const paid = input.people.map((p) => p.pensionSavings ?? 0).filter((amount) => amount < max)
   const starts = [...new Set(paid.map((amount) => Math.max(PENSION_MIN, Math.ceil((amount + 1) / 10) * 10)))]
-  const points = [...starts.filter((amount) => amount < max).sort((a, b) => a - b), max].map(at)
+  // One euro above the first maximum, the lower rate counts for the whole amount
+  const points = [...starts.filter((amount) => amount < max).sort((a, b) => a - b), max, max + 1, high].map(at)
   return points
     .flatMap((point, i) => (i === 0 ? [point] : [...between(points[i - 1], point), point]))
     .filter(({ gain }) => gain >= 1)
@@ -223,7 +224,13 @@ function toPay(answers: WizardAnswers, input: HouseholdInput, ownRule: RuleBook,
               ? { paidIn: input.filingYear - 1, perPerson: lastPaid, isMax: lastPaid >= ownRule("pension_low_max") }
               : null,
           incomeYear: input.filingYear - 1,
-          options: pensionOptions(household, rule, max),
+          limits: {
+            low: max,
+            lowRate: rule("pension_low_rate"),
+            high: rule("pension_high_max"),
+            highRate: rule("pension_high_rate"),
+          },
+          options: pensionOptions(household, rule, max, rule("pension_high_max")),
         },
         isPartner: true,
         details: {

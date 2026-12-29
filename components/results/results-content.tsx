@@ -6,18 +6,14 @@ import Link from "next/link"
 import { ArrowRight, Edit3 } from "lucide-react"
 import { AnswerList } from "@/components/results/answer-list"
 import { EditAnswers } from "@/components/results/edit-answers"
+import { PensionPlan } from "@/components/insurance/overview"
 import { RequestButton } from "@/components/insurance/request-button"
-import { PensionExample } from "@/components/results/pension-example"
 import { ResultAmount } from "@/components/results/result-amount"
 import { SaveConflict } from "@/components/results/save-conflict"
 import { PartnerTag } from "@/components/results/tag"
 import { BalanceAmount, TaxPicture } from "@/components/results/tax-breakdown"
 import { VisitorDocuments } from "@/components/results/visitor-documents"
-import {
-  LockedAdvantages,
-  NextStages,
-  VisitorAdvantages,
-} from "@/components/results/visitor-advantages"
+import { NextStages, VisitorAdvantages } from "@/components/results/visitor-advantages"
 import { Button } from "@/components/ui/button"
 import { Fold } from "@/components/ui/fold"
 import { useAuth } from "@/lib/auth-context"
@@ -194,12 +190,8 @@ export function ResultsContent() {
           />
           <VisitorAdvantages report={report} taxYear={taxYear} />
         </div>
-        {pensionExample && (
-          <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
-            <PensionExample example={pensionExample} />
-            <LockedAdvantages report={report} taxYear={taxYear} />
-          </div>
-        )}
+        {/* The same two cards as on the page about insurance, with the same amount */}
+        {pensionExample && <PensionPlan example={pensionExample} action="other" isVisitor />}
         <NextStages report={report} taxYear={taxYear} />
         <section className="divide-y divide-border rounded-2xl border border-border bg-card px-6 shadow-sm">
           <Fold

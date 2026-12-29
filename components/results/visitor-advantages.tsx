@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { ArrowRight, Check, Lock } from "lucide-react"
+import { ArrowRight, Check } from "lucide-react"
 import { AdvantageRow } from "@/components/results/advantage-row"
 import { Button } from "@/components/ui/button"
 import { getAdvantageGroups } from "@/lib/advantage-groups"
@@ -69,53 +69,6 @@ export function VisitorAdvantages({ report, taxYear }: VisitorAdvantagesProps) {
           Compte gratuit, sans carte bancaire. Votre résultat est gardé.
         </p>
       </div>
-    </section>
-  )
-}
-
-/** How many advantages stay closed for a visitor, next to the one that is open */
-export function LockedAdvantages({ report, taxYear }: VisitorAdvantagesProps) {
-  const { filingYear } = report.summary.later
-  const groups = [
-    { count: report.summary.now.count, text: `pour votre déclaration ${taxYear}` },
-    { count: report.hiddenCount, text: filingYear === taxYear ? "à préparer cette année" : `pour l'année prochaine, ${filingYear}` },
-  ].filter(({ count }) => count > 0)
-  const total = groups.reduce((sum, { count }) => sum + count, 0)
-  if (total === 0) return null
-
-  return (
-    <section className="flex flex-col rounded-2xl border border-border bg-card p-6 shadow-sm">
-      <h2 className="font-[family-name:var(--font-heading)] text-lg font-bold text-card-foreground">
-        {total > 1 ? `Vos ${total} autres avantages` : "Un autre avantage possible"}
-      </h2>
-      <ul className="mt-4 flex flex-1 flex-col divide-y divide-border border-y border-border">
-        {groups.map(({ count, text }) => (
-          <li key={text} className="flex flex-1 items-center gap-3 py-4">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted text-foreground">
-              <Lock className="h-4 w-4" aria-hidden />
-            </span>
-            <span className="text-sm text-muted-foreground">
-              <strong className="block text-base text-card-foreground">
-                {count} avantage{count > 1 && "s"}
-              </strong>
-              {text}
-            </span>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
-        {report.summary.now.count > 0
-          ? `Le compte gratuit vous montre ceux à vérifier pour ${taxYear}, avec un exemple complet.`
-          : "Le compte gratuit garde votre résultat. La déclaration débloquée les montre en détail."}
-      </p>
-      <Button
-        variant="outline"
-        className="mt-5 border-primary text-primary hover:text-primary"
-        asChild
-        onClick={() => track("click_create_space")}
-      >
-        <Link href={SIGN_UP_URL}>Les découvrir gratuitement</Link>
-      </Button>
     </section>
   )
 }
