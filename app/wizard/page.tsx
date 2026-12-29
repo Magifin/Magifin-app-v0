@@ -358,7 +358,7 @@ function WizardContent() {
 
   const isStarted = completedStepIds.length > 0 && !editingSimulationId
   const later = (
-    <Button variant="outline" size="sm" className="border-primary text-primary hover:text-primary" asChild>
+    <Button variant="outline" size="sm" className="border-primary text-primary hover:bg-primary/10 hover:text-primary" asChild>
       <Link href={authUser ? "/dashboard" : "/"} aria-label="Continuer plus tard" title="Vos réponses sont gardées">
         <Clock className="h-4 w-4" aria-hidden />
         <span className="hidden sm:inline">Continuer plus tard</span>
@@ -598,7 +598,7 @@ function WizardContent() {
                         variant={isResultFirst || isLastPage ? "default" : "outline"}
                         onClick={isLastPage && isAnswered ? handleNext : handleViewResults}
                         disabled={!canViewResults && !isAnswered}
-                        className={cn(!isResultFirst && !isLastPage && "border-primary text-primary hover:text-primary")}
+                        className={cn(!isResultFirst && !isLastPage && "border-primary text-primary hover:bg-primary/10 hover:text-primary")}
                       >
                         {resultsLabel}
                         <ArrowRight className="hidden h-4 w-4 sm:block" aria-hidden />
