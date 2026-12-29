@@ -27,7 +27,7 @@ import { useAuth } from "@/lib/auth-context"
 import { mapWizardAnswers } from "@/lib/fiscal/belgium/household/from-wizard"
 import { getAvailableTaxYears } from "@/lib/fiscal/tax-year"
 import { buildFolderUrl, buildImportUrl, readFolderTab } from "@/lib/resume-url"
-import { isOptional, isStepAnswered } from "@/lib/wizard/open-questions"
+import { isFilledIn, isOptional, isStepAnswered } from "@/lib/wizard/open-questions"
 import {
   FIRST_RESULT,
   countBeforeResult,
@@ -234,7 +234,12 @@ function WizardContent() {
         .find((id) => !isStepAnswered(id, answers))
   const nextStepId = getNextStepId(currentStepId, answers, hasFirstResult) ?? firstMissingMain ?? null
   const isUnchanged = opened.answers === answers
-  const isPassing = canPass && isUnchanged && getAnsweredSteps(page, answers).length === 0
+  // A page with an amount on it is never passed: what is not chosen there does not apply
+  const isPassing =
+    canPass &&
+    isUnchanged &&
+    getAnsweredSteps(page, answers).length === 0 &&
+    !page.stepIds.some((id) => isFilledIn(id, answers))
 
   const completePage = (changes: Partial<WizardAnswers> = {}) => {
     if (isFirstResult) return

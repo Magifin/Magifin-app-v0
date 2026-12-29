@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { ArrowRight } from "lucide-react"
 import { MissingInformation } from "@/components/results/missing-information"
+import { InfoTip } from "@/components/wizard/info-tip"
 import { Button } from "@/components/ui/button"
 import type { WizardMapping } from "@/lib/fiscal/belgium/household/from-wizard"
 import { isProvisionalTaxYear } from "@/lib/fiscal/tax-year"
@@ -21,8 +22,6 @@ interface ResultAmountProps {
   simulationId?: string
   /** The questions that were opened, for a draft that is not saved yet */
   completedStepIds?: string[]
-  /** How many advantages of this declaration still have to be checked */
-  toCheck: number
   /** The top of the first result: the title of the page */
   isHero?: boolean
 }
@@ -34,7 +33,7 @@ export function labelOf(balance: number, isWithheldMissing: boolean) {
 }
 
 /** The outcome, always with what is still missing in it */
-export function ResultAmount({ answers, result, mapping, simulationId, completedStepIds, toCheck, isHero }: ResultAmountProps) {
+export function ResultAmount({ answers, result, mapping, simulationId, completedStepIds, isHero }: ResultAmountProps) {
   const { taxYear } = answers
   const balance = result.refundOrBalance
   const incomplete = getIncompleteItems(answers)
@@ -61,29 +60,30 @@ export function ResultAmount({ answers, result, mapping, simulationId, completed
         className={cn(
           "font-[family-name:var(--font-heading)] font-extrabold tracking-tight",
           "mt-1 text-5xl sm:text-6xl",
-          isToPay ? "text-foreground" : "text-amount",
+          isToPay ? "text-amount-due" : "text-amount",
         )}
       >
         {formatCents(balance)}
       </p>
-      {isToPay && (
-        <p className="mt-3 max-w-md leading-relaxed text-foreground">
-          C&apos;est une estimation de Magifin : vous n&apos;avez rien à payer ici. Le montant officiel sera sur votre
-          avertissement-extrait de rôle, après l&apos;envoi de votre déclaration.
-          {toCheck > 0 &&
-            ` ${toCheck === 1 ? "Un avantage à vérifier peut" : `${toCheck} avantages à vérifier peuvent`} encore le réduire.`}
-        </p>
-      )}
+      <p className="mt-3 max-w-md text-sm leading-relaxed text-muted-foreground">
+        Estimation de Magifin, calculée avec les règles fiscales officielles. Vous recevrez le montant
+        final avec votre{" "}
+        <span className="whitespace-nowrap">
+          AER.
+          <span className="-my-2 inline-block align-middle">
+            <InfoTip
+              term="AER, avertissement-extrait de rôle"
+              text="Le document officiel du SPF Finances avec le résultat final de votre impôt. Vous le recevez après l'envoi de votre déclaration. Il dit aussi quand et comment payer, ou quand vous êtes remboursé(e)."
+            />
+          </span>
+        </span>
+      </p>
 
-      {incomplete.length > 0 ? (
+      {incomplete.length > 0 && (
         <MissingInformation
           items={incomplete}
           renderAdd={(item, content) => <Link href={buildResumeUrl(item.stepId, simulationId)}>{content}</Link>}
         />
-      ) : (
-        <p className="mt-3 text-sm text-muted-foreground">
-          Estimation basée sur vos réponses. Le montant réel peut varier.
-        </p>
       )}
 
       {skipped.length > 0 && (

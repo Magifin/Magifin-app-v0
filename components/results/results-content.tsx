@@ -190,7 +190,6 @@ export function ResultsContent() {
             result={result}
             mapping={mapping}
             completedStepIds={completedStepIds}
-            toCheck={report.summary.now.count}
             isHero
           />
           <VisitorAdvantages report={report} taxYear={taxYear} />

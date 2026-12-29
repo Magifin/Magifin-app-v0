@@ -49,7 +49,7 @@ export function EstimateCard({ answers, before, estimate }: EstimateProps) {
             aria-busy={!isCurrent}
             className={cn(
               "mt-1 font-[family-name:var(--font-heading)] text-3xl font-extrabold tracking-tight transition-opacity",
-              shown.isToPay ? "text-foreground" : "text-amount",
+              shown.isToPay ? "text-amount-due" : "text-amount",
               !isCurrent && "opacity-50",
             )}
           >
@@ -88,7 +88,7 @@ export function EstimateLine({ answers, before, estimate }: EstimateProps) {
       <strong
         className={cn(
           "shrink-0 font-[family-name:var(--font-heading)] text-lg font-bold",
-          shown.isToPay ? "text-foreground" : "text-amount",
+          shown.isToPay ? "text-amount-due" : "text-amount",
           !isCurrent && "opacity-50",
         )}
       >

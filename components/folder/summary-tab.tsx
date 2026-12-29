@@ -80,7 +80,6 @@ export function SummaryTab({
         result={result}
         mapping={mapping}
         simulationId={simulationId}
-        toCheck={toCheck}
       />
       <AdvantageOverview summary={report.summary} taxYear={answers.taxYear ?? 0} />
       <section>

@@ -63,7 +63,7 @@ export function WizardProgress({ pages, currentPageId, completedStepIds, isFree,
                           isOpen ? "group-hover:underline" : "text-muted-foreground",
                         )}
                       >
-                        {page.name}
+                        {page.shortName ?? page.name}
                       </span>
                     </button>
                   </li>
