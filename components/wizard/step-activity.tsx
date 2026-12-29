@@ -88,6 +88,21 @@ export function StepActivity({ document, taxYear, onClear, salary, ...people }: 
         })}
       </div>
 
+      {salary && (
+        <div className="mt-10">
+          <h3 className="font-[family-name:var(--font-heading)] text-lg font-bold text-foreground">
+            {people.partner ? "Avez-vous, vous ou votre partenaire," : "Avez-vous"} aussi reçu un salaire, une pension ou une
+            allocation{taxYear ? ` en ${taxYear - 1}` : ""} ?
+          </h3>
+          <YesNoChoice
+            {...salary}
+            icon={Briefcase}
+            yes="Les montants sont demandés à la page suivante"
+            no="Uniquement des revenus d'indépendant"
+          />
+        </div>
+      )}
+
       <div className="mt-10 space-y-3">
         <h3 className="text-sm font-semibold text-foreground">Votre situation d&apos;indépendant</h3>
         {ACTIVITY_CHOICES.map((field) => (
@@ -111,21 +126,6 @@ export function StepActivity({ document, taxYear, onClear, salary, ...people }: 
       <div className="mt-10">
         <OptionalAmounts groups={[{ title: "Plus rare", fields: RARE_ACTIVITY_FIELDS }]} {...people} />
       </div>
-
-      {salary && (
-        <div className="mt-10 border-t border-border pt-8">
-          <h3 className="font-[family-name:var(--font-heading)] text-lg font-bold text-foreground">
-            {people.partner ? "Avez-vous, vous ou votre partenaire," : "Avez-vous"} aussi reçu un salaire, une pension ou une
-            allocation{taxYear ? ` en ${taxYear - 1}` : ""} ?
-          </h3>
-          <YesNoChoice
-            {...salary}
-            icon={Briefcase}
-            yes="Les montants sont demandés à la page suivante"
-            no="Uniquement des revenus d'indépendant"
-          />
-        </div>
-      )}
     </div>
   )
 }
