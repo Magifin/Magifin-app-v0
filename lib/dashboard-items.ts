@@ -169,6 +169,14 @@ export function getNeededDocuments(saved: WizardAnswers): NeededDocument[] {
       filledIn: has("dividendTaxWithheld"),
       stepId: "otherIncome",
     },
+    people.some((p) => p.capitalGains !== undefined || (p.capitalGainsTaxWithheld ?? 0) > 0) && {
+      id: "gains",
+      group: "income",
+      name: "Relevé de vos ventes de placements",
+      category: "Placements vendus",
+      filledIn: people.some((p) => p.capitalGains !== undefined),
+      stepId: "otherIncome",
+    },
     has("longTermSavings") && {
       id: "longTermSavings",
       group: "advantage",
@@ -291,7 +299,7 @@ export function getProofs(saved: WizardAnswers): Proof[] {
     has("dividendTaxWithheld", "capitalGains", "capitalGainsTaxWithheld") && {
       id: "investments",
       name: "Placements",
-      text: "Relevés de votre banque ou de votre plateforme, avec l'impôt retenu.",
+      text: "Relevés de votre banque ou de votre plateforme, avec l'impôt retenu, preuves d'achat et valeur au 31 décembre 2025.",
     },
   ]
   return proofs.filter((proof) => proof !== false)

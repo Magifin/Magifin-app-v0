@@ -720,8 +720,9 @@ function computeWithShare(
   const capitalGains = people.map((p) => {
     const gains = positive(p.capitalGains)
     const tax = positive(gains - rule("capital_gain_exempt_max")) * rule("capital_gain_rate")
-    // Without the gain, or before the tax existed, the withheld amount cannot be checked
-    const counted = gains > 0 && rule("capital_gain_rate") > 0
+    // Without the gain, or before the tax existed, the withheld amount cannot be checked. No gain at all is an
+    // answer too: with more losses than gains, everything comes back.
+    const counted = p.capitalGains !== undefined && rule("capital_gain_rate") > 0
     return tax - (counted ? positive(p.capitalGainsTaxWithheld) : 0)
   })
   const capitalGainsTax = sum(capitalGains.map(positive))
@@ -783,7 +784,7 @@ function computeWithShare(
   }
   if (
     rule("capital_gain_rate") > 0 &&
-    people.some((p) => positive(p.capitalGainsTaxWithheld) > 0 && !positive(p.capitalGains))
+    people.some((p) => positive(p.capitalGainsTaxWithheld) > 0 && p.capitalGains === undefined)
   ) {
     missing.add("capitalGains")
   }

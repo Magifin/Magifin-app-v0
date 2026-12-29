@@ -11,6 +11,7 @@ import { eraseInsuranceDraft } from "@/lib/insurance-draft"
 import type { FolderTab } from "@/lib/resume-url"
 import { eraseWaitingFiles } from "@/lib/waiting-files"
 import { defaultAnswers, getAvailableSteps, withDefaultAnswers, type WizardAnswers } from "@/lib/wizard/answers"
+import { replaceStatementFile } from "@/lib/wizard/gains"
 
 export * from "@/lib/wizard/answers"
 
@@ -277,7 +278,8 @@ function createWizardStore() {
         [...new Set(ids.map((id) => (id === waitingId ? documentId : id)))],
       ]),
     )
-    state = { ...state, answers: { ...state.answers, keptDocuments } }
+    const gainDetails = replaceStatementFile(state.answers.gainDetails, waitingId, documentId)
+    state = { ...state, answers: { ...state.answers, keptDocuments, gainDetails } }
     persist()
     emit()
   }

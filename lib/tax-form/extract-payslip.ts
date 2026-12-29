@@ -1,4 +1,5 @@
-import { AMOUNT, cleanPages, parseBelgianAmount, type PlacedText } from "./extract"
+import { cleanPages, type PlacedText } from "./extract"
+import { amountsOf, textOf, toLines, usesPoints, type Line, type Placed } from "./lines"
 
 /*
  * Reads the amounts of a monthly payslip ("fiche de paie") in the browser. Unlike a tax certificate it
@@ -58,59 +59,6 @@ const OTHER_COLUMN = /cumul|annuel|jaar|%|taux|tarief|percent|unit[ée]|nombre|a
 const TITLE =
   /fiche\s+de\s+(?:paie|paye|salaire)|bulletin\s+de\s+paie|d[ée]compte\s+(?:de\s+)?(?:paie|salaire|r[ée]mun)|net\s+(?:à|a)\s+payer|net\s+pay[ée]|loonbrief|loonafrekening|loonfiche|netto/i
 const YEARLY = /compte\s+individuel|individuele\s+rekening/i
-
-interface Line {
-  text: string
-  /** Position of the text at this character */
-  xAt: (index: number) => number
-}
-
-const SAME_LINE = 3
-
-/** Pieces of text next to each other become one line, because some payslips place every word apart */
-function toLines(items: PlacedText[]): Line[] {
-  const rows: PlacedText[][] = []
-  for (const item of [...items].sort((a, b) => b.y - a.y)) {
-    const row = rows.at(-1)
-    if (row && row[0].y - item.y <= SAME_LINE) row.push(item)
-    else rows.push([item])
-  }
-  return rows.map((row) => {
-    const pieces: { start: number; item: PlacedText }[] = []
-    let text = ""
-    for (const item of row.sort((a, b) => a.x - b.x)) {
-      // Two spaces, so that amounts next to each other stay apart
-      if (text) text += "  "
-      pieces.push({ start: text.length, item })
-      text += item.text
-    }
-    return {
-      text,
-      xAt: (index) => {
-        const { start, item } = pieces.findLast((piece) => piece.start <= index)!
-        return item.x + (item.width * Math.min(index - start, item.text.length)) / item.text.length
-      },
-    }
-  })
-}
-
-interface Placed {
-  value: number
-  start: number
-  left: number
-  right: number
-}
-
-/** Some programs print "2927.40" */
-const POINT_AMOUNT = /(?<![\d.,])(?:\d{1,3}(?:[, ]\d{3})+|\d+)\.\d{2}(?![\d.,]|\s*%)/g
-
-const amountsOf = (line: Line, hasPoints: boolean): Placed[] =>
-  [...line.text.matchAll(hasPoints ? POINT_AMOUNT : AMOUNT)].map((match) => ({
-    value: hasPoints ? Number(match[0].replace(/[, ]/g, "")) : parseBelgianAmount(match[0]),
-    start: match.index,
-    left: line.xAt(match.index),
-    right: line.xAt(match.index + match[0].length - 1),
-  }))
 
 interface Title {
   text: string
@@ -177,8 +125,7 @@ function toLists(found: Found): Record<PayslipAmountId, number[]> {
 
 /** The amounts of the salary, and apart from them those of a bonus or holiday pay */
 function readAmounts(pages: PlacedText[][]) {
-  const text = textOf(pages)
-  const hasPoints = (text.match(POINT_AMOUNT)?.length ?? 0) > (text.match(AMOUNT)?.length ?? 0)
+  const hasPoints = usesPoints(textOf(pages))
   const salary = nothingFound()
   const extra = nothingFound()
   for (const items of pages) {
@@ -255,8 +202,6 @@ function readWorker(text: string): WorkerKind | null {
 
 const readExtraId = (text: string): PayslipExtra["id"] =>
   BONUS.test(text) === HOLIDAY_PAY.test(text) ? null : BONUS.test(text) ? "bonus" : "holidayPay"
-
-const textOf = (pages: PlacedText[][]) => pages.flat().map((item) => item.text).join(" ")
 
 /** Null when these pages are not a payslip of one month, or are a scan without text */
 export function extractPayslip(source: PlacedText[][]): Payslip | null {

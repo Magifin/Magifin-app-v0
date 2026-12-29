@@ -1,7 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
-import * as DialogPrimitive from "@radix-ui/react-dialog"
+import { useState } from "react"
 import {
   Briefcase,
   Building2,
@@ -15,11 +14,11 @@ import {
   Shirt,
   Smartphone,
   Utensils,
-  X,
   type LucideIcon,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { AmountInput } from "@/components/wizard/amount-input"
+import { HELPER_HEADING as HEADING, HelperWindow } from "@/components/wizard/helper-window"
 import { InfoTip } from "@/components/wizard/info-tip"
 import { TopicCard } from "@/components/wizard/topic-card"
 import { changeAnswers, useExpenses, useTaxSaved } from "@/components/work-expenses/use-expenses"
@@ -62,8 +61,6 @@ const STEPS = [
 ] as const
 export type HelperStep = (typeof STEPS)[number]["id"]
 
-const HEADING = "font-[family-name:var(--font-heading)] font-bold text-balance text-foreground"
-
 interface ExpensesHelperProps {
   owner: ExpenseOwner
   field: ExpenseFieldId
@@ -79,10 +76,6 @@ export function ExpensesHelper({ owner, field, name, firstStep, onClose }: Expen
   const [step, setStep] = useState<HelperStep>(firstStep)
   /** Asked for the next step: from then on, what is missing is shown */
   const [isChecked, setIsChecked] = useState(false)
-  const page = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    page.current?.scrollTo(0, 0)
-  }, [step])
 
   const comparison = compare(total)
   const saved = useTaxSaved(answers, owner, field, "calculation", step === "compare" && comparison?.isBetter === true)
@@ -124,185 +117,121 @@ export function ExpensesHelper({ owner, field, name, firstStep, onClose }: Expen
       : step === "amounts" && unfinished.length
         ? `Complétez ou retirez : ${unfinished.map((id) => EXPENSES[id].label).join(", ")}.`
         : null
-  const stepIndex = STEPS.findIndex(({ id }) => id === step)
 
   return (
-    <DialogPrimitive.Root open onOpenChange={(open) => !open && onClose()}>
-      <DialogPrimitive.Portal>
-        <DialogPrimitive.Content
-          aria-describedby={undefined}
-          // A click in the explanation of an "i" is not a click outside
-          onInteractOutside={(e) => e.preventDefault()}
-          className="fixed inset-0 z-50 flex flex-col bg-background outline-none"
-        >
-          <header className="border-b border-border bg-card px-4 sm:px-6">
-            <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-3">
-              <DialogPrimitive.Title className="font-[family-name:var(--font-heading)] text-lg font-bold text-foreground">
-                Vos frais professionnels
-                {name && <span className="font-medium text-muted-foreground"> · {name}</span>}
-              </DialogPrimitive.Title>
-              <DialogPrimitive.Close asChild>
-                <Button variant="outline" size="sm" title="Vos réponses sont gardées">
-                  <X className="h-4 w-4" aria-hidden />
-                  Fermer
-                </Button>
-              </DialogPrimitive.Close>
-            </div>
-          </header>
-
-          <div ref={page} className="flex-1 overflow-y-auto px-4 py-6 sm:px-6 sm:py-8">
-            <div className={cn("mx-auto", step === "amounts" ? "max-w-5xl" : "max-w-3xl")}>
-              <div className={cn("grid items-start gap-9", step === "amounts" && "lg:grid-cols-[minmax(0,1fr)_20rem]")}>
-                <div className="min-w-0 space-y-6">
-                  <ol className="flex gap-2">
-                    {STEPS.map(({ id, label }, index) => (
-                      <li
-                        key={id}
-                        aria-current={index === stepIndex ? "step" : undefined}
-                        className={cn(
-                          "flex-1 text-xs sm:text-sm",
-                          index === stepIndex ? "font-semibold text-foreground" : "text-muted-foreground",
-                        )}
-                      >
-                        <span
-                          aria-hidden
-                          className={cn(
-                            "mb-1.5 block h-1.5 rounded-full",
-                            index < stepIndex ? "bg-primary" : index === stepIndex ? "bg-primary/45" : "bg-border",
-                          )}
-                        />
-                        {label}
-                      </li>
-                    ))}
-                  </ol>
-
-                  {step === "choose" && (
-                    <>
-                      <div>
-                        <h2 className={cn(HEADING, "text-2xl sm:text-3xl")}>
-                          {`${name === "Partenaire" ? "Qu'a payé votre partenaire" : "Qu'avez-vous payé"} pour travailler en ${incomeYear} ?`}
-                        </h2>
-                        <p className="mt-2 text-muted-foreground">Choisissez tout ce qui s&apos;applique.</p>
-                      </div>
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        {available.map((id) => (
-                          <TopicCard
-                            key={id}
-                            icon={ICONS[id]}
-                            label={EXPENSES[id].label}
-                            description={EXPENSES[id].description}
-                            isOn={details.chosen.includes(id)}
-                            onToggle={() => toggle(id)}
-                          />
-                        ))}
-                      </div>
-                    </>
-                  )}
-
-                  {step === "amounts" && (
-                    <>
-                      <div>
-                        <h2 className={cn(HEADING, "text-2xl sm:text-3xl")}>{`Combien en ${incomeYear} ?`}</h2>
-                        <p className="mt-2 text-muted-foreground">
-                          Indiquez les montants totaux{context.isEmployee ? "" : ", hors TVA si vous la récupérez"}. Magifin
-                          calcule la partie déductible.
-                        </p>
-                      </div>
-                      {chosen.map((id) => (
-                        <ExpenseSection
-                          key={id}
-                          id={id}
-                          details={details}
-                          context={context}
-                          isChecked={isChecked}
-                          onChange={(key, value) => setValue(id, key, value)}
-                          onRemove={() => toggle(id)}
-                        />
-                      ))}
-                      <Button type="button" variant="outline" onClick={() => goTo("choose")}>
-                        Ajouter une autre dépense
-                      </Button>
-                    </>
-                  )}
-
-                  {step === "compare" && comparison && (
-                    <>
-                      <section className="space-y-6 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-7">
-                        <Verdict comparison={comparison} saved={saved} />
-                        <Bars comparison={comparison} />
-                      </section>
-                      <section className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-7">
-                        <h3 className={cn(HEADING, "text-lg")}>Ce qui est compté</h3>
-                        <ul className="mt-3 divide-y divide-border">
-                          {chosen.map((id) => {
-                            const counted = describeExpense(details, id, context).counted
-                            return (
-                              counted && (
-                                <Line key={id} label={EXPENSES[id].label} how={counted.how} amount={formatMoney(counted.amount)} />
-                              )
-                            )
-                          })}
-                          {comparison.helperPaid > 0 && (
-                            <Line
-                              label="Rémunération du conjoint aidant"
-                              how="Indiquée dans vos réponses"
-                              amount={formatMoney(comparison.helperPaid)}
-                            />
-                          )}
-                          {comparison.repaid > 0 && (
-                            <Line
-                              label="Trajets remboursés par votre employeur"
-                              how="Imposables avec les frais réels"
-                              amount={`− ${formatMoney(comparison.repaid)}`}
-                            />
-                          )}
-                        </ul>
-                      </section>
-                      {comparison.isBetter && <Proofs chosen={chosen} />}
-                    </>
-                  )}
-                </div>
-                {step === "amounts" && comparison && (
-                  <aside className="sticky top-0 hidden lg:block">
-                    <Counter total={total} comparison={comparison} />
-                  </aside>
-                )}
-              </div>
-            </div>
+    <HelperWindow
+      title="Vos frais professionnels"
+      name={name}
+      steps={STEPS.map(({ label }) => label)}
+      stepIndex={STEPS.findIndex(({ id }) => id === step)}
+      aside={step === "amounts" && comparison && <Counter total={total} comparison={comparison} />}
+      summary={step === "amounts" ? { label: "Frais comptés", amount: formatMoney(total) } : undefined}
+      warning={warning}
+      nextLabel={
+        step === "choose"
+          ? "Suivant"
+          : step === "amounts"
+            ? "Comparer"
+            : comparison?.isBetter
+              ? "Utiliser mes frais réels"
+              : "Garder le forfait"
+      }
+      onNext={() =>
+        step === "choose"
+          ? goTo("amounts")
+          : step === "amounts"
+            ? goTo("compare")
+            : comparison && finish(comparison.isBetter ? applyExpenses : applyStandard)
+      }
+      onBack={goBack}
+      onClose={onClose}
+    >
+      {step === "choose" && (
+        <>
+          <div>
+            <h2 className={cn(HEADING, "text-2xl sm:text-3xl")}>
+              {`${name === "Partenaire" ? "Qu'a payé votre partenaire" : "Qu'avez-vous payé"} pour travailler en ${incomeYear} ?`}
+            </h2>
+            <p className="mt-2 text-muted-foreground">Choisissez tout ce qui s&apos;applique.</p>
           </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {available.map((id) => (
+              <TopicCard
+                key={id}
+                icon={ICONS[id]}
+                label={EXPENSES[id].label}
+                description={EXPENSES[id].description}
+                isOn={details.chosen.includes(id)}
+                onToggle={() => toggle(id)}
+              />
+            ))}
+          </div>
+        </>
+      )}
 
-          <footer className="border-t border-border bg-card px-4 py-3 sm:px-6">
-            <div className={cn("mx-auto", step === "amounts" ? "max-w-5xl" : "max-w-3xl")}>
-              {warning && (
-                <p role="alert" className="mb-2 text-sm font-medium text-amber-800">
-                  {warning}
-                </p>
+      {step === "amounts" && (
+        <>
+          <div>
+            <h2 className={cn(HEADING, "text-2xl sm:text-3xl")}>{`Combien en ${incomeYear} ?`}</h2>
+            <p className="mt-2 text-muted-foreground">
+              Indiquez les montants totaux{context.isEmployee ? "" : ", hors TVA si vous la récupérez"}. Magifin
+              calcule la partie déductible.
+            </p>
+          </div>
+          {chosen.map((id) => (
+            <ExpenseSection
+              key={id}
+              id={id}
+              details={details}
+              context={context}
+              isChecked={isChecked}
+              onChange={(key, value) => setValue(id, key, value)}
+              onRemove={() => toggle(id)}
+            />
+          ))}
+          <Button type="button" variant="outline" onClick={() => goTo("choose")}>
+            Ajouter une autre dépense
+          </Button>
+        </>
+      )}
+
+      {step === "compare" && comparison && (
+        <>
+          <section className="space-y-6 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-7">
+            <Verdict comparison={comparison} saved={saved} />
+            <Bars comparison={comparison} />
+          </section>
+          <section className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-7">
+            <h3 className={cn(HEADING, "text-lg")}>Ce qui est compté</h3>
+            <ul className="mt-3 divide-y divide-border">
+              {chosen.map((id) => {
+                const counted = describeExpense(details, id, context).counted
+                return (
+                  counted && (
+                    <Line key={id} label={EXPENSES[id].label} how={counted.how} amount={formatMoney(counted.amount)} />
+                  )
+                )
+              })}
+              {comparison.helperPaid > 0 && (
+                <Line
+                  label="Rémunération du conjoint aidant"
+                  how="Indiquée dans vos réponses"
+                  amount={formatMoney(comparison.helperPaid)}
+                />
               )}
-              <div className="flex items-center justify-between gap-3">
-                <Button type="button" variant="outline" onClick={goBack}>
-                  Précédent
-                </Button>
-                {step === "amounts" && (
-                  <p className="text-center text-xs text-muted-foreground lg:hidden">
-                    Frais comptés
-                    <strong className="block text-base text-amount">{formatMoney(total)}</strong>
-                  </p>
-                )}
-                {step === "compare" && comparison ? (
-                  <Button type="button" onClick={() => finish(comparison.isBetter ? applyExpenses : applyStandard)}>
-                    {comparison.isBetter ? "Utiliser mes frais réels" : "Garder le forfait"}
-                  </Button>
-                ) : (
-                  <Button type="button" onClick={() => goTo(step === "choose" ? "amounts" : "compare")}>
-                    {step === "choose" ? "Suivant" : "Comparer"}
-                  </Button>
-                )}
-              </div>
-            </div>
-          </footer>
-        </DialogPrimitive.Content>
-      </DialogPrimitive.Portal>
-    </DialogPrimitive.Root>
+              {comparison.repaid > 0 && (
+                <Line
+                  label="Trajets remboursés par votre employeur"
+                  how="Imposables avec les frais réels"
+                  amount={`− ${formatMoney(comparison.repaid)}`}
+                />
+              )}
+            </ul>
+          </section>
+          {comparison.isBetter && <Proofs chosen={chosen} />}
+        </>
+      )}
+    </HelperWindow>
   )
 }
 

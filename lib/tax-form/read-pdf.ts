@@ -1,5 +1,6 @@
 import { extractTaxForm, type PlacedText, type TaxFormContent } from "./extract"
 import { extractCertificate, extractScannedCertificate, isTaxReturn, type CertificateContent } from "./extract-certificate"
+import { extractGains, extractScannedGains, type GainsPaper } from "./extract-gains"
 import { extractPayslip, extractScannedPayslip, type Payslip } from "./extract-payslip"
 import { findMunicipalities } from "./find-municipalities"
 import { recognisePages, SCAN_SIZE } from "./recognise-text"
@@ -106,10 +107,27 @@ export type ReadIncomePaper = ({ content: CertificateContent } | { payslip: Pays
   isScan: boolean
 }
 
-async function readScan(pictures: (HTMLCanvasElement | ImageBitmap)[]): Promise<ReadIncomePaper> {
-  const readings = await recognisePages(pictures).catch(() => {
+type Picture = HTMLCanvasElement | ImageBitmap
+
+const recognise = (pictures: Picture[]) =>
+  recognisePages(pictures).catch(() => {
     throw new TaxFormError("Cette image n'a pas pu être lue. Vérifiez votre connexion, puis réessayez.")
   })
+
+/** Opens a photo, the right way up */
+async function withPicture<T>(file: File, onOpen: (picture: Picture) => Promise<T>): Promise<T> {
+  const picture = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => {
+    throw new TaxFormError("Ce fichier n'a pas pu être ouvert. Choisissez un PDF, ou une photo en JPG ou PNG.")
+  })
+  try {
+    return await onOpen(picture)
+  } finally {
+    picture.close()
+  }
+}
+
+async function readScan(pictures: Picture[]): Promise<ReadIncomePaper> {
+  const readings = await recognise(pictures)
   if (readings.some(isTaxReturn)) throw new TaxReturnError()
   const content = extractScannedCertificate(...readings)
   if (content) return { content, isScan: true }
@@ -134,13 +152,21 @@ export async function readIncomePaper(file: File): Promise<ReadIncomePaper> {
       throw new TaxFormError(NOT_A_CERTIFICATE)
     })
   }
-  // Also turns a photo the right way up
-  const picture = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => {
-    throw new TaxFormError("Ce fichier n'a pas pu être ouvert. Choisissez un PDF, ou une photo en JPG ou PNG.")
-  })
-  try {
-    return await readScan([picture])
-  } finally {
-    picture.close()
+  return withPicture(file, (picture) => readScan([picture]))
+}
+
+/** Reads the gains on the statement of a bank or a platform from a PDF, a scan or a photo */
+export async function readGainsPaper(file: File): Promise<GainsPaper & { isScan: boolean }> {
+  const found = (paper: GainsPaper | null, isScan: boolean) => {
+    if (paper) return { ...paper, isScan }
+    throw new TaxFormError(
+      "Nous n'avons pas trouvé de plus-values dans ce document. Choisissez l'aperçu annuel de vos plus-values et moins-values, ou tapez les montants.",
+    )
   }
+  const scan = async (pictures: Picture[]) => found(extractScannedGains(...(await recognise(pictures))), true)
+  const data = await readBytes(file)
+  if (!isPdf(data)) return withPicture(file, (picture) => scan([picture]))
+  return withPdf(data, "reçu de votre banque ou de votre plateforme", async ({ pages, render }) =>
+    hasText(pages) ? found(extractGains(pages), false) : scan(await render()),
+  )
 }

@@ -28,6 +28,7 @@ export function VisitorDocuments({ answers }: { answers: WizardAnswers }) {
   if (!files) return null
   const taxReturnIds = answers.keptDocuments.taxReturn ?? []
   const hasTaxReturn = files.some(({ id }) => taxReturnIds.includes(id))
+  const gainsIds = answers.keptDocuments.gains ?? []
   const importUrl = buildImportUrl(undefined, "results")
 
   return (
@@ -51,9 +52,10 @@ export function VisitorDocuments({ answers }: { answers: WizardAnswers }) {
         )}
         {files.map(({ id, file }) => {
           const isTaxReturn = taxReturnIds.includes(id)
+          const isGains = gainsIds.includes(id)
           return (
-            <Row key={id} name={isTaxReturn ? TAX_RETURN : "Votre fiche"} text={file.name}>
-              <StatusLine icon={FileCheck2} tone="done" label={isTaxReturn ? "PDF ajouté" : "Fiche ajoutée"} />
+            <Row key={id} name={isTaxReturn ? TAX_RETURN : isGains ? "Votre relevé de placements" : "Votre fiche"} text={file.name}>
+              <StatusLine icon={FileCheck2} tone="done" label={isTaxReturn ? "PDF ajouté" : isGains ? "Relevé ajouté" : "Fiche ajoutée"} />
               <Button size="sm" variant="outline" aria-label={`Ouvrir ${file.name}`} onClick={() => openFile(file)}>
                 <ExternalLink className="h-4 w-4" />
                 Ouvrir
