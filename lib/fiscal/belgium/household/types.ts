@@ -38,13 +38,19 @@ export interface PersonInput {
     insurance: number
     /** The whole loan, not the share of this person */
     originalAmount: number
+    /** The amounts come from a tax return, which only has the part of the loan that counts */
+    isLimited?: boolean
     /** Dependent children on 1 January after the loan */
     children: number
     /** 3100: share of the cadastral income of the home, not indexed */
     cadastralIncome: number
   }
   /** 1358 and 1353: loan from 1993 to 2023 for another home, federal long-term savings */
-  otherHomeLoan?: { year: number; capital: number; insurance: number; originalAmount: number }
+  otherHomeLoan?: { year: number; capital: number; insurance: number; originalAmount: number; isLimited?: boolean }
+  /** 1358, as in the tax return: a loan for another home next to the one of the own home */
+  otherLoanCapital?: number
+  /** 1146: interest on a loan for other property. Only deductible until the income of 2024. */
+  otherLoanInterest?: number
   /** 3365 */
   aleCheques?: number
   /** 3385 */

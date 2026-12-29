@@ -55,6 +55,7 @@
     {"id": "alimony_received_rate", "region": "all", "value": 0.7, "unit": "rate", "status": "confirmed", "source": "Forum for the Future, alimony"},
     {"id": "cadastral_index", "region": "all", "value": 2.2446, "unit": "factor", "status": "confirmed", "source": "BDO, cadastral income indexation"},
     {"id": "cadastral_increase", "region": "all", "value": 1.4, "unit": "factor", "status": "confirmed", "source": "CIR 92"},
+    {"id": "other_home_interest_share", "region": "all", "value": 0, "unit": "rate", "status": "confirmed", "source": "Abolished from the income of 2025 (circular 2026/C/2)"},
     {"id": "overtime_rate_a", "region": "all", "value": 0.6681, "unit": "rate", "status": "confirmed", "source": "SPF preparatory document 2026, Wallonia"},
     {"id": "overtime_rate_b", "region": "all", "value": 0.5775, "unit": "rate", "status": "confirmed", "source": "SPF preparatory document 2026, Wallonia"},
     {"id": "work_bonus_rate_a", "region": "all", "value": 0.3314, "unit": "rate", "status": "confirmed", "source": "SPF preparatory document 2026, Wallonia"},

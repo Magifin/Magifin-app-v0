@@ -103,13 +103,13 @@ const FORM: Frame[] = [
     frame: "IV",
     title: "Retenues et bonus à l'emploi",
     places: [
-      [1233, "G, 2, a", "Heures supplémentaires à 66,81 %"],
-      [1234, "G, 2, b", "Heures supplémentaires à 57,75 %"],
+      [1233, "G, 2, a", "Heures supplémentaires à 66,81\u00A0%"],
+      [1234, "G, 2, b", "Heures supplémentaires à 57,75\u00A0%"],
       [1286, "H, 3", "Précompte professionnel"],
       [1287, "I", "Cotisation spéciale de sécurité sociale retenue"],
       [1290, "J", "Personnel du secteur public sans contrat de travail"],
-      [1284, "K, 1", "Bonus à l'emploi, crédit de 33,14 %"],
-      [1360, "K, 2", "Bonus à l'emploi, crédit de 52,54 %"],
+      [1284, "K, 1", "Bonus à l'emploi, crédit de 33,14\u00A0%"],
+      [1360, "K, 2", "Bonus à l'emploi, crédit de 52,54\u00A0%"],
     ],
   },
   {
@@ -136,8 +136,8 @@ const FORM: Frame[] = [
     title: "Revenus des capitaux et biens mobiliers",
     places: [
       [1437, "A, 1, c", "Précompte retenu sur les dividendes exonérés"],
-      [1444, "A, 2, c", "Intérêts et dividendes sans précompte, à 30 %"],
-      [1445, "A, 2, c", "Intérêts sans précompte, à 15 %"],
+      [1444, "A, 2, c", "Intérêts et dividendes sans précompte, à 30\u00A0%"],
+      [1445, "A, 2, c", "Intérêts sans précompte, à 15\u00A0%"],
     ],
   },
   {
@@ -195,8 +195,8 @@ const FORM: Frame[] = [
       [1384, "II, B", "Frais de garde d'enfants"],
       [1361, "II, D", "Épargne pension"],
       [1362, "II, E, 1", "Actions de votre employeur"],
-      [1318, "II, F, 1", "Actions d'une start-up, réduction de 30 %"],
-      [1320, "II, F, 2", "Actions d'une start-up, réduction de 45 %"],
+      [1318, "II, F, 1", "Actions d'une start-up, réduction de 30\u00A0%"],
+      [1320, "II, F, 2", "Actions d'une start-up, réduction de 45\u00A0%"],
       [1334, "II, G, 1", "Actions d'une société en croissance"],
     ],
   },
@@ -235,9 +235,9 @@ const FORM: Frame[] = [
     title: "Bénéfices : commerçants, artisans, agriculteurs",
     places: [
       [1600, "1", "Bénéfice brut"],
-      [1603, "4, a", "Plus-values à 16,5 %"],
-      [1607, "6, a", "Indemnités et primes à 12,5 %"],
-      [1618, "6, c", "Plus-values et indemnités à 33 %"],
+      [1603, "4, a", "Plus-values à 16,5\u00A0%"],
+      [1607, "6, a", "Indemnités et primes à 12,5\u00A0%"],
+      [1618, "6, c", "Plus-values et indemnités à 33\u00A0%"],
       [1632, "7", "Cotisations sociales"],
       [1611, "8, b", "Rémunération du conjoint aidant"],
       [1606, "8, c", "Autres frais professionnels"],
@@ -252,8 +252,8 @@ const FORM: Frame[] = [
     title: "Profits : professions libérales",
     places: [
       [1650, "1", "Recettes"],
-      [1653, "6, a", "Plus-values à 16,5 %"],
-      [1667, "8, b", "Plus-values et indemnités à 33 %"],
+      [1653, "6, a", "Plus-values à 16,5\u00A0%"],
+      [1667, "8, b", "Plus-values et indemnités à 33\u00A0%"],
       [1656, "9", "Cotisations sociales"],
       [1669, "10, b", "Rémunération du conjoint aidant"],
       [1657, "10, c", "Autres frais professionnels"],
@@ -285,7 +285,7 @@ const FORM: Frame[] = [
     page: 21,
     frame: "XXI",
     title: "Activité indépendante antérieure",
-    places: [[1686, "1, a", "Plus-values à 10 %"]],
+    places: [[1686, "1, a", "Plus-values à 10\u00A0%"]],
   },
 ]
 
@@ -307,7 +307,7 @@ const NOTES: Record<number, string> = {
   3360: COPY_CERTIFICATE,
   3370: COPY_CERTIFICATE,
   1358: COPY_CERTIFICATE,
-  1394: "Le total des attestations d'au moins 40 €.",
+  1394: "Le total des attestations d'au moins 40\u00A0€.",
   1390: "Ajoutez le nom et l'adresse de la personne qui la reçoit.",
 }
 
@@ -402,7 +402,7 @@ function personValues(input: HouseholdInput, index: number, answers: WizardAnswe
   put(values, 3100, p.oldHomeLoan?.cadastralIncome)
   put(values, 3355, p.oldHomeLoan?.capital)
   put(values, 3351, p.oldHomeLoan?.insurance)
-  put(values, 1358, p.otherHomeLoan?.capital)
+  put(values, 1358, (p.otherHomeLoan?.capital ?? 0) + (p.otherLoanCapital ?? 0))
   put(values, 1353, (p.otherHomeLoan?.insurance ?? 0) + (p.longTermSavings ?? 0))
 
   put(values, 3385, p.listedBuilding)
@@ -500,7 +500,7 @@ function manualParts(input: HouseholdInput, isApproximate: boolean): ManualPart[
       part: 1,
       page: 9,
     },
-    any((p) => p.oldHomeLoan || p.otherHomeLoan) && {
+    any((p) => p.oldHomeLoan || p.otherHomeLoan || p.otherLoanCapital) && {
       id: "loanCertificate",
       text: "Pour ce prêt, l'attestation 281.61 dit quelle partie du capital compte. Comparez-la avec les montants ci-dessus.",
     },

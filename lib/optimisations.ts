@@ -6,6 +6,7 @@ import {
   hasSalaryStep,
   isCouple,
   needsLoanAmount,
+  needsLoanYear,
   needsOldLoanDetails,
   withDefaultAnswers,
   type WizardAnswers,
@@ -206,7 +207,17 @@ export function getIncompleteItems(saved: WizardAnswers): IncompleteItem[] {
       },
     answers.housingStatus === "ProprietaireAvecPret" &&
       answers.hasMortgagePayments === "Oui" &&
-      (!answers.mortgageYear || !((answers.mortgageInterest ?? 0) + (answers.mortgageCapital ?? 0))) && {
+      (answers.mortgageInterest ?? 0) + (answers.mortgageCapital ?? 0) > 0 &&
+      needsLoanYear(answers) &&
+      !answers.mortgageYear && {
+        id: "mortgage_year",
+        label: "Année de votre prêt",
+        reason: "L'avantage dépend de l'année où vous avez conclu le prêt.",
+        stepId: "mortgage",
+      },
+    answers.housingStatus === "ProprietaireAvecPret" &&
+      answers.hasMortgagePayments === "Oui" &&
+      !((answers.mortgageInterest ?? 0) + (answers.mortgageCapital ?? 0)) && {
         id: "mortgage",
         label: "Prêt hypothécaire",
         reason: "Indiquez l'année du prêt et les montants payés.",

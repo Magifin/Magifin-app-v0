@@ -1,12 +1,13 @@
 import { formatAmount } from "@/lib/amount"
 import type { ForeignRow } from "@/lib/tax-form/extract"
 import type { WizardAnswers } from "@/lib/wizard/answers"
-import type { HouseholdAmount, ImportedAnswers } from "@/lib/wizard/import"
+import type { HouseholdAmount, ImportedAmount, ImportedAnswers } from "@/lib/wizard/import"
 import {
   ACTIVITY_FIELDS,
   EXPENSE_FIELDS,
   OTHER_EXPENSE_FIELDS,
   OTHER_INCOME_GROUPS,
+  OTHER_LOAN_INTEREST_UNTIL,
   PENSION_FIELD,
   PROPERTY_FIELDS,
   SALARY_FIELDS,
@@ -17,16 +18,20 @@ import {
 import {
   ADVANCE_PAYMENTS_CODE,
   BOX,
+  COMMUTING_EXEMPT_CODE,
   HELPER_PAY_CODE,
   HOUSEHOLD_CODES,
   NEIGHBOURS,
-  OTHER_HOME_LOAN_CODES,
+  OTHER_HOME_CAPITAL_CODE,
+  OTHER_HOME_INTEREST_CODE,
   OWN_CADASTRAL_INCOME_CODE,
-  OWN_HOME_LOAN_CODES,
+  OWN_HOME_LOAN,
   PERSON_CODES,
   SECONDARY_ACTIVITY_CODES,
 } from "./fields"
 import type { TaxFormCodes } from "./read-codes"
+import { getAvailableTaxYears } from "@/lib/fiscal/tax-year"
+import { loadRuleBook } from "../household/rule-book"
 
 const FIELDS: { stepId: string; fields: PersonField[] }[] = [
   { stepId: "revenu", fields: SALARY_FIELDS },
@@ -48,8 +53,29 @@ const PEOPLE = ["you", "partner"] as const
 const PARTNER = 1000
 const SALARY = PERSON_CODES.salary![0]
 const CONTRIBUTION = PERSON_CODES.socialContributionWithheld![0]
+const DEPENDANTS = new Set([
+  "children",
+  "childrenDisabled",
+  "childrenUnderThree",
+  "sharedChildren",
+  "sharedChildrenDisabled",
+  "sharedChildrenUnderThree",
+  "dependants66",
+  "otherDependants",
+])
 /** In euros, well above the legal yearly maximum of about 731 euros for a household */
 const MAX_SPECIAL_CONTRIBUTION = 1000
+
+const COMMUTING_LABELS = {
+  commutingPublicTransport: "Trajets domicile-travail remboursés, transports en commun",
+  commutingOther: "Trajets domicile-travail remboursés, voiture, vélo ou autre",
+}
+const LOAN_YEAR = "Votre déclaration ne la donne pas, et l'avantage en dépend. Pour un prêt refinancé, indiquez l'année du premier."
+const LOAN_AMOUNT = "Seule une première partie du prêt donne un avantage. Le montant figure dans votre contrat de prêt."
+const cents = (value: number) => Math.round(value * 100) / 100
+
+const EXEMPT_NOTE =
+  "Repris de votre déclaration. Ce montant est exonéré\u00A0: il n'augmente pas votre impôt. Votre employeur a remboursé plus\u00A0? Indiquez le total de votre fiche 281.10."
 
 /** Turns the codes of a tax return into answers of the questionnaire. Never guesses: what is not clear stays a question. */
 export function toImportedAnswers(
@@ -91,6 +117,112 @@ export function toImportedAnswers(
       stepId: "otherIncome",
       message: `Le document contient d'autres revenus de l'étranger (${countries}). Vérifiez comment ils sont repris.`,
     })
+  }
+
+  /** The exempt part is all of the public transport, and the rest up to a maximum */
+  const splitCommuting = (person: (typeof PEOPLE)[number], index: number) => {
+    const exempt = total([COMMUTING_EXEMPT_CODE + index * PARTNER])
+    if (!exempt) return
+    const max = filingYear && getAvailableTaxYears().includes(filingYear) ? loadRuleBook(filingYear)("commuting_exempt_max") : null
+    const publicTransport = max === null ? 0 : cents(exempt - max)
+    const paid = amounts.find(({ slot }) => "field" in slot && slot.person === person && slot.field === "commutingOther")
+    const line = (field: "commutingPublicTransport" | "commutingOther", value: number) => ({
+      label: COMMUTING_LABELS[field],
+      value,
+      unit: "€" as const,
+      slot: { person, field },
+      stepId: "otherIncome",
+    })
+    // Only the exempt part is there: then the employer paid at least that much, and it is not taxed
+    if (!paid) {
+      if (publicTransport > 0) amounts.push(line("commutingPublicTransport", publicTransport))
+      amounts.push({ ...line("commutingOther", publicTransport > 0 ? max! : exempt), note: EXEMPT_NOTE })
+      return
+    }
+    if (publicTransport <= 0) return
+    amounts.splice(amounts.indexOf(paid), 1, line("commutingPublicTransport", publicTransport))
+    const other = cents(paid.value - publicTransport)
+    if (other > 0) amounts.push(line("commutingOther", other))
+  }
+
+  const readLoans = () => {
+    const both = (codes: number[]) => codes.flatMap((code) => [code, code + PARTNER])
+    const add = (household: HouseholdAmount, label: string, value: number | undefined, more: Partial<ImportedAmount> = {}) => {
+      if (value) amounts.push({ label, value, unit: "€", slot: { household }, stepId: "mortgage", ...more })
+    }
+    const ask = (household: HouseholdAmount, label: string, unit: ImportedAmount["unit"], missing: string, fromYear?: number) =>
+      amounts.push({ label, value: 0, unit, slot: { household }, stepId: "mortgage", missing, fromYear })
+
+    const cadastralIncome = total(both([OWN_CADASTRAL_INCOME_CODE]))
+    if (cadastralIncome !== undefined) choices.ownCadastralIncome = cadastralIncome
+
+    const payments = total(both(OWN_HOME_LOAN.payments))
+    const interest = total(both(OWN_HOME_LOAN.interest))
+    const capital = total(both(OWN_HOME_LOAN.capital))
+    const insurance = total(both(OWN_HOME_LOAN.insurance))
+    const isUnclear = total(both(OWN_HOME_LOAN.other)) !== undefined || (payments && (interest || capital))
+    const isOwnHome = Boolean(payments || interest || capital || insurance || isUnclear)
+
+    const otherInterest = PEOPLE.map((_, index) => total([OTHER_HOME_INTEREST_CODE + index * PARTNER]))
+    const otherCapital = PEOPLE.map((_, index) => total([OTHER_HOME_CAPITAL_CODE + index * PARTNER]))
+    const isOtherHome = [...otherInterest, ...otherCapital].some(Boolean)
+    if (!isOwnHome && !isOtherHome) return
+
+    choices.housingStatus = "ProprietaireAvecPret"
+    choices.hasMortgagePayments = "Oui"
+    choices.propertyUse = isOwnHome ? "HabitationPropreUnique" : "Autre"
+    facts.push(
+      { label: "Logement", value: "Propriétaire, avec un prêt", stepId: "housing" },
+      { label: "Bien financé par le prêt", value: isOwnHome ? "Habitation propre" : "Autre bien", stepId: "propertyUse" },
+    )
+    // Who borrowed, from the column of each person
+    const codes = isOwnHome
+      ? [...OWN_HOME_LOAN.payments, ...OWN_HOME_LOAN.capital]
+      : [OTHER_HOME_CAPITAL_CODE, OTHER_HOME_INTEREST_CODE]
+    const [first, second] = [0, PARTNER].map((column) => codes.some((code) => values.has(code + column)))
+    if (values.has(BOX.couple) && (first || second)) {
+      choices.mortgageBorrowers = first && second ? "both" : first ? "you" : "partner"
+    }
+
+    const later = (filingYear ?? 0) + 1
+    if (!isOwnHome) {
+      const sum = (parts: (number | undefined)[]) => cents(parts.reduce<number>((all, part) => all + (part ?? 0), 0))
+      choices.declaredLoanCapital = sum(otherCapital)
+      add("mortgageInterest", "Intérêts du prêt de votre autre bien", sum(otherInterest), { untilYear: OTHER_LOAN_INTEREST_UNTIL })
+      add("mortgageCapital", "Capital remboursé pour votre autre bien", sum(otherCapital))
+      // This return already says which part counts. For another year, Magifin calculates it.
+      ask("mortgageYear", "Année du prêt", "année", LOAN_YEAR, later)
+      ask("mortgageAmount", "Montant emprunté au départ", "€", LOAN_AMOUNT, later)
+      return
+    }
+
+    if (isUnclear) {
+      ask("mortgageCapital", "Intérêts et capital de votre prêt", "€", "Reprenez les montants de l'attestation 281.61 de votre banque.")
+    } else {
+      add("mortgageCapital", "Intérêts et capital de votre prêt", payments)
+      add("mortgageInterest", "Intérêts de votre prêt", interest)
+      add("mortgageCapital", "Capital remboursé de votre prêt", capital)
+      if (capital) choices.declaredLoanCapital = capital
+    }
+    if (insurance) {
+      choices.mortgageInsuranceYesNo = "Oui"
+      choices.mortgageInsuranceCategory = "solde_restant_du"
+      choices.mortgageInsuranceLinkedToLoan = true
+      add("mortgageInsuranceAnnualPremium", "Assurance de votre prêt", insurance, { stepId: "mortgageInsurance" })
+    }
+    const is2015 = !isUnclear && total(both([OWN_HOME_LOAN.payments2015])) === payments && payments !== undefined
+    if (is2015) {
+      choices.mortgageYear = 2015
+      facts.push({ label: "Année du prêt", value: "2015", stepId: "mortgage" })
+    } else ask("mortgageYear", "Année du prêt", "année", LOAN_YEAR)
+
+    // A second loan, for a property where the person does not live
+    for (const [index, person] of PEOPLE.entries()) {
+      const line = (field: "otherLoanInterest" | "otherLoanCapital", label: string, value = 0, untilYear?: number) =>
+        value && amounts.push({ label, value, unit: "€", slot: { person, field }, stepId: "otherProperty", untilYear })
+      line("otherLoanInterest", "Intérêts du prêt de votre autre bien", otherInterest[index], OTHER_LOAN_INTEREST_UNTIL)
+      line("otherLoanCapital", "Capital remboursé pour votre autre bien", otherCapital[index])
+    }
   }
 
   // Amounts of each person
@@ -154,7 +286,8 @@ export function toImportedAnswers(
   }
   const STATUS = { Salarie: "Salarié(e)", Retraite: "Retraité(e)", Independant: "Indépendant(e)", Etudiant: "Étudiant(e)" }
   if (choices.status) facts.push({ label: "Statut", value: STATUS[choices.status], stepId: "status" })
-  if (has("you", "commutingOther") || has("partner", "commutingOther")) {
+  PEOPLE.forEach(splitCommuting)
+  if (PEOPLE.some((person, index) => has(person, "commutingOther") && !values.has(COMMUTING_EXEMPT_CODE + index * PARTNER))) {
     toCheck.push({
       stepId: "otherIncome",
       message: "Trajets domicile-travail : indiquez s'il s'agit de transports en commun, qui sont exonérés en entier.",
@@ -221,25 +354,15 @@ export function toImportedAnswers(
     facts.push({ label: "Handicap lourd reconnu", value: "Partenaire", stepId: "situation" })
   }
 
-  // Home. The payments are asked again, because the form does not give the year of the loan.
-  const both = (codes: number[]) => codes.flatMap((code) => [code, code + PARTNER])
-  const ownHome = total(both(OWN_HOME_LOAN_CODES))
-  const otherHome = total(both(OTHER_HOME_LOAN_CODES))
-  const cadastralIncome = total(both([OWN_CADASTRAL_INCOME_CODE]))
-  if (cadastralIncome !== undefined) choices.ownCadastralIncome = cadastralIncome
-  if (ownHome || otherHome) {
-    choices.housingStatus = "ProprietaireAvecPret"
-    choices.hasMortgagePayments = "Oui"
-    choices.propertyUse = ownHome ? "HabitationPropreUnique" : "Autre"
-    facts.push(
-      { label: "Logement", value: "Propriétaire, avec un prêt", stepId: "housing" },
-      { label: "Bien financé par le prêt", value: ownHome ? "Habitation propre" : "Autre bien", stepId: "propertyUse" },
-    )
-    toCheck.push({
-      stepId: "mortgage",
-      message: `Prêt hypothécaire : le document indique ${formatAmount((ownHome ?? 0) + (otherHome ?? 0))} €. Indiquez l'année du prêt et les montants de votre attestation.`,
-    })
+  // Without a single code about children or others, nobody is dependent. Only when the family situation was read too.
+  const dependantCodes = Object.entries(HOUSEHOLD_CODES).flatMap(([key, { codes }]) => (DEPENDANTS.has(key) ? codes : []))
+  const isRead = (isCouple || isSingle) && values.size > 1
+  if (isRead && !dependantCodes.some((code) => values.has(code) || unsure.includes(code))) {
+    Object.assign(choices, { children: 0, sharedChildren: 0, dependants66: 0, otherDependants: 0 })
+    facts.push({ label: "Personnes à charge", value: "Aucune", stepId: "children" })
   }
+
+  readLoans()
 
   return {
     filingYear,

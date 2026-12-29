@@ -34,6 +34,8 @@ const ADVANTAGES: { id: string; remove: (input: HouseholdInput) => HouseholdInpu
         housingBonus: undefined,
         oldHomeLoan: undefined,
         otherHomeLoan: undefined,
+        otherLoanCapital: 0,
+        otherLoanInterest: 0,
       })),
   },
   { id: "pensionSavings", remove: (i) => mapPeople(i, (p) => ({ ...p, pensionSavings: 0 })) },

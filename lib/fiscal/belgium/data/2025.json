@@ -55,6 +55,7 @@
     {"id": "alimony_received_rate", "region": "all", "value": 0.8, "unit": "rate", "status": "confirmed", "source": "De Gand & Partners, declaration 2025"},
     {"id": "cadastral_index", "region": "all", "value": 2.1763, "unit": "factor", "status": "confirmed", "source": "Wolters Kluwer ceilings, declaration 2025"},
     {"id": "cadastral_increase", "region": "all", "value": 1.4, "unit": "factor", "status": "confirmed", "source": "CIR 92"},
+    {"id": "other_home_interest_share", "region": "all", "value": 1, "unit": "rate", "status": "confirmed", "source": "CIR 92 art. 14, last year: income of 2024 (circular 2026/C/2)"},
     {"id": "overtime_rate_a", "region": "all", "value": 0.6681, "unit": "rate", "status": "confirmed", "source": "SPF tax form 2025, Wallonia"},
     {"id": "overtime_rate_b", "region": "all", "value": 0.5775, "unit": "rate", "status": "confirmed", "source": "SPF tax form 2025, Wallonia"},
     {"id": "work_bonus_rate_a", "region": "all", "value": 0.3314, "unit": "rate", "status": "confirmed", "source": "SPF tax form 2025, Wallonia"},

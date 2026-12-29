@@ -107,6 +107,11 @@ export interface WizardAnswers {
   mortgageBorrowers: MortgageBorrowers
   /** The whole amount borrowed. Asked for loans from before 2005 and for other homes. */
   mortgageAmount: number | null
+  /**
+   * Capital as the tax return of this year has it, already limited to the part that counts. The year and the
+   * amount of the loan are then no longer needed, as long as `mortgageCapital` is still this amount.
+   */
+  declaredLoanCapital: number | null
   /** Dependent children on 1 January after a loan from before 2005 */
   mortgageChildren: number
   /** Code 3100: cadastral income of the own home, not indexed */
@@ -165,6 +170,33 @@ export function receivedDividends(answers: WizardAnswers): YesNo {
   return people.some((person) => (person.dividendTaxWithheld ?? 0) > 0) ? "Oui" : answers.hasDividends
 }
 
+/** The capital still is the one of the tax return of this year */
+export function isDeclaredLoan(answers: WizardAnswers): boolean {
+  return (
+    answers.declaredLoanCapital !== null &&
+    answers.importedYear === answers.taxYear &&
+    answers.declaredLoanCapital === (answers.mortgageCapital ?? 0)
+  )
+}
+
+/** For another property, the tax return already says everything the year is needed for */
+export function needsLoanYear(answers: WizardAnswers): boolean {
+  return paysLoan(answers) && !(answers.propertyUse === "Autre" && isDeclaredLoan(answers))
+}
+
+/** The question about the loan is about a property where the person does not live */
+export const isOtherHomeLoan = (answers: WizardAnswers) => paysLoan(answers) && answers.propertyUse === "Autre"
+
+/** The tax return has one amount for the interest and the capital of a loan for the own home */
+export function isInterestIncluded(answers: WizardAnswers): boolean {
+  return (
+    answers.propertyUse === "HabitationPropreUnique" &&
+    answers.mortgageInterest === null &&
+    (answers.mortgageYear === null || answers.mortgageYear >= 2005) &&
+    answers.documentSteps.includes("mortgage")
+  )
+}
+
 /** Loan from 1989 to 2004 for the own home, which still has its own rules */
 export function needsOldLoanDetails(answers: WizardAnswers): boolean {
   const year = answers.mortgageYear ?? 0
@@ -173,6 +205,7 @@ export function needsOldLoanDetails(answers: WizardAnswers): boolean {
 
 /** Only the first part of the amount borrowed gives an advantage */
 export function needsLoanAmount(answers: WizardAnswers): boolean {
+  if (isDeclaredLoan(answers)) return false
   const year = answers.mortgageYear ?? 0
   return (
     needsOldLoanDetails(answers) ||
@@ -302,6 +335,7 @@ export const defaultAnswers: WizardAnswers = {
   mortgageYear: null,
   mortgageBorrowers: null,
   mortgageAmount: null,
+  declaredLoanCapital: null,
   mortgageChildren: 0,
   ownCadastralIncome: null,
   donations: 0,

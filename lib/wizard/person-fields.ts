@@ -38,6 +38,8 @@ export type PersonFieldId =
   | "otherCadastralIncome"
   | "businessCadastralIncome"
   | "businessRent"
+  | "otherLoanCapital"
+  | "otherLoanInterest"
   | "pensionSavings"
   | "serviceVouchers"
   | "actualWorkExpenses"
@@ -100,6 +102,8 @@ export interface PersonField {
   onlyWith?: PersonFieldId
   /** First declaration year that asks this amount */
   fromYear?: number
+  /** Last declaration year that asks this amount */
+  untilYear?: number
 }
 
 export interface FieldGroup {
@@ -283,6 +287,9 @@ export function otherIncomeGroups(taxYear: number | null): FieldGroup[] {
   }))
 }
 
+/** From the declaration 2026, interest on a loan for another property no longer lowers the tax */
+export const OTHER_LOAN_INTEREST_UNTIL = 2025
+
 export const PROPERTY_FIELDS: PersonField[] = [
   {
     id: "otherCadastralIncome",
@@ -297,6 +304,17 @@ export const PROPERTY_FIELDS: PersonField[] = [
     help: "Montant non indexé.",
   },
   { id: "businessRent", label: "Loyers bruts reçus de l'entreprise" },
+  {
+    id: "otherLoanInterest",
+    untilYear: OTHER_LOAN_INTEREST_UNTIL,
+    info: "Les intérêts d'un prêt pour un bien que vous n'habitez pas se déduisent des revenus de vos biens, pour la dernière fois dans la déclaration 2025.",
+    label: "Intérêts payés pour le prêt de ce bien",
+  },
+  {
+    id: "otherLoanCapital",
+    label: "Capital remboursé pour le prêt de ce bien",
+    help: "Le montant de votre déclaration.",
+  },
 ]
 
 export const PENSION_FIELD: PersonField = {

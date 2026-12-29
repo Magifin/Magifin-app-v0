@@ -22,6 +22,8 @@ import {
   needsOldLoanDetails,
   useWizard,
 } from "@/lib/wizard-store"
+import { isInterestIncluded, isOtherHomeLoan, needsLoanYear } from "@/lib/wizard/answers"
+import { OTHER_LOAN_INTEREST_UNTIL } from "@/lib/wizard/person-fields"
 import { peopleOf } from "@/lib/wizard/people"
 
 /** One question of the questionnaire, connected to the answers. The ones with cards to choose from: see TopicPage. */
@@ -143,6 +145,8 @@ export function Question({ stepId }: { stepId: string }) {
       return (
         <StepOtherProperty
           value={answers.hasOtherProperty}
+          taxYear={answers.taxYear}
+          hasLoanQuestion={isOtherHomeLoan(answers)}
           onChange={(v) => setAnswer("hasOtherProperty", v)}
           people={people}
         />
@@ -152,6 +156,9 @@ export function Question({ stepId }: { stepId: string }) {
         <StepMortgage
           hasMortgagePayments={answers.hasMortgagePayments}
           mortgageYear={answers.mortgageYear}
+          needsYear={needsLoanYear(answers)}
+          hasInterest={!isOtherHomeLoan(answers) || (answers.taxYear ?? 0) <= OTHER_LOAN_INTEREST_UNTIL}
+          isInterestIncluded={isInterestIncluded(answers)}
           loanAmount={
             needsLoanAmount(answers)
               ? { value: answers.mortgageAmount, onChange: (v) => setAnswer("mortgageAmount", v) }

@@ -108,11 +108,24 @@ export const BOX = {
   partnerSevereDisability: 2028,
 } as const
 
-/** Payments for a home loan. The form does not give the year of the loan, which the tax depends on. */
-export const OWN_HOME_LOAN_CODES = [
-  3324, 3325, 3360, 3361, 3370, 3371, 3133, 3138, 3134, 3139, 3150, 3146, 3359, 3355, 3356, 3358, 3350, 3351, 3352,
-]
-export const OTHER_HOME_LOAN_CODES = [1358]
+/** Exempt part of what the employer paid for commuting. It tells how much of it was public transport. */
+export const COMMUTING_EXEMPT_CODE = 1255
+
+/** Payments for the loan of the own home. The form does not give the year of the loan, which the tax depends on. */
+export const OWN_HOME_LOAN = {
+  /** Interest and capital in one amount, loans from 2005 */
+  payments: [3324, 3360, 3370],
+  /** Only for a loan of 2015 */
+  payments2015: 3360,
+  interest: [3146],
+  capital: [3355],
+  insurance: [3325, 3361, 3371, 3351],
+  /** Seldom used: Magifin asks for the amounts of the certificate */
+  other: [3133, 3138, 3134, 3139, 3150, 3359, 3356, 3358, 3350, 3352],
+}
+export const OTHER_HOME_CAPITAL_CODE = 1358
+/** Interest on a loan for other property, until the declaration 2025 */
+export const OTHER_HOME_INTEREST_CODE = 1146
 export const OWN_CADASTRAL_INCOME_CODE = 3100
 
 /** Salary of these countries that is exempt in Belgium still counts for the municipal tax */

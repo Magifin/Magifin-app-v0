@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ArrowRight, CircleCheck, FileText, FileUp, ListChecks } from "lucide-react"
@@ -13,12 +13,14 @@ interface ImportCardProps {
   href: string
   /** Text of a question that the document already answered, or null */
   filledText: string | null
+  /** What the document does not say, under that text */
+  toComplete?: ReactNode
   /** One line of text, next to the questions */
   isShort?: boolean
 }
 
 /** Offers, next to each question, to fill in the questionnaire from a tax return: chosen or dropped right here */
-export function ImportCard({ href, filledText, isShort }: ImportCardProps) {
+export function ImportCard({ href, filledText, toComplete, isShort }: ImportCardProps) {
   const router = useRouter()
   const input = useRef<HTMLInputElement>(null)
   const [isOver, setIsOver] = useState(false)
@@ -66,7 +68,10 @@ export function ImportCard({ href, filledText, isShort }: ImportCardProps) {
       ) : filledText ? (
         <div className="flex items-center gap-3 text-sm">
           <CircleCheck className="h-5 w-5 shrink-0 text-accent" aria-hidden />
-          <p className="flex-1 text-foreground">{filledText}</p>
+          <div className="flex-1">
+            <p className="text-foreground">{filledText}</p>
+            {toComplete}
+          </div>
           <button
             type="button"
             onClick={open}

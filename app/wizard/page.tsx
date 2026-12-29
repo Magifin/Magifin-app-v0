@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
-import { ArrowLeft, ArrowRight, Clock, Save } from "lucide-react"
+import { ArrowLeft, ArrowRight, CircleAlert, Clock, Save } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { WizardProgress } from "@/components/wizard/wizard-progress"
 import { AccountDropdown } from "@/components/account-dropdown"
@@ -15,6 +15,7 @@ import { SaveSimulationDialog } from "@/components/results/save-simulation-dialo
 import { StartedDraftChoice } from "@/components/started-draft-choice"
 import { EstimateCard, EstimateLine } from "@/components/wizard/estimate"
 import { FirstResult } from "@/components/wizard/first-result"
+import { getIncompleteItems } from "@/lib/optimisations"
 import { MissingAmounts } from "@/components/wizard/missing-amounts"
 import { Question } from "@/components/wizard/question"
 import { PageTitle, QuestionSection } from "@/components/wizard/step-heading"
@@ -195,7 +196,8 @@ function WizardContent() {
   const [opened, setOpened] = useState({ pageId: page.id, answers })
   if (opened.pageId !== page.id || (!isReady && opened.answers !== answers)) setOpened({ pageId: page.id, answers })
 
-  const isBack = resultOpened || completedStepIds.includes(currentStepId)
+  const isBack =
+    resultOpened || completedStepIds.includes(currentStepId) || answers.documentSteps.includes(currentStepId)
   useEffect(() => {
     if (!isReady) return
     const section = document.getElementById(`question-${currentStepId}`)
@@ -216,7 +218,16 @@ function WizardContent() {
   }, [isReady, currentStepId])
 
   // A secondary question can wait: the result page offers it again
-  const canPass = page.group === "secondary" && mapWizardAnswers(answers).status === "ready"
+  const canPass =
+    page.group === "secondary" && (mapWizardAnswers(answers).status === "ready" || answers.importedSteps.length > 0)
+  // Someone can open a secondary page first, from the check of a document: a result still needs the main questions
+  const firstMissingMain = canViewResults
+    ? undefined
+    : pages
+        .filter(({ id, group }) => group === "main" && id !== page.id)
+        .flatMap(({ stepIds }) => stepIds)
+        .find((id) => !isStepAnswered(id, answers))
+  const nextStepId = getNextStepId(currentStepId, answers, hasFirstResult) ?? firstMissingMain ?? null
   const isUnchanged = opened.answers === answers
   const isPassing = canPass && isUnchanged && getAnsweredSteps(page, answers).length === 0
 
@@ -232,7 +243,6 @@ function WizardContent() {
 
   const handleNext = () => {
     completePage(isPassing ? {} : declined)
-    const nextStepId = getNextStepId(currentStepId, answers, hasFirstResult)
     if (nextStepId) {
       goToStep(nextStepId)
     } else {
@@ -264,6 +274,8 @@ function WizardContent() {
     : page.id !== "place" && page.stepIds.every((id) => answers.importedSteps.includes(id))
       ? `Déjà rempli, avec votre ${importedDocument} ou vos réponses. Vous pouvez encore changer la réponse.`
       : `Votre ${importedDocument} est reprise.`
+  /** Amounts that the document does not give, asked on another page */
+  const stillMissing = filledText ? getIncompleteItems(answers).filter(({ stepId }) => !page.stepIds.includes(stepId)) : []
   const importUrl = editingSimulationId || completedStepIds.length > 0 ? buildImportUrl() : "/import?from=wizard"
   const importLink = !filledText && page.id !== "place" && <ImportCard href={importUrl} filledText={null} isShort />
 
@@ -295,7 +307,7 @@ function WizardContent() {
     )
   }
 
-  const isLastPage = getNextStepId(currentStepId, answers, hasFirstResult) === null
+  const isLastPage = nextStepId === null
   // On the main questions, as soon as there is an amount to show
   const showResults =
     isLastPage || (canViewResults && (isResultFirst || page.group === "secondary" || estimate.answer !== null))
@@ -414,7 +426,28 @@ function WizardContent() {
               <div className="flex-1">
                 {filledText && (
                   <div className="mb-6">
-                    <ImportCard href={importUrl} filledText={filledText} />
+                    <ImportCard
+                      href={importUrl}
+                      filledText={filledText}
+                      toComplete={
+                        stillMissing.length > 0 && (
+                          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-amber-800">
+                            <CircleAlert className="h-4 w-4 shrink-0 text-amber-600" aria-hidden />
+                            Encore à compléter :
+                            {stillMissing.map((item) => (
+                              <button
+                                key={item.id}
+                                type="button"
+                                onClick={() => handleOpen(item.stepId)}
+                                className="cursor-pointer font-medium underline underline-offset-4"
+                              >
+                                {item.label}
+                              </button>
+                            ))}
+                          </p>
+                        )
+                      }
+                    />
                   </div>
                 )}
                 <p className="mb-1 text-sm text-muted-foreground">
@@ -441,7 +474,7 @@ function WizardContent() {
                 ) : (
                   page.stepIds.map((id) => {
                     const question = (
-                      <MissingAmounts key={id} answers={answers} isShown={resultOpened || completedStepIds.includes(id)}>
+                      <MissingAmounts key={id} answers={answers} isShown={resultOpened || completedStepIds.includes(id) || answers.documentSteps.includes(id)}>
                         <Question stepId={id} />
                       </MissingAmounts>
                     )
