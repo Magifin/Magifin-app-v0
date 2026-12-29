@@ -37,6 +37,11 @@ export const UNCOVERED_CASES = [
     text: "Indemnité de départ, bonus ou pécule de vacances anticipé de votre société, honoraires payés en retard par une administration.",
   },
   {
+    id: "cpti",
+    label: "Pension CPTI",
+    text: "Vous versez pour cette pension complémentaire d'indépendant sans société. La PLCI n'est pas concernée.",
+  },
+  {
     id: "abroad",
     label: "Activité imposée à l'étranger",
     text: "Vous payez aussi des impôts dans un autre pays pour cette activité.",
@@ -74,7 +79,6 @@ export const UNCOVERED_CASES = [
 export const OTHER_GAPS = [
   "Un revenu gagné à l'étranger, autre qu'un salaire",
   "Les droits d'auteur, aussi pour un salarié",
-  "La convention de pension pour indépendants sans société (CPTI)",
   "Les versements anticipés payés entre le 22 décembre 2026 et le 22 février 2027",
   "Un prêt hypothécaire conclu avant 1989",
   "La vente d'une participation de 20\u00A0% ou plus dans une société",

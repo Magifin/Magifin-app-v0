@@ -7,8 +7,12 @@ import { getIncompleteItems } from "@/lib/optimisations"
 import type { WizardAnswers } from "@/lib/wizard-store"
 
 export type Person = "you" | "partner"
-/** The year of a loan is no amount, but the calculation waits for it in the same way */
-type MissingId = AmountId | "mortgageYear"
+/** These two are no amounts, but the calculation waits for them in the same way */
+type MissingId = AmountId | "mortgageYear" | "childcareUnderThree"
+const OTHER_QUESTIONS: Record<string, MissingId> = {
+  mortgage_year: "mortgageYear",
+  childcare_under_three: "childcareUnderThree",
+}
 export interface MissingAmount {
   id: MissingId
   /** Whose amount it is. Undefined: of anyone in the household. */
@@ -21,7 +25,7 @@ const MissingContext = createContext<MissingAmount[]>([])
 export function MissingAmounts({ answers, isShown, children }: { answers: WizardAnswers; isShown: boolean; children: ReactNode }) {
   const missing = isShown
     ? getIncompleteItems(answers).flatMap(({ id, missingFor }) => {
-        const amount: MissingId | null = id === "mortgage_year" ? "mortgageYear" : amountOfIncompleteItem(answers, id)
+        const amount = OTHER_QUESTIONS[id] ?? amountOfIncompleteItem(answers, id)
         return amount ? [{ id: amount, people: missingFor }] : []
       })
     : []

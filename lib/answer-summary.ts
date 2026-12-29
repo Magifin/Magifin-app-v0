@@ -8,6 +8,7 @@ import {
   isCouple,
   isInterestIncluded,
   isOtherHomeLoan,
+  needsChildcareUnderThree,
   needsLoanAmount,
   needsLoanYear,
   needsOldLoanDetails,
@@ -128,7 +129,11 @@ export function listAnswers(answers: WizardAnswers, municipality?: string): Answ
         ]
       case "childcare":
         return hasChildren(answers) && answers.childcare === "Oui"
-          ? [amount("Frais de garde", "childcareCost"), amount("Jours de garde", "childcareDays")]
+          ? [
+              amount("Frais de garde", "childcareCost"),
+              amount("Jours de garde", "childcareDays"),
+              count("Enfants de moins de 3 ans gardés", needsChildcareUnderThree(answers) ? (answers.childcareUnderThree ?? 0) : 0),
+            ]
           : []
       case "housing":
         return [["Logement", answers.housingStatus && HOUSING[answers.housingStatus]]]

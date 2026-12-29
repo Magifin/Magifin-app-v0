@@ -324,6 +324,8 @@ export function toImportedAnswers(
     const unit = stepId === "children" ? "nombre" : "€"
     amounts.push({ label, value, unit, slot: { household: key as HouseholdAmount }, stepId })
     if (stepId === "childcare" && value > 0) {
+      // The return only counts children under 3 without childcare costs
+      choices.childcareUnderThree = 0
       amounts.push({
         label: "Nombre total de jours de garde",
         value: 0,

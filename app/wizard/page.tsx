@@ -15,6 +15,7 @@ import { ImportCard } from "@/components/import/import-card"
 import { SaveConflict } from "@/components/results/save-conflict"
 import { SaveSimulationDialog } from "@/components/results/save-simulation-dialog"
 import { StartedDraftChoice } from "@/components/started-draft-choice"
+import { CHILDCARE_CHILD_ID } from "@/components/wizard/childcare-amounts"
 import { EarlierAnswersNote } from "@/components/wizard/earlier-answers-note"
 import { EstimateCard, EstimateLine } from "@/components/wizard/estimate"
 import { FirstResult } from "@/components/wizard/first-result"
@@ -29,7 +30,7 @@ import { useAuth } from "@/lib/auth-context"
 import { mapWizardAnswers } from "@/lib/fiscal/belgium/household/from-wizard"
 import { getAvailableTaxYears } from "@/lib/fiscal/tax-year"
 import { buildFolderUrl, buildImportUrl, readFolderTab } from "@/lib/resume-url"
-import { getUncoveredCases } from "@/lib/wizard/answers"
+import { getUncoveredCases, needsChildcareUnderThree } from "@/lib/wizard/answers"
 import { isFilledIn, isOptional, isStepAnswered } from "@/lib/wizard/open-questions"
 import {
   FIRST_RESULT,
@@ -204,6 +205,18 @@ function WizardContent() {
         : answers.status === "Independant" && answers.alsoSalary === null
           ? { id: SALARY_ID, title: "Avez-vous aussi reçu un salaire\u00A0?" }
           : null
+  /** Easy to overlook, and it changes the amount: going on leads to this question first */
+  const isOverlooked =
+    page.stepIds.includes("childcare") && needsChildcareUnderThree(answers) && answers.childcareUnderThree === null
+  const [checkedPageId, setCheckedPageId] = useState<string | null>(null)
+  const stopAtOverlooked = () => {
+    if (!isOverlooked) return false
+    setCheckedPageId(page.id)
+    const question = document.getElementById(CHILDCARE_CHILD_ID)
+    question?.scrollIntoView({ block: "center", behavior: "smooth" })
+    question?.querySelector("button")?.focus({ preventScroll: true })
+    return true
+  }
   const beforeResult = countBeforeResult(answers, completedStepIds, currentStepId)
   const canViewResults = beforeResult === 0
   // What is on this page is checked by reading it: the amount follows while it is open
@@ -269,6 +282,7 @@ function WizardContent() {
   }
 
   const handleNext = () => {
+    if (stopAtOverlooked()) return
     completePage(isPassing ? {} : declined)
     if (nextStepId) {
       goToStep(nextStepId)
@@ -290,6 +304,7 @@ function WizardContent() {
   }
 
   const handleViewResults = () => {
+    if (stopAtOverlooked()) return
     completePage()
     track("wizard_view_results_clicked", { stepId: currentStepId, isFullySupported })
     router.push("/results")
@@ -500,6 +515,7 @@ function WizardContent() {
                     key={page.id}
                     pageId={page.id}
                     openTopic={linked?.stepId === currentStepId ? linked.topicId : undefined}
+                    isChecked={checkedPageId === page.id}
                   />
                 ) : (
                   page.stepIds.map((id) => {
