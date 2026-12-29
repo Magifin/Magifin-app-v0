@@ -111,6 +111,7 @@ export function ExpensesHelper({ owner, field, name, firstStep, onClose }: Expen
     setIsChecked(isBlocked)
     if (!isBlocked) setStep(next)
   }
+  const goBack = () => (step === "choose" ? onClose() : goTo(step === "compare" ? "amounts" : "choose"))
   const finish = (update: typeof applyExpenses) => {
     changeAnswers((all) => update(all, owner, field))
     onClose()
@@ -229,20 +230,6 @@ export function ExpensesHelper({ owner, field, name, firstStep, onClose }: Expen
                       <section className="space-y-6 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-7">
                         <Verdict comparison={comparison} saved={saved} />
                         <Bars comparison={comparison} />
-                        <div className="flex flex-wrap gap-3">
-                          {comparison.isBetter ? (
-                            <Button type="button" size="lg" onClick={() => finish(applyExpenses)}>
-                              Utiliser mes frais réels
-                            </Button>
-                          ) : (
-                            <Button type="button" size="lg" onClick={() => finish(applyStandard)}>
-                              Garder le forfait
-                            </Button>
-                          )}
-                          <Button type="button" size="lg" variant="outline" onClick={() => goTo("amounts")}>
-                            Modifier
-                          </Button>
-                        </div>
                       </section>
                       <section className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-7">
                         <h3 className={cn(HEADING, "text-lg")}>Ce qui est compté</h3>
@@ -284,31 +271,35 @@ export function ExpensesHelper({ owner, field, name, firstStep, onClose }: Expen
             </div>
           </div>
 
-          {step !== "compare" && (
-            <footer className="border-t border-border bg-card px-4 py-3 sm:px-6">
-              <div className={cn("mx-auto", step === "amounts" ? "max-w-5xl" : "max-w-3xl")}>
-                {warning && (
-                  <p role="alert" className="mb-2 text-sm font-medium text-amber-800">
-                    {warning}
+          <footer className="border-t border-border bg-card px-4 py-3 sm:px-6">
+            <div className={cn("mx-auto", step === "amounts" ? "max-w-5xl" : "max-w-3xl")}>
+              {warning && (
+                <p role="alert" className="mb-2 text-sm font-medium text-amber-800">
+                  {warning}
+                </p>
+              )}
+              <div className="flex items-center justify-between gap-3">
+                <Button type="button" variant="outline" onClick={goBack}>
+                  Précédent
+                </Button>
+                {step === "amounts" && (
+                  <p className="text-center text-xs text-muted-foreground lg:hidden">
+                    Frais comptés
+                    <strong className="block text-base text-amount">{formatMoney(total)}</strong>
                   </p>
                 )}
-                <div className="flex items-center justify-between gap-3">
-                  <Button type="button" variant="outline" onClick={() => (step === "choose" ? onClose() : goTo("choose"))}>
-                    Précédent
+                {step === "compare" && comparison ? (
+                  <Button type="button" onClick={() => finish(comparison.isBetter ? applyExpenses : applyStandard)}>
+                    {comparison.isBetter ? "Utiliser mes frais réels" : "Garder le forfait"}
                   </Button>
-                  {step === "amounts" && (
-                    <p className="text-center text-xs text-muted-foreground lg:hidden">
-                      Frais comptés
-                      <strong className="block text-base text-amount">{formatMoney(total)}</strong>
-                    </p>
-                  )}
+                ) : (
                   <Button type="button" onClick={() => goTo(step === "choose" ? "amounts" : "compare")}>
                     {step === "choose" ? "Suivant" : "Comparer"}
                   </Button>
-                </div>
+                )}
               </div>
-            </footer>
-          )}
+            </div>
+          </footer>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
