@@ -1,4 +1,4 @@
-import { bothHaveSalary, getAvailableSteps, hasActivity, hasChildren, hasLegalPartner, hasSalaryStep, isCouple, isDeclaredLoan, isOtherHomeLoan, type IncomeBracket, type WizardAnswers } from "@/lib/wizard/answers"
+import { bothHaveSalary, getAvailableSteps, getUncoveredCases, hasActivity, hasChildren, hasLegalPartner, hasSalaryStep, isCouple, isDeclaredLoan, isOtherHomeLoan, type IncomeBracket, type WizardAnswers } from "@/lib/wizard/answers"
 import { ACTIVITY_FIELDS, PUBLIC_SERVANT_FIELD, SALARY_FIELDS, type PersonDetails, type PersonFieldId } from "@/lib/wizard/person-fields"
 import { firstPerson } from "@/lib/wizard/people"
 import type { HouseholdInput, PersonInput } from "./types"
@@ -256,10 +256,22 @@ export function mapWizardAnswers(answers: WizardAnswers): WizardMapping {
   }
   if (!answers.householdSituation) return incomplete("situation", "Indiquez votre situation familiale.")
 
+  const uncovered = getUncoveredCases(answers)
+  if (uncovered?.length) {
+    return {
+      status: "unsupported",
+      message: `${uncovered.map(({ label }) => label).join(". ")}. Magifin n'affiche aucun montant, car il pourrait être faux.`,
+    }
+  }
+
   const { earlierAnswers } = answers
   const unchecked = getAvailableSteps(answers).find(({ id }) => earlierAnswers?.stepIds.includes(id))
   if (earlierAnswers && unchecked) {
     return incomplete(unchecked.id, `Vérifiez d'abord vos réponses reprises de ${earlierAnswers.incomeYear}.`)
+  }
+
+  if (!uncovered) {
+    return incomplete("activity", "Indiquez si vous êtes dans un cas que Magifin ne calcule pas encore.")
   }
 
   const couple = isCouple(answers)

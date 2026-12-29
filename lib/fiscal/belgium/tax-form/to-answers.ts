@@ -1,4 +1,5 @@
 import { formatAmount } from "@/lib/amount"
+import { UNCOVERED_CASES } from "@/lib/coverage"
 import type { ForeignRow } from "@/lib/tax-form/extract"
 import type { WizardAnswers } from "@/lib/wizard/answers"
 import type { HouseholdAmount, ImportedAmount, ImportedAnswers } from "@/lib/wizard/import"
@@ -28,6 +29,7 @@ import {
   OWN_HOME_LOAN,
   PERSON_CODES,
   SECONDARY_ACTIVITY_CODES,
+  UNCOVERED_CODES,
 } from "./fields"
 import type { TaxFormCodes } from "./read-codes"
 import { getAvailableTaxYears } from "@/lib/fiscal/tax-year"
@@ -259,6 +261,18 @@ export function toImportedAnswers(
     toCheck.push({
       stepId: "activity",
       message: "Activité d'indépendant : indiquez si vous avez commencé il y a 3 ans ou moins.",
+    })
+  }
+  // Copyright is no work as self-employed by itself, all others are
+  const isFilled = (code: number) => (values.get(code) ?? 0) > 0 || (values.get(code + PARTNER) ?? 0) > 0
+  const uncovered = UNCOVERED_CASES.filter(({ id }) => UNCOVERED_CODES[id]?.some(isFilled))
+  const isSelfEmployed = choices.status === "Independant" || choices.alsoSelfEmployed
+  if (uncovered.length && (isSelfEmployed || uncovered.some(({ id }) => id !== "copyright"))) {
+    if (!isSelfEmployed) choices.alsoSelfEmployed = true
+    choices.uncoveredCases = uncovered.map(({ id }) => id)
+    toCheck.push({
+      stepId: "activity",
+      message: `Magifin ne calcule pas encore cette situation, lue dans votre déclaration : ${uncovered.map(({ label }) => label).join(" ; ")}.`,
     })
   }
   for (const [index, person] of PEOPLE.entries()) {

@@ -1,7 +1,7 @@
 import { STEP_FIELDS } from "@/lib/answer-edit"
 import { hasIncome } from "@/lib/fiscal/belgium/household/from-wizard"
 import { getIncompleteItems } from "@/lib/optimisations"
-import { getAvailableSteps, isCouple, receivedDividends, type WizardAnswers, type WizardStep } from "@/lib/wizard/answers"
+import { getAvailableSteps, getUncoveredCases, isCouple, receivedDividends, type WizardAnswers, type WizardStep } from "@/lib/wizard/answers"
 import { firstPerson } from "@/lib/wizard/people"
 import { needsDirectorStatus } from "@/lib/wizard/person-fields"
 
@@ -35,6 +35,7 @@ export function isStepAnswered(stepId: string, answers: WizardAnswers): boolean 
       return answers.status !== "Retraite" || hasIncome(answers) || answers.noIncome || answers.alsoSelfEmployed
     case "activity":
       return (
+        getUncoveredCases(answers) !== null &&
         (answers.status !== "Independant" || answers.alsoSalary !== null) &&
         !needsDirectorStatus(answers.you) &&
         !(isCouple(answers) && needsDirectorStatus(answers.partner))

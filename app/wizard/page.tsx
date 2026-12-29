@@ -27,6 +27,7 @@ import { useAuth } from "@/lib/auth-context"
 import { mapWizardAnswers } from "@/lib/fiscal/belgium/household/from-wizard"
 import { getAvailableTaxYears } from "@/lib/fiscal/tax-year"
 import { buildFolderUrl, buildImportUrl, readFolderTab } from "@/lib/resume-url"
+import { getUncoveredCases } from "@/lib/wizard/answers"
 import { isFilledIn, isOptional, isStepAnswered } from "@/lib/wizard/open-questions"
 import {
   FIRST_RESULT,
@@ -189,10 +190,12 @@ function WizardContent() {
 
   const declined = declineTheRest(page, answers)
   const isAnswered = page.stepIds.every((id) => isStepAnswered(id, { ...answers, ...declined }))
+  /** A situation that Magifin does not calculate yet: the next questions would be for nothing */
+  const isStopped = page.id === "activity" && (getUncoveredCases(answers)?.length ?? 0) > 0
   const beforeResult = countBeforeResult(answers, completedStepIds, currentStepId)
   const canViewResults = beforeResult === 0
   // What is on this page is checked by reading it: the amount follows while it is open
-  const estimate = useEstimate(answers, isReady && canViewResults, page.stepIds.join())
+  const estimate = useEstimate(answers, isReady && (canViewResults || isStopped), page.stepIds.join())
   // After an import, or when someone came back to change one answer, the result is what they are waiting for
   const isResultFirst = canViewResults && (resultOpened || answers.importedSteps.length > 0)
 
@@ -517,7 +520,7 @@ function WizardContent() {
                 className="sticky z-10 -mx-4 mt-10 border-t border-border/50 bg-background px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6 @4xl:mx-0 @4xl:px-0 @4xl:pt-4"
               >
                 <div className="mb-3 @4xl:hidden">
-                  <EstimateLine answers={answers} before={beforeResult} estimate={estimate} />
+                  <EstimateLine answers={answers} before={isStopped ? 0 : beforeResult} estimate={estimate} />
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <Button variant="ghost" onClick={handleBack} disabled={!previousStepId} aria-label="Précédent">
@@ -529,7 +532,7 @@ function WizardContent() {
                       <Button
                         variant={isResultFirst ? "outline" : "default"}
                         onClick={handleNext}
-                        disabled={!isAnswered && !canPass}
+                        disabled={(!isAnswered && !canPass) || isStopped}
                         className={cn(!isResultFirst && "order-last")}
                       >
                         {isPassing ? "Passer" : "Suivant"}
@@ -539,7 +542,7 @@ function WizardContent() {
                       <Button
                         variant={isResultFirst || isLastPage ? "default" : "outline"}
                         onClick={isLastPage && isAnswered ? handleNext : handleViewResults}
-                        disabled={!canViewResults && !isAnswered}
+                        disabled={(!canViewResults && !isAnswered) || isStopped}
                         className={cn(!isResultFirst && !isLastPage && "border-primary text-primary hover:text-primary")}
                       >
                         {resultsLabel}
@@ -551,7 +554,7 @@ function WizardContent() {
               </div>
             </div>
             <aside className="sticky top-6 hidden w-72 shrink-0 space-y-3 @4xl:block">
-              <EstimateCard answers={answers} before={beforeResult} estimate={estimate} />
+              <EstimateCard answers={answers} before={isStopped ? 0 : beforeResult} estimate={estimate} />
               {importLink}
             </aside>
           </div>

@@ -24,6 +24,7 @@ import { buildFolderUrl, buildResumeUrl } from "@/lib/resume-url"
 import { SaveConflictError, saveDraft } from "@/lib/save-draft"
 import { useTaxResult } from "@/lib/use-tax-result"
 import { getFirstOpenStepId } from "@/lib/wizard/open-questions"
+import { getUncoveredCases } from "@/lib/wizard/answers"
 import { LAST_VIEWED_KEY, getLastCompletedStepId, useWizard, wizardStore } from "@/lib/wizard-store"
 
 const Loading = ({ text }: { text: string }) => (
@@ -71,12 +72,22 @@ function Unfinished({ mapping }: { mapping: Exclude<WizardMapping, { status: "re
   const { taxYear } = state.answers
   const isCheck = state.answers.earlierAnswers !== null
   const isIncomeMissing = !isCheck && mapping.status === "incomplete" && ["revenu", "activity", "otherIncome"].includes(mapping.stepId)
+  const isUncovered = mapping.status === "unsupported" && Boolean(getUncoveredCases(state.answers)?.length)
   return (
     <section>
       <h1 className="font-[family-name:var(--font-heading)] text-3xl font-bold text-balance text-foreground">
-        {mapping.status === "unsupported" ? "Bientôt disponible" : "Complétez vos informations"}
+        {isUncovered
+          ? "Magifin ne calcule pas encore votre situation"
+          : mapping.status === "unsupported"
+            ? "Bientôt disponible"
+            : "Complétez vos informations"}
       </h1>
       <p className="mt-3 text-muted-foreground">{mapping.message}</p>
+      {isUncovered && (
+        <Button variant="outline" className="mt-5" asChild>
+          <Link href={buildResumeUrl("activity")}>Modifier mes réponses</Link>
+        </Button>
+      )}
       {mapping.status === "incomplete" && (
         <div className="mt-5 flex flex-wrap gap-3">
           <Button asChild>

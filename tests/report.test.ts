@@ -26,6 +26,7 @@ const wizard = (changes: Partial<WizardAnswers> = {}) =>
     region: "Wallonie",
     municipality: "92094",
     status: "Salarie",
+    uncoveredCases: [],
     householdSituation: "Isole",
     annualGrossIncome: 45_000,
     taxesAlreadyPaid: 12_000,
@@ -276,6 +277,7 @@ describe("the filing guide", () => {
       municipality: "92094",
       // Not on the form, so the import asks for it
       childcareDays: answers.childcareDays,
+      uncoveredCases: [],
     })
     expect(taxOf(again).balance).toBeCloseTo(taxOf(answers).balance, 1)
   })

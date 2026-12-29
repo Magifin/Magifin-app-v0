@@ -31,6 +31,7 @@ const employee: WizardAnswers = { ...base, status: "Salarie", annualGrossIncome:
 const trader: WizardAnswers = {
   ...base,
   status: "Independant",
+  uncoveredCases: [],
   you: { businessProfit: 40_000, businessContributions: 8_000 },
 }
 

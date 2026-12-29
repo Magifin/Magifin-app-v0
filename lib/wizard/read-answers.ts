@@ -10,6 +10,7 @@ import {
   VOUCHERS_FIELD,
   type PersonDetails,
 } from "@/lib/wizard/person-fields"
+import { UNCOVERED_CASES } from "@/lib/coverage"
 import { defaultAnswers, PAPER_IDS, WIZARD_STEPS, type WizardAnswers } from "@/lib/wizard/answers"
 import { CERTIFICATE_IDS } from "@/lib/wizard/certificate"
 import { readGainDetails } from "@/lib/wizard/gains"
@@ -102,6 +103,11 @@ export function readAnswers(value: unknown): WizardAnswers | null {
       const given = answer.stepIds
       const stepIds = WIZARD_STEPS.map((step) => step.id).filter((id) => given.includes(id))
       answers[key] = stepIds.length ? { incomeYear: answer.incomeYear, stepIds } : null
+      continue
+    }
+    if (key === "uncoveredCases") {
+      if (!Array.isArray(answer)) return null
+      answers[key] = UNCOVERED_CASES.map(({ id }) => id).filter((id) => answer.includes(id))
       continue
     }
     if (key === "documentMunicipalities") {

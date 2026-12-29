@@ -9,6 +9,7 @@ import { AskedAmount, type MissingAmount } from "@/components/wizard/missing-amo
 import { OptionalAmounts } from "@/components/wizard/optional-amounts"
 import { PersonAmount, type PeopleProps } from "@/components/wizard/person-amounts"
 import { StepHeading } from "@/components/wizard/step-heading"
+import { UncoveredCases, type UncoveredCasesProps } from "@/components/wizard/uncovered-cases"
 import {
   ACTIVITY_CHOICES,
   ACTIVITY_KINDS,
@@ -31,11 +32,13 @@ interface StepActivityProps extends PeopleProps {
   document: ReactNode
   taxYear: number | null
   onClear: (ids: PersonFieldId[]) => void
+  /** Situations that Magifin does not calculate yet. The rest of the page follows after "none of these". */
+  cases: UncoveredCasesProps
   /** Asked here when self-employed is the main status. The amounts follow on the next page. */
   salary: { value: YesNo; onChange: (value: YesNo) => void } | null
 }
 
-export function StepActivity({ document, taxYear, onClear, salary, ...people }: StepActivityProps) {
+export function StepActivity({ document, taxYear, onClear, cases, salary, ...people }: StepActivityProps) {
   const [opened, setOpened] = useState<string[]>([])
   const kinds = ACTIVITY_KINDS.filter((kind) => people.partner || !kind.isHelper)
   const isOpen = ({ id, fields }: ActivityKind) =>
@@ -65,6 +68,8 @@ export function StepActivity({ document, taxYear, onClear, salary, ...people }: 
     setOpened(open ? [...opened, kind.id] : opened.filter((id) => id !== kind.id))
   }
 
+  const isCovered = cases.value !== null && !cases.options.some(({ id }) => cases.value?.includes(id))
+
   return (
     <div>
       <StepHeading
@@ -75,98 +80,110 @@ export function StepActivity({ document, taxYear, onClear, salary, ...people }: 
         document={document}
       />
 
-      <ActivitySection title="Votre type d'activité" isFirst>
-        <div ref={boxes} className="space-y-3">
-          {kinds.map((kind) => {
-            const open = isOpen(kind)
-            return (
-              <div
-                key={kind.id}
-                className={cn("rounded-xl border p-4", open ? "border-primary bg-primary/5" : "border-border bg-card")}
-              >
-                <label className="flex cursor-pointer items-start gap-3">
-                  <Checkbox
-                    checked={open}
-                    onCheckedChange={(on) => {
-                      toggle(kind, on === true)
-                      if (on !== true) onClear(kind.fields.map((field) => field.id))
-                    }}
-                    className="mt-0.5"
+      <ActivitySection
+        title="Êtes-vous dans un de ces cas&nbsp;?"
+        text="Magifin ne les calcule pas encore. Votre réponse vous évite un résultat faux."
+        isFirst
+      >
+        <UncoveredCases {...cases} />
+      </ActivitySection>
+
+      {isCovered && (
+        <>
+          <ActivitySection title="Votre type d'activité">
+            <div ref={boxes} className="space-y-3">
+              {kinds.map((kind) => {
+                const open = isOpen(kind)
+                return (
+                  <div
+                    key={kind.id}
+                    className={cn("rounded-xl border p-4", open ? "border-primary bg-primary/5" : "border-border bg-card")}
+                  >
+                    <label className="flex cursor-pointer items-start gap-3">
+                      <Checkbox
+                        checked={open}
+                        onCheckedChange={(on) => {
+                          toggle(kind, on === true)
+                          if (on !== true) onClear(kind.fields.map((field) => field.id))
+                        }}
+                        className="mt-0.5"
+                      />
+                      <span>
+                        <span className="block text-sm font-semibold text-foreground">{kind.title}</span>
+                        <span className="mt-0.5 block text-xs text-muted-foreground">{kind.text}</span>
+                      </span>
+                    </label>
+                    {open && (
+                      <div className="mt-5 space-y-6 pl-7">
+                        <AskedAmount amount={askedAmount}>
+                          {kind.fields.map(({ id, ...field }) =>
+                            isExpenseField(id) ? (
+                              <WorkExpenses
+                                key={id}
+                                field={{ ...field, id }}
+                                {...people}
+                                onAskIncome={(person) => setAsked({ id: INCOME_OF[id], person })}
+                              />
+                            ) : (
+                              <div key={id} data-field={id}>
+                                <PersonAmount field={{ ...field, id }} {...people} />
+                                {id === "businessPurchases" && <SalesMinusPurchases {...people} />}
+                              </div>
+                            ),
+                          )}
+                        </AskedAmount>
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </ActivitySection>
+
+          {salary && (
+            <ActivitySection
+              title={`${people.partner ? "Avez-vous, vous ou votre partenaire," : "Avez-vous"} aussi reçu un salaire, une pension, du chômage ou des indemnités de mutuelle${year}\u00A0?`}
+            >
+              <YesNoChoice
+                {...salary}
+                icon={Briefcase}
+                yes="Les montants sont demandés à la page suivante"
+                no="Uniquement des revenus d'indépendant"
+              />
+            </ActivitySection>
+          )}
+
+          <ActivitySection title="Votre situation d'indépendant" text="Cochez ce qui vous concerne.">
+            <div className="divide-y divide-border/60 rounded-xl border border-border bg-card">
+              {ACTIVITY_CHOICES.map((field) => (
+                <PersonTicks key={field.id} field={field} {...people} />
+              ))}
+              <div className="p-4">
+                <div className="flex items-center gap-2">
+                  <label className="flex flex-1 cursor-pointer items-center gap-3">
+                    <Checkbox checked={hasAdvances} onCheckedChange={(on) => toggleAdvances(on === true)} />
+                    <span className="flex-1 text-sm text-foreground">Versements anticipés{year}</span>
+                  </label>
+                  <InfoTip
+                    term="Versements anticipés"
+                    text="Les acomptes d'impôt que vous avez payés vous-même au SPF Finances pendant l'année. Ne comptez ni la TVA, ni vos cotisations sociales."
                   />
-                  <span>
-                    <span className="block text-sm font-semibold text-foreground">{kind.title}</span>
-                    <span className="mt-0.5 block text-xs text-muted-foreground">{kind.text}</span>
-                  </span>
-                </label>
-                {open && (
-                  <div className="mt-5 space-y-6 pl-7">
-                    <AskedAmount amount={askedAmount}>
-                      {kind.fields.map(({ id, ...field }) =>
-                        isExpenseField(id) ? (
-                          <WorkExpenses
-                            key={id}
-                            field={{ ...field, id }}
-                            {...people}
-                            onAskIncome={(person) => setAsked({ id: INCOME_OF[id], person })}
-                          />
-                        ) : (
-                          <div key={id} data-field={id}>
-                            <PersonAmount field={{ ...field, id }} {...people} />
-                            {id === "businessPurchases" && <SalesMinusPurchases {...people} />}
-                          </div>
-                        ),
-                      )}
-                    </AskedAmount>
+                </div>
+                {hasAdvances && (
+                  <div className="mt-4 grid gap-x-6 gap-y-5 pl-7 sm:grid-cols-2">
+                    {ADVANCE_FIELDS.map((field) => (
+                      <PersonAmount key={field.id} field={field} {...people} />
+                    ))}
                   </div>
                 )}
               </div>
-            )
-          })}
-        </div>
-      </ActivitySection>
-
-      {salary && (
-        <ActivitySection
-          title={`${people.partner ? "Avez-vous, vous ou votre partenaire," : "Avez-vous"} aussi reçu un salaire, une pension, du chômage ou des indemnités de mutuelle${year}\u00A0?`}
-        >
-          <YesNoChoice
-            {...salary}
-            icon={Briefcase}
-            yes="Les montants sont demandés à la page suivante"
-            no="Uniquement des revenus d'indépendant"
-          />
-        </ActivitySection>
-      )}
-
-      <ActivitySection title="Votre situation d'indépendant" text="Cochez ce qui vous concerne.">
-        <div className="divide-y divide-border/60 rounded-xl border border-border bg-card">
-          {ACTIVITY_CHOICES.map((field) => (
-            <PersonTicks key={field.id} field={field} {...people} />
-          ))}
-          <div className="p-4">
-            <div className="flex items-center gap-2">
-              <label className="flex flex-1 cursor-pointer items-center gap-3">
-                <Checkbox checked={hasAdvances} onCheckedChange={(on) => toggleAdvances(on === true)} />
-                <span className="flex-1 text-sm text-foreground">Versements anticipés{year}</span>
-              </label>
-              <InfoTip
-                term="Versements anticipés"
-                text="Les acomptes d'impôt que vous avez payés vous-même au SPF Finances pendant l'année. Ne comptez ni la TVA, ni vos cotisations sociales."
-              />
             </div>
-            {hasAdvances && (
-              <div className="mt-4 grid gap-x-6 gap-y-5 pl-7 sm:grid-cols-2">
-                {ADVANCE_FIELDS.map((field) => (
-                  <PersonAmount key={field.id} field={field} {...people} />
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-        <Fold title="Cas plus rares" defaultOpen={startsWithRare} className="mt-4">
-          <OptionalAmounts groups={[{ title: "", fields: RARE_ACTIVITY_FIELDS }]} {...people} />
-        </Fold>
-      </ActivitySection>
+            <Fold title="Cas plus rares" defaultOpen={startsWithRare} className="mt-4">
+              <OptionalAmounts groups={[{ title: "", fields: RARE_ACTIVITY_FIELDS }]} {...people} />
+            </Fold>
+          </ActivitySection>
+        </>
+      )}
     </div>
   )
 }
