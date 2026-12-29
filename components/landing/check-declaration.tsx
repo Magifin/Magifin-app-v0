@@ -1,6 +1,6 @@
 import { Fragment } from "react"
 import Link from "next/link"
-import { Baby, FileUp, Gift, ToyBrick } from "lucide-react"
+import { Car, FileUp, House, ToyBrick } from "lucide-react"
 import { IconCircle } from "@/components/ui/icon-circle"
 import { Button } from "@/components/ui/button"
 
@@ -15,8 +15,8 @@ const SOURCES = [
 
 const TO_CHECK = [
   { icon: ToyBrick, label: "Vos frais de garde" },
-  { icon: Gift, label: "Vos dons" },
-  { icon: Baby, label: "Vos enfants à charge" },
+  { icon: House, label: "Votre prêt immobilier" },
+  { icon: Car, label: "Vos trajets vers le travail" },
 ]
 
 export const CheckDeclaration = () => (

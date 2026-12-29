@@ -242,7 +242,7 @@ function SignUpForm() {
             Déjà un compte ?{" "}
             <Link
               href={withRedirect("/auth/login", redirectTo)}
-              className="font-medium text-accent hover:underline"
+              className="font-medium text-primary hover:underline"
             >
               Se connecter
             </Link>

@@ -141,7 +141,7 @@ function LoginForm() {
             Pas encore de compte ?{" "}
             <Link
               href={withRedirect("/auth/sign-up", redirectTo)}
-              className="font-medium text-accent hover:underline"
+              className="font-medium text-primary hover:underline"
             >
               Créer un compte
             </Link>
