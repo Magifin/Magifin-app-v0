@@ -1,3 +1,4 @@
+import type { UncoveredCase } from "@/lib/coverage"
 import type { HouseholdAmount } from "@/lib/wizard/import"
 import type { PersonFieldId } from "@/lib/wizard/person-fields"
 
@@ -91,6 +92,15 @@ export const SECONDARY_ACTIVITY_CODES = [1617, 1668, 1411, 1453]
 export const ADVANCE_PAYMENTS_CODE = 1570
 /** Same amount as the pay given by the partner */
 export const HELPER_PAY_CODE = 1450
+
+/** Boxes that show a situation Magifin does not calculate yet. See UNCOVERED_CASES. */
+export const UNCOVERED_CODES: Partial<Record<UncoveredCase, number[]>> = {
+  attributedShare: [1616, 1663],
+  copyright: [1117, 1118, 1119, 1123, 1124],
+  sport: [1658, 1659, 1688, 1689],
+  stopped: [1692, 1693, 1695, 1696, 1697, 1698],
+  exceptional: [1402, 1418, 1431, 1652],
+}
 
 /** Boxes to tick */
 export const BOX = {

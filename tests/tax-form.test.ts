@@ -445,6 +445,23 @@ describe("self-employed work on the form", () => {
   })
 })
 
+describe("situations that Magifin does not calculate yet", () => {
+  it("are read from the form, also in the column of the partner", () => {
+    const { answers, openSteps } = accept([1001, "X"], [1650, "30.000,00"], [1658, "5.000,00"], [2616, "4.000,00"])
+    expect(answers.uncoveredCases).toEqual(["sport", "attributedShare"])
+    expect(openSteps).toContain("activity")
+  })
+  it("are also asked when only the end of an activity is on the form", () => {
+    const { answers } = accept([1001, "X"], [1250, "30.000,00"], [1697, "900,00"])
+    expect(answers).toMatchObject({ status: "Salarie", alsoSelfEmployed: true, uncoveredCases: ["stopped"] })
+  })
+  it("stay a question for every other independent", () => {
+    const { answers, openSteps } = accept([1001, "X"], [1650, "30.000,00"])
+    expect(answers.uncoveredCases).toBeNull()
+    expect(openSteps).toContain("activity")
+  })
+})
+
 /** Invented: one person who rents out a flat, bought with a loan */
 describe("a loan for another property", () => {
   const lines: [number, string][] = [

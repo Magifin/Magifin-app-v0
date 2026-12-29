@@ -1,3 +1,4 @@
+import { UNCOVERED_CASES, type UncoveredCase } from "@/lib/coverage"
 import type { PersonDetails, PersonFieldId } from "@/lib/wizard/person-fields"
 import type { AllGainDetails } from "@/lib/wizard/gains"
 import type { AllExpenseDetails } from "@/lib/wizard/work-expenses"
@@ -88,6 +89,8 @@ export interface WizardAnswers {
   alsoSelfEmployed: boolean
   /** Self-employed: someone on the declaration also has a salary, a pension or a benefit */
   alsoSalary: YesNo
+  /** Situations of independents that Magifin does not calculate yet. Empty: none of them. Null: not answered. */
+  uncoveredCases: UncoveredCase[] | null
   /** Said to have had no income at all. Only counts while no income is filled in. */
   noIncome: boolean
   bothAged66: boolean
@@ -165,6 +168,17 @@ export function hasSalaryStep(answers: WizardAnswers): boolean {
 export function hasActivity(answers: WizardAnswers): boolean {
   return answers.status === "Independant" || answers.alsoSelfEmployed
 }
+
+/** The situations that stop the calculation. Null while someone who is self-employed has not answered. */
+export function getUncoveredCases(answers: WizardAnswers) {
+  if (!hasActivity(answers)) return []
+  if (!answers.uncoveredCases) return null
+  return casesFor(answers).filter(({ id }) => answers.uncoveredCases!.includes(id))
+}
+
+/** The situations to ask about */
+export const casesFor = (answers: WizardAnswers) =>
+  UNCOVERED_CASES.filter((one) => !("isForCouples" in one) || isCouple(answers))
 
 export function hasChildren(answers: WizardAnswers): boolean {
   return answers.children + answers.sharedChildren > 0
@@ -328,6 +342,7 @@ export const defaultAnswers: WizardAnswers = {
   partner: {},
   alsoSelfEmployed: false,
   alsoSalary: null,
+  uncoveredCases: null,
   noIncome: false,
   bothAged66: false,
   marriedThisYear: false,

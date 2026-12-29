@@ -1,4 +1,4 @@
-import { bothHaveSalary, isCouple, type WizardAnswers } from "@/lib/wizard/answers"
+import { bothHaveSalary, hasActivity, isCouple, type WizardAnswers } from "@/lib/wizard/answers"
 import { peopleOf } from "@/lib/wizard/people"
 import type { PersonFieldId } from "@/lib/wizard/person-fields"
 
@@ -105,6 +105,8 @@ export function addCertificate(
 
   const has = (...ids: PersonFieldId[]) => amounts.some(({ id, value }) => ids.includes(id) && (value ?? 0) > 0)
   if (has("directorPay")) {
+    // The work as self-employed starts with this certificate, which says itself what Magifin can't use
+    if (!hasActivity(next)) next.uncoveredCases ??= []
     if (next.status !== "Independant") next.alsoSelfEmployed = true
     // Only withheld under the social security of employees
     if (has("directorContributionWithheld")) change("directorEmployee", 1)

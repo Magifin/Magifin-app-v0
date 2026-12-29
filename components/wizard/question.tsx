@@ -22,7 +22,7 @@ import {
   needsOldLoanDetails,
   useWizard,
 } from "@/lib/wizard-store"
-import { isInterestIncluded, isOtherHomeLoan, needsLoanYear } from "@/lib/wizard/answers"
+import { casesFor, isInterestIncluded, isOtherHomeLoan, needsLoanYear } from "@/lib/wizard/answers"
 import { OTHER_LOAN_INTEREST_UNTIL } from "@/lib/wizard/person-fields"
 import { peopleOf } from "@/lib/wizard/people"
 
@@ -115,6 +115,11 @@ export function Question({ stepId }: { stepId: string }) {
           document={addDocument("activity")}
           {...people}
           taxYear={answers.taxYear}
+          cases={{
+            options: casesFor(answers),
+            value: answers.uncoveredCases,
+            onChange: (v) => setAnswer("uncoveredCases", v),
+          }}
           salary={
             answers.status === "Independant"
               ? { value: answers.alsoSalary, onChange: (v) => setAnswer("alsoSalary", v) }

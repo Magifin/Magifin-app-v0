@@ -31,7 +31,7 @@ export function describeResult(answers: WizardAnswers, { refundOrBalance: balanc
 const explain = ({ mapping, error }: Estimate) =>
   error ??
   (mapping?.status === "unsupported"
-    ? "Le calcul n'est pas encore disponible pour votre situation."
+    ? "Il pourrait être faux : Magifin ne calcule pas encore votre situation."
     : mapping?.status === "incomplete"
       ? "Indiquez vos revenus pour voir le montant."
       : "Calcul en cours...")
@@ -60,7 +60,7 @@ export function EstimateCard({ answers, before, estimate }: EstimateProps) {
       ) : (
         <>
           <p className="mt-1 font-[family-name:var(--font-heading)] text-xl font-bold text-card-foreground">
-            {before > 0 ? questions(before) : "Presque prête"}
+            {before > 0 ? questions(before) : estimate.mapping?.status === "unsupported" ? "Aucun montant" : "Presque prête"}
           </p>
           <p className="mt-3 text-sm text-muted-foreground">
             {before > 0 ? "Le montant s'affiche ici, puis change à chaque réponse." : explain(estimate)}
@@ -78,7 +78,7 @@ export function EstimateLine({ answers, before, estimate }: EstimateProps) {
   if (!shown) {
     return (
       <p className="text-center text-sm text-muted-foreground">
-        {before > 0 ? `${questions(before)} avant votre résultat` : explain(estimate)}
+        {before > 0 ? `${questions(before)} avant votre résultat` : estimate.mapping?.status === "unsupported" ? `Aucun montant. ${explain(estimate)}` : explain(estimate)}
       </p>
     )
   }

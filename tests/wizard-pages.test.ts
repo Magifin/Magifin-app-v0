@@ -25,6 +25,7 @@ const wizard = (changes: Partial<WizardAnswers> = {}) =>
     region: "Wallonie",
     municipality: "63035",
     status: "Salarie",
+    uncoveredCases: [],
     householdSituation: "Isole",
     annualGrossIncome: 45_000,
     ...changes,

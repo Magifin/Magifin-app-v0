@@ -5,6 +5,7 @@ import {
   WIZARD_STEPS,
   type WizardAnswers,
 } from "@/lib/wizard/answers"
+import { isStepAnswered } from "@/lib/wizard/open-questions"
 import { firstPerson, peopleOf } from "@/lib/wizard/people"
 import { keepForYear, markChecked } from "@/lib/wizard/year-change"
 import type { PersonFieldId } from "@/lib/wizard/person-fields"
@@ -193,6 +194,8 @@ export function confirmImport(
     if (ofStep.some((line) => line.current === undefined)) return false
     // A tax return only shows dividends that were declared, not the ones that were forgotten
     if (stepId === "otherIncome" && answers.hasDividends === null) return false
+    // The document never says that nothing else applies
+    if (stepId === "activity" && !isStepAnswered(stepId, answers)) return false
     if (started?.answeredSteps.includes(stepId)) return true
     // Always asked: this is where people find what they forgot to declare
     if (stepId === "expenses") return false

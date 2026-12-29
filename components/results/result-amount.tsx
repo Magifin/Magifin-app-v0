@@ -78,6 +78,11 @@ export function ResultAmount({ answers, result, mapping, simulationId, completed
           </span>
         </span>
       </p>
+      <p className="mt-1 text-sm text-muted-foreground">
+        <Link href="/faq#cas-non-calcules" className="underline underline-offset-4 hover:text-foreground">
+          Ce que Magifin ne calcule pas encore
+        </Link>
+      </p>
 
       {incomplete.length > 0 && (
         <MissingInformation

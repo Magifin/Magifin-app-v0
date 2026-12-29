@@ -3,9 +3,11 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
-import { ArrowLeft, ArrowRight, CircleAlert, Clock, Save } from "lucide-react"
+import { ArrowLeft, ArrowRight, CircleAlert, Clock, ExternalLink, Save } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { CASES_ID, SALARY_ID } from "@/components/wizard/step-activity"
 import { WizardProgress } from "@/components/wizard/wizard-progress"
+import { MYMINFIN_URL } from "@/lib/myminfin"
 import { AccountDropdown } from "@/components/account-dropdown"
 import { BackLink } from "@/components/dashboard/back-link"
 import { ShowInMenu } from "@/components/dashboard/show-in-menu"
@@ -27,6 +29,7 @@ import { useAuth } from "@/lib/auth-context"
 import { mapWizardAnswers } from "@/lib/fiscal/belgium/household/from-wizard"
 import { getAvailableTaxYears } from "@/lib/fiscal/tax-year"
 import { buildFolderUrl, buildImportUrl, readFolderTab } from "@/lib/resume-url"
+import { getUncoveredCases } from "@/lib/wizard/answers"
 import { isFilledIn, isOptional, isStepAnswered } from "@/lib/wizard/open-questions"
 import {
   FIRST_RESULT,
@@ -189,10 +192,22 @@ function WizardContent() {
 
   const declined = declineTheRest(page, answers)
   const isAnswered = page.stepIds.every((id) => isStepAnswered(id, { ...answers, ...declined }))
+  /** A situation that Magifin does not calculate yet: the next questions would be for nothing */
+  const uncovered = page.id === "activity" ? getUncoveredCases(answers) : []
+  const isStopped = (uncovered?.length ?? 0) > 0
+  /** What still has to be answered on this long page before "Suivant" works */
+  const stillToAnswer =
+    page.id !== "activity" || isStopped
+      ? null
+      : uncovered === null
+        ? { id: CASES_ID, title: "Êtes-vous aussi dans un de ces cas\u00A0?" }
+        : answers.status === "Independant" && answers.alsoSalary === null
+          ? { id: SALARY_ID, title: "Avez-vous aussi reçu un salaire\u00A0?" }
+          : null
   const beforeResult = countBeforeResult(answers, completedStepIds, currentStepId)
   const canViewResults = beforeResult === 0
   // What is on this page is checked by reading it: the amount follows while it is open
-  const estimate = useEstimate(answers, isReady && canViewResults, page.stepIds.join())
+  const estimate = useEstimate(answers, isReady && (canViewResults || isStopped), page.stepIds.join())
   // After an import, or when someone came back to change one answer, the result is what they are waiting for
   const isResultFirst = canViewResults && (resultOpened || answers.importedSteps.length > 0)
 
@@ -516,16 +531,43 @@ function WizardContent() {
                 style={{ bottom: keyboardHeight }}
                 className="sticky z-10 -mx-4 mt-10 border-t border-border/50 bg-background px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6 @4xl:mx-0 @4xl:px-0 @4xl:pt-4"
               >
-                <div className="mb-3 @4xl:hidden">
-                  <EstimateLine answers={answers} before={beforeResult} estimate={estimate} />
-                </div>
+                {/* Never a grey button without its reason */}
+                {isStopped ? (
+                  <p className="mb-3 text-center text-sm text-foreground sm:text-right">
+                    Magifin ne calcule pas encore ce cas. Coché par erreur&nbsp;? Décochez-le pour continuer.
+                  </p>
+                ) : (
+                  <div className="mb-3 @4xl:hidden">
+                    <EstimateLine answers={answers} before={beforeResult} estimate={estimate} />
+                  </div>
+                )}
+                {stillToAnswer && (
+                  <p className="mb-3 text-center text-sm text-foreground sm:text-right">
+                    Pour continuer, répondez à{" "}
+                    <button
+                      type="button"
+                      className="font-semibold underline underline-offset-4"
+                      onClick={() => document.getElementById(stillToAnswer.id)?.scrollIntoView({ behavior: "smooth" })}
+                    >
+                      «&nbsp;{stillToAnswer.title}&nbsp;»
+                    </button>
+                  </p>
+                )}
                 <div className="flex items-center justify-between gap-2">
                   <Button variant="ghost" onClick={handleBack} disabled={!previousStepId} aria-label="Précédent">
                     <ArrowLeft className="h-4 w-4 sm:mr-2" />
                     <span className="hidden sm:inline">Précédent</span>
                   </Button>
                   <div className="flex items-center gap-2 sm:gap-3">
-                    {!isLastPage && (
+                    {isStopped && (
+                      <Button asChild>
+                        <a href={MYMINFIN_URL} target="_blank" rel="noopener noreferrer">
+                          Ouvrir MyMinfin
+                          <ExternalLink className="h-4 w-4" aria-hidden />
+                        </a>
+                      </Button>
+                    )}
+                    {!isLastPage && !isStopped && (
                       <Button
                         variant={isResultFirst ? "outline" : "default"}
                         onClick={handleNext}
@@ -535,7 +577,7 @@ function WizardContent() {
                         {isPassing ? "Passer" : "Suivant"}
                       </Button>
                     )}
-                    {showResults && (
+                    {showResults && !isStopped && (
                       <Button
                         variant={isResultFirst || isLastPage ? "default" : "outline"}
                         onClick={isLastPage && isAnswered ? handleNext : handleViewResults}
@@ -551,7 +593,7 @@ function WizardContent() {
               </div>
             </div>
             <aside className="sticky top-6 hidden w-72 shrink-0 space-y-3 @4xl:block">
-              <EstimateCard answers={answers} before={beforeResult} estimate={estimate} />
+              <EstimateCard answers={answers} before={isStopped ? 0 : beforeResult} estimate={estimate} />
               {importLink}
             </aside>
           </div>
