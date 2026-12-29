@@ -10,13 +10,15 @@ export interface WizardPage {
   /** Main: needed for a first result. Secondary: can lower the tax, and can be passed. */
   group: "main" | "secondary"
   name: string
+  /** For the bar at the top, where every name has to fit on one line */
+  shortName?: string
   /** What a secondary page is about */
   text: string
   stepIds: string[]
 }
 
-const PAGES: Record<PageId, Pick<WizardPage, "group" | "name" | "text">> = {
-  place: { group: "main", name: "Commune", text: "" },
+const PAGES: Record<PageId, Pick<WizardPage, "group" | "name" | "shortName" | "text">> = {
+  place: { group: "main", name: "Déclaration et commune", shortName: "Déclaration", text: "" },
   status: { group: "main", name: "Activité", text: "" },
   household: { group: "main", name: "Ménage", text: "" },
   children: { group: "main", name: "Enfants", text: "" },
@@ -120,6 +122,12 @@ export function countBeforeResult(answers: WizardAnswers, completedStepIds: stri
     main.filter(({ stepIds }) => stepIds.some((id) => isAsked(id) && !isDone(id))).length
 
   const required = count((id) => isRequired(id, answers))
+  if (answers.earlierAnswers) {
+    const { stepIds: unchecked } = answers.earlierAnswers
+    const isLeft = ({ stepIds }: WizardPage) => stepIds.some((id) => unchecked.includes(id) && !open.includes(id))
+    const isMissing = ({ stepIds }: WizardPage) => stepIds.some((id) => isRequired(id, answers) && !isDone(id))
+    return getPages(answers).filter((page) => isLeft(page) || (page.group === "main" && isMissing(page))).length
+  }
   if (required === 0 || answers.importedSteps.length > 0) return required
   return count((id) => isRequired(id, answers) || isOptional(id))
 }

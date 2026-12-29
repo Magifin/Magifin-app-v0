@@ -125,6 +125,11 @@ export interface WizardAnswers {
   importedSteps: string[]
   /** Questions whose answer really comes from that document */
   documentSteps: string[]
+  /**
+   * Answers given for an earlier declaration year and kept for this one: the year of those amounts, and the
+   * questions the person has not checked yet. There is no result before they are.
+   */
+  earlierAnswers: { incomeYear: number; stepIds: string[] } | null
   /** Income or saving of each tax certificate that Magifin read, such as "salary" */
   readCertificates: string[]
   /** Salary that Magifin estimated from a payslip of one month. Only counts while the salary is still this amount. */
@@ -346,6 +351,7 @@ export const defaultAnswers: WizardAnswers = {
   importedYear: null,
   importedSteps: [],
   documentSteps: [],
+  earlierAnswers: null,
   readCertificates: [],
   salaryEstimates: {},
   expenseDetails: {},

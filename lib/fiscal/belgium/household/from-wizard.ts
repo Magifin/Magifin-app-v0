@@ -1,4 +1,4 @@
-import { bothHaveSalary, hasActivity, hasChildren, hasLegalPartner, hasSalaryStep, isCouple, isDeclaredLoan, isOtherHomeLoan, type IncomeBracket, type WizardAnswers } from "@/lib/wizard/answers"
+import { bothHaveSalary, getAvailableSteps, hasActivity, hasChildren, hasLegalPartner, hasSalaryStep, isCouple, isDeclaredLoan, isOtherHomeLoan, type IncomeBracket, type WizardAnswers } from "@/lib/wizard/answers"
 import { ACTIVITY_FIELDS, PUBLIC_SERVANT_FIELD, SALARY_FIELDS, type PersonDetails, type PersonFieldId } from "@/lib/wizard/person-fields"
 import { firstPerson } from "@/lib/wizard/people"
 import type { HouseholdInput, PersonInput } from "./types"
@@ -255,6 +255,12 @@ export function mapWizardAnswers(answers: WizardAnswers): WizardMapping {
     }
   }
   if (!answers.householdSituation) return incomplete("situation", "Indiquez votre situation familiale.")
+
+  const { earlierAnswers } = answers
+  const unchecked = getAvailableSteps(answers).find(({ id }) => earlierAnswers?.stepIds.includes(id))
+  if (earlierAnswers && unchecked) {
+    return incomplete(unchecked.id, `Vérifiez d'abord vos réponses reprises de ${earlierAnswers.incomeYear}.`)
+  }
 
   const couple = isCouple(answers)
   if (!hasIncome(answers) && !answers.noIncome) {

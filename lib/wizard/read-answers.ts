@@ -97,6 +97,13 @@ export function readAnswers(value: unknown): WizardAnswers | null {
       answers[key] = WIZARD_STEPS.map((step) => step.id).filter((id) => answer.includes(id))
       continue
     }
+    if (key === "earlierAnswers") {
+      if (!isObject(answer) || !isAmount(answer.incomeYear) || !Array.isArray(answer.stepIds)) return null
+      const given = answer.stepIds
+      const stepIds = WIZARD_STEPS.map((step) => step.id).filter((id) => given.includes(id))
+      answers[key] = stepIds.length ? { incomeYear: answer.incomeYear, stepIds } : null
+      continue
+    }
     if (key === "documentMunicipalities") {
       if (!Array.isArray(answer)) return null
       answers[key] = answer.filter((code) => typeof code === "string" && INS_CODE.test(code)).slice(0, 3)

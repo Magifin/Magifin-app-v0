@@ -14,6 +14,8 @@
   --primary-foreground: oklch(0.98 0.005 155);
   /* Large amounts: thin strokes look lighter than a filled button, so they are a bit darker */
   --amount: oklch(0.365 0.076 162);
+  /* What is left to pay: calm, neither black nor a warning */
+  --amount-due: oklch(0.4 0.02 200);
   --secondary: oklch(0.95 0.01 155);
   --secondary-foreground: oklch(0.20 0.04 160);
   --muted: oklch(0.94 0.008 155);
@@ -58,6 +60,7 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-amount: var(--amount);
+  --color-amount-due: var(--amount-due);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);

@@ -6,6 +6,7 @@ import {
   type WizardAnswers,
 } from "@/lib/wizard/answers"
 import { firstPerson, peopleOf } from "@/lib/wizard/people"
+import { keepForYear, markChecked } from "@/lib/wizard/year-change"
 import type { PersonFieldId } from "@/lib/wizard/person-fields"
 
 /** Answers taken from a tax return, before and after the user has checked them */
@@ -96,10 +97,12 @@ export function reviewLines(
   taxYear: number,
   started: StartedSimulation | null = null,
 ): ReviewLine[] {
+  // Amounts of another year say nothing about this one
+  const isOtherYear = started !== null && started.answers.taxYear !== null && started.answers.taxYear !== taxYear
   const isSameYear = imported.filingYear === taxYear
   const isNeeded = ({ fromYear = 0, untilYear = Infinity }: ImportedAmount) => taxYear >= fromYear && taxYear <= untilYear
   return imported.amounts.filter(isNeeded).map((amount) => {
-    const existing = started ? existingAmount(amount, started) : undefined
+    const existing = started && !isOtherYear ? existingAmount(amount, started) : undefined
     if (amount.missing) return { ...amount, current: existing }
     return isSameYear || isStable(amount)
       ? { ...amount, existing, current: amount.value }
@@ -111,6 +114,16 @@ export function reviewLines(
           isToConfirm: existing === undefined,
         }
   })
+}
+
+/** Answers for another year stay, but the person checks them again when the document does not have them */
+function toYear(started: StartedSimulation, taxYear: number): StartedSimulation {
+  const { answers, answeredSteps } = started
+  const { earlierAnswers } = answers
+  if (answers.taxYear !== null && answers.taxYear !== taxYear) {
+    return { ...started, answers: keepForYear(answers, answeredSteps, taxYear), answeredSteps: [] }
+  }
+  return { ...started, answeredSteps: answeredSteps.filter((id) => !earlierAnswers?.stepIds.includes(id)) }
 }
 
 /** The situation of an earlier year does not replace the one that was filled in for this year */
@@ -134,9 +147,10 @@ export function confirmImport(
   taxYear: number,
   reviewed: ReviewLine[],
   changed: string[] = [],
-  started: StartedSimulation | null = null,
+  open: StartedSimulation | null = null,
   municipality: string | null = null,
 ) {
+  const started = open && toYear(open, taxYear)
   const lines = reviewed.map((line) =>
     line.isToConfirm || (line.missing && !line.current) ? { ...line, current: undefined } : line,
   )
@@ -189,6 +203,7 @@ export function confirmImport(
   const isSettled = answers.municipality !== null || changed.includes("municipality")
   answers.documentMunicipalities = isSettled ? [] : (imported.municipalities ?? [])
   answers.importedSteps = importedSteps
+  Object.assign(answers, markChecked(answers, importedSteps))
   answers.documentSteps = available.filter((stepId) =>
     lines.some((line) => line.stepId === stepId && line.value > 0 && line.current === line.value),
   )

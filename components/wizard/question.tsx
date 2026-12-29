@@ -29,7 +29,7 @@ import { peopleOf } from "@/lib/wizard/people"
 /** One question of the questionnaire, connected to the answers. The ones with cards to choose from: see TopicPage. */
 export function Question({ stepId }: { stepId: string }) {
   const { state, setAnswer } = useWizard()
-  const { answers, editingSimulationId } = state
+  const { answers, completedStepIds, editingSimulationId } = state
   const people = peopleOf(answers, setAnswer)
   const isPensioner = answers.status === "Retraite"
   const noIncome = hasIncome(answers)
@@ -52,10 +52,7 @@ export function Question({ stepId }: { stepId: string }) {
   switch (stepId) {
     case "taxYear":
       return (
-        <StepTaxYear
-          value={answers.taxYear}
-          onChange={(v) => setAnswer("taxYear", v)}
-        />
+        <StepTaxYear answers={answers} completedStepIds={completedStepIds} isSaved={editingSimulationId !== null} />
       )
     case "region":
       return (
