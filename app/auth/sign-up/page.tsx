@@ -54,7 +54,7 @@ function SignUpForm() {
 
     if (signUpError) {
       if (signUpError.message.includes("already registered")) {
-        setError("Un compte existe déjà avec cet email. Essayez de vous connecter.")
+        setError("Un compte existe déjà avec cet e-mail. Essayez de vous connecter.")
       } else {
         setError("Une erreur est survenue. Veuillez réessayer.")
       }
@@ -112,7 +112,7 @@ function SignUpForm() {
         </h1>
 
         <p className="mt-3 text-center text-muted-foreground">
-          Sauvegardez vos simulations et optimisez votre fiscalité.
+          Enregistrez vos simulations et optimisez votre fiscalité.
         </p>
 
         {error && (
@@ -168,7 +168,7 @@ function SignUpForm() {
                 htmlFor="email"
                 className="mb-2 block text-sm font-medium text-foreground"
               >
-                Email <span className="text-destructive">*</span>
+                E-mail <span className="text-destructive">*</span>
               </Label>
               <div className="relative">
                 <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />

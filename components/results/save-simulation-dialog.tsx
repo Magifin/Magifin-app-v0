@@ -87,7 +87,7 @@ export function SaveSimulationDialog({
         {trigger || (
           <Button variant="outline" size="sm">
             <Save className="mr-2 h-4 w-4" />
-            Sauvegarder
+            Enregistrer
           </Button>
         )}
       </DialogTrigger>
@@ -95,7 +95,7 @@ export function SaveSimulationDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Save className="h-5 w-5 text-accent" />
-            {editingSimulationId ? "Mettre à jour la simulation" : "Sauvegarder cette simulation"}
+            {editingSimulationId ? "Mettre à jour la simulation" : "Enregistrer cette simulation"}
           </DialogTitle>
           <DialogDescription>
             {editingSimulationId ? "Mettez à jour les détails de votre simulation." : "Enregistrez votre simulation pour la retrouver dans votre espace."}
@@ -176,7 +176,7 @@ export function SaveSimulationDialog({
             Annuler
           </Button>
           <Button onClick={handleSave} disabled={isSaving || hasConflict}>
-            {isSaving ? (editingSimulationId ? "Mise à jour..." : "Sauvegarde...") : (editingSimulationId ? "Mettre à jour" : "Sauvegarder")}
+            {isSaving ? (editingSimulationId ? "Mise à jour..." : "Enregistrement...") : (editingSimulationId ? "Mettre à jour" : "Enregistrer")}
           </Button>
         </DialogFooter>
       </DialogContent>

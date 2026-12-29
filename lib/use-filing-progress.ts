@@ -22,7 +22,7 @@ export function useFilingProgress(simulationId: string, saved: FilingProgress | 
       } while (sent !== latest.current)
       setError(null)
     } catch (e) {
-      setError(`Vos dernières coches ou réponses ne sont pas sauvegardées. ${(e as Error).message}`)
+      setError(`Vos dernières coches ou réponses ne sont pas enregistrées. ${(e as Error).message}`)
     } finally {
       isSaving.current = false
     }

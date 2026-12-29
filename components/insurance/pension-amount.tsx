@@ -6,7 +6,7 @@ import { InfoTip } from "@/components/wizard/info-tip"
 import { formatAmount, parseAmount } from "@/lib/amount"
 import type { PensionExample } from "@/lib/fiscal/belgium/report-types"
 import { formatMoney } from "@/lib/formatMoney"
-import { aboveFirstMax, PENSION_MAX_BEFORE, PENSION_STEP, pensionRange, usefulPensionMax } from "@/lib/pension-rule"
+import { aboveFirstMax, PENSION_MAX_BEFORE, PENSION_OFFICIAL_UNTIL, PENSION_STEP, pensionRange, usefulPensionMax } from "@/lib/pension-rule"
 import { cn } from "@/lib/utils"
 
 interface PensionAmountProps {
@@ -111,6 +111,11 @@ export function PensionAmount({ example, value, onChange, className }: PensionAm
           ]}
         />
       </div>
+      {payBefore > PENSION_OFFICIAL_UNTIL && (
+        <p className="mt-2 text-sm text-muted-foreground">
+          Règles {payBefore} encore provisoires&nbsp;: Magifin utilise les maximums de {PENSION_OFFICIAL_UNTIL}.
+        </p>
+      )}
       {above && (
         <p role="status" className="mt-2 text-sm font-medium text-card-foreground">
           {above.extraGain >= 1

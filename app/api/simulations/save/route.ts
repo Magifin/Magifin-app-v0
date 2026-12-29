@@ -104,7 +104,7 @@ export async function POST(request: Request) {
     .single()
   if (failure) {
     console.error("Error saving simulation:", failure)
-    return error("Erreur lors de la sauvegarde de la simulation.", 500)
+    return error("Erreur lors de l'enregistrement de la simulation.", 500)
   }
   return NextResponse.json({ simulation: data }, { status: 201 })
 }

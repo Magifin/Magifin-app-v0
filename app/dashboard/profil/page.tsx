@@ -159,15 +159,15 @@ export default function ProfilPage() {
           </div>
           <div>
             <label className="mb-1.5 block text-sm font-medium text-card-foreground">
-              Email
+              E-mail
             </label>
             <Input type="email" value={email} disabled />
             <p className="mt-1 text-xs text-muted-foreground">
-              L&apos;email ne peut pas être changé
+              L&apos;e-mail ne peut pas être changé
             </p>
           </div>
           <Button onClick={handleSave} disabled={isSaving} className="mt-2 w-full sm:w-auto">
-            {isSaving ? "Sauvegarde..." : "Sauvegarder"}
+            {isSaving ? "Enregistrement..." : "Enregistrer"}
           </Button>
         </div>
       </div>

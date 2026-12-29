@@ -445,14 +445,14 @@ export const ACTIVITY_KINDS: ActivityKind[] = [
     fields: [
       {
         id: "businessProfit",
-        label: "Vos ventes de l'année",
+        label: "Vos ventes et prestations de l'année",
         help: "Tout ce que vous avez facturé à vos clients, hors TVA. C'est votre chiffre d'affaires.",
       },
       {
         id: "businessPurchases",
         label: "Vos achats de marchandises",
         help: "Ce que vous avez acheté pour le revendre ou le transformer, hors TVA. Rien acheté\u00A0? Laissez vide.",
-        info: "Magifin retire ces achats de vos ventes. Si votre stock a baissé pendant l'année, ajoutez la baisse. S'il a augmenté, retirez la hausse. Vos montants viennent d'une déclaration MyMinfin\u00A0? Les achats y sont déjà retirés : laissez vide.",
+        info: "Magifin retire ces achats de vos ventes et prestations. Si votre stock a baissé pendant l'année, ajoutez la baisse. S'il a augmenté, retirez la hausse. Vos montants viennent d'une déclaration MyMinfin\u00A0? Les achats y sont déjà retirés : laissez vide.",
       },
       { id: "businessContributions", label: "Cotisations sociales payées", help: CONTRIBUTIONS },
       { id: "businessExpenses", label: "Frais professionnels réels", help: REAL_COSTS, info: REAL_COSTS_INFO },
@@ -547,12 +547,27 @@ export const ACTIVITY_CHOICES: PersonField[] = [
   },
 ]
 
-export const ADVANCE_FIELDS: PersonField[] = [
-  { id: "advancePayment1", label: "Versé au plus tard le 10 avril" },
-  { id: "advancePayment2", label: "Du 11 avril au 10 juillet" },
-  { id: "advancePayment3", label: "Du 11 juillet au 10 octobre" },
-  { id: "advancePayment4", label: "Du 11 octobre au 20 décembre" },
-]
+/** The last day of each period moves when it falls in a weekend, so it belongs to one declaration year */
+const ADVANCE_DATES: Record<number, { october: number; december: number }> = {
+  2025: { october: 10, december: 20 },
+  2026: { october: 10, december: 22 },
+  2027: { october: 12, december: 21 },
+}
+
+export function advanceFields(taxYear: number | null): PersonField[] {
+  const dates = taxYear ? ADVANCE_DATES[taxYear] : undefined
+  return [
+    { id: "advancePayment1", label: "Versé au plus tard le 10 avril" },
+    { id: "advancePayment2", label: "Du 11 avril au 10 juillet" },
+    { id: "advancePayment3", label: dates ? `Du 11 juillet au ${dates.october} octobre` : "Troisième période" },
+    {
+      id: "advancePayment4",
+      label: dates ? `Du ${dates.october + 1} octobre au ${dates.december} décembre` : "Quatrième période",
+    },
+  ]
+}
+
+const ADVANCE_FIELDS = advanceFields(null)
 
 export const RARE_ACTIVITY_FIELDS: PersonField[] = [
   {
@@ -585,6 +600,10 @@ export const RARE_ACTIVITY_FIELDS: PersonField[] = [
 /** A director has to say which social security they fall under */
 export const needsDirectorStatus = (person: PersonDetails) =>
   (person.directorPay ?? 0) > 0 && person.directorEmployee === undefined
+
+/** The name of an amount in this declaration year */
+export const fieldLabel = (field: PersonField, taxYear: number | null) =>
+  advanceFields(taxYear).find(({ id }) => id === field.id)?.label ?? field.label
 
 /** Everything asked on the page about self-employed work */
 export const ACTIVITY_FIELDS: PersonField[] = [

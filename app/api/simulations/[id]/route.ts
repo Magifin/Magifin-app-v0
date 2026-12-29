@@ -107,7 +107,7 @@ async function saveFilingProgress(
       .maybeSingle()
     if (error) {
       console.error("Error saving the filing progress:", error)
-      return NextResponse.json({ error: "Erreur lors de la sauvegarde. Réessayez." }, { status: 500 })
+      return NextResponse.json({ error: "Erreur lors de l'enregistrement. Réessayez." }, { status: 500 })
     }
     if (data) return NextResponse.json({ success: true })
   }

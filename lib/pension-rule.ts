@@ -3,6 +3,8 @@ import type { PensionExample } from "@/lib/fiscal/belgium/report-types"
 /** The general rule for pension savings. A test compares it with the rules of the tax engine. */
 export const PENSION_RATE = 0.3
 export const PENSION_MAX = 1050
+/** The last year of payment with official maximums. Later years keep them until the new ones are known. */
+export const PENSION_OFFICIAL_UNTIL = 2026
 /** An earlier maximum, to show that it changes from year to year */
 export const PENSION_MAX_BEFORE = { year: 2024, max: 1020 }
 /** The higher maximum of the law, at a lower rate for the whole amount */

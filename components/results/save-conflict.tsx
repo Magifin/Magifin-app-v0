@@ -35,7 +35,7 @@ export function SaveConflict({ onSolved }: { onSolved: () => void }) {
     <div role="alert" className="rounded-xl border border-amber-500/40 bg-amber-500/5 p-4 text-left">
       <p className="text-sm font-semibold text-foreground">Cette simulation a été modifiée ailleurs</p>
       <p className="mt-1 text-sm text-muted-foreground">
-        Elle a été sauvegardée dans un autre onglet ou sur un autre appareil. Rien n&apos;a été écrasé.
+        Elle a été enregistrée dans un autre onglet ou sur un autre appareil. Rien n&apos;a été écrasé.
         {!hasOwnChanges && " Ouvrez la version la plus récente avant de continuer."}
       </p>
       {error && <p className="mt-2 text-sm text-destructive">{error}</p>}

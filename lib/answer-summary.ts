@@ -15,7 +15,7 @@ import {
   receivedDividends,
   type WizardAnswers,
 } from "@/lib/wizard/answers"
-import { OTHER_LOAN_INTEREST_UNTIL, type PersonDetails, type PersonField } from "@/lib/wizard/person-fields"
+import { fieldLabel, OTHER_LOAN_INTEREST_UNTIL, type PersonDetails, type PersonField } from "@/lib/wizard/person-fields"
 
 export interface AnswerLine {
   stepId: string
@@ -186,7 +186,7 @@ export function listAnswers(answers: WizardAnswers, municipality?: string): Answ
             // The page about the salary only asks the partner when both have one
             if (id === "revenu" && person === "partner" && !bothHaveSalary(answers)) return []
             const value = details[field.id]
-            return value ? [personal(field.label, person, valueOf(field, value), field.id)] : []
+            return value ? [personal(fieldLabel(field, answers.taxYear), person, valueOf(field, value), field.id)] : []
           }),
         )
     const household = own(id).flatMap(([name, value, amountId]) =>
