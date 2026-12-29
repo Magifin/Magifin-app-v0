@@ -59,6 +59,17 @@ describe("from the wizard to the tax engine", () => {
     expect(mapWizardAnswers(wizard({ region: "Bruxelles" })).status).toBe("unsupported")
     expect(mapWizardAnswers(wizard({ status: "Etudiant" })).status).toBe("unsupported")
   })
+  it("takes the purchases of a shop off its sales", () => {
+    const shop = (you: object) => request({ status: "Independant", annualGrossIncome: 0, you }).input.people[0]
+    expect(shop({ businessProfit: 40_000, businessPurchases: 5_000 }).businessProfit).toBe(35_000)
+    expect(shop({ businessProfit: 40_000 })).toMatchObject({ businessProfit: 40_000, businessExpenses: undefined })
+    // More purchases than sales is a loss
+    expect(shop({ businessProfit: 4_000, businessPurchases: 5_000, businessExpenses: 300 })).toMatchObject({
+      businessProfit: 0,
+      businessExpenses: 1_300,
+    })
+    expect(shop({ businessProfit: 40_000, businessPurchases: 5_000 })).not.toHaveProperty("businessPurchases")
+  })
   it("calculates self-employed work, as the main status or next to a salary", () => {
     const you = { businessProfit: 30_000, starter: 1 }
     const main = request({ status: "Independant", annualGrossIncome: 0, you })

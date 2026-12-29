@@ -1,10 +1,11 @@
 "use client"
 
-import { useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Briefcase } from "lucide-react"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Fold } from "@/components/ui/fold"
 import { InfoTip } from "@/components/wizard/info-tip"
+import { AskedAmount, type MissingAmount } from "@/components/wizard/missing-amounts"
 import { OptionalAmounts } from "@/components/wizard/optional-amounts"
 import { PersonAmount, type PeopleProps } from "@/components/wizard/person-amounts"
 import { StepHeading } from "@/components/wizard/step-heading"
@@ -20,8 +21,9 @@ import {
 } from "@/lib/wizard/person-fields"
 import { WorkExpenses } from "@/components/work-expenses/work-expenses"
 import { YesNoChoice } from "@/components/wizard/yes-no-choice"
+import { formatMoney } from "@/lib/formatMoney"
 import { cn } from "@/lib/utils"
-import { isExpenseField } from "@/lib/wizard/work-expenses"
+import { INCOME_OF, isExpenseField } from "@/lib/wizard/work-expenses"
 import type { YesNo } from "@/lib/wizard-store"
 
 interface StepActivityProps extends PeopleProps {
@@ -50,6 +52,15 @@ export function StepActivity({ document, taxYear, onClear, salary, ...people }: 
     if (!open) onClear(ADVANCE_FIELDS.map(({ id }) => id))
   }
 
+  /** The income that the calculation of the expenses needs first */
+  const [asked, setAsked] = useState<{ id: PersonFieldId; person: "you" | "partner" } | null>(null)
+  const isAnswered = asked !== null && ((people[asked.person]?.[asked.id] ?? 0) > 0)
+  const askedAmount: MissingAmount | null = asked && !isAnswered ? { id: asked.id, people: [asked.person] } : null
+  const boxes = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (asked) boxes.current?.querySelector<HTMLInputElement>(`[data-field="${asked.id}"] input[data-missing]`)?.focus()
+  }, [asked])
+
   const toggle = (kind: ActivityKind, open: boolean) => {
     setOpened(open ? [...opened, kind.id] : opened.filter((id) => id !== kind.id))
   }
@@ -65,7 +76,7 @@ export function StepActivity({ document, taxYear, onClear, salary, ...people }: 
       />
 
       <ActivitySection title="Votre type d'activité" isFirst>
-        <div className="space-y-3">
+        <div ref={boxes} className="space-y-3">
           {kinds.map((kind) => {
             const open = isOpen(kind)
             return (
@@ -89,13 +100,23 @@ export function StepActivity({ document, taxYear, onClear, salary, ...people }: 
                 </label>
                 {open && (
                   <div className="mt-5 space-y-6 pl-7">
-                    {kind.fields.map((field) =>
-                      isExpenseField(field.id) ? (
-                        <WorkExpenses key={field.id} field={{ ...field, id: field.id }} {...people} />
-                      ) : (
-                        <PersonAmount key={field.id} field={field} {...people} />
-                      ),
-                    )}
+                    <AskedAmount amount={askedAmount}>
+                      {kind.fields.map(({ id, ...field }) =>
+                        isExpenseField(id) ? (
+                          <WorkExpenses
+                            key={id}
+                            field={{ ...field, id }}
+                            {...people}
+                            onAskIncome={(person) => setAsked({ id: INCOME_OF[id], person })}
+                          />
+                        ) : (
+                          <div key={id} data-field={id}>
+                            <PersonAmount field={{ ...field, id }} {...people} />
+                            {id === "businessPurchases" && <SalesMinusPurchases {...people} />}
+                          </div>
+                        ),
+                      )}
+                    </AskedAmount>
                   </div>
                 )}
               </div>
@@ -148,6 +169,20 @@ export function StepActivity({ document, taxYear, onClear, salary, ...people }: 
       </ActivitySection>
     </div>
   )
+}
+
+/** The amount that counts, once there is something to subtract */
+function SalesMinusPurchases({ you, partner }: PeopleProps) {
+  const lines = [
+    { name: partner ? "Vous : ventes" : "Ventes", details: you },
+    ...(partner ? [{ name: "Partenaire : ventes", details: partner }] : []),
+  ].filter(({ details }) => (details.businessPurchases ?? 0) > 0 && (details.businessProfit ?? 0) > 0)
+  return lines.map(({ name, details }) => (
+    <p key={name} aria-live="polite" className="mt-3 text-sm text-foreground">
+      {name} moins achats :{" "}
+      <strong>{formatMoney((details.businessProfit ?? 0) - (details.businessPurchases ?? 0))}</strong>
+    </p>
+  ))
 }
 
 /** One part of this long page. All parts look the same, with a line between them. */
