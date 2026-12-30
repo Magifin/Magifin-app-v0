@@ -37,7 +37,7 @@ import { hasIncome } from "@/lib/fiscal/belgium/household/from-wizard"
 import { formatAmount } from "@/lib/amount"
 import { track } from "@/lib/track"
 import { getAvailableSteps, hasActivity, hasSalaryStep, receivedDividends, useWizard } from "@/lib/wizard-store"
-import { asksChildcareUnderThree, countUnderThree } from "@/lib/wizard/answers"
+import { asksChildcareUnderThree, countUnderThree, getMainTopic } from "@/lib/wizard/answers"
 import {
   EXPENSE_FIELDS,
   OTHER_EXPENSE_FIELDS,
@@ -99,10 +99,11 @@ export function TopicPage({ pageId, openTopic, isChecked = false }: TopicPagePro
   const { answers, completedStepIds, editingSimulationId, resultOpened } = state
   const { onClear, ...people } = peopleOf(answers, setAnswer)
   const rules = useFiscalRules(answers.taxYear)
-  const isPensioner = answers.status === "Retraite"
-  // Chosen, but without an amount yet. The pension of someone who is retired is always asked.
+  const mainTopic = getMainTopic(answers)
+  const isPensioner = mainTopic === "pension"
+  // Chosen, but without an amount yet. The main pension or benefit is always asked.
   const [opened, setOpened] = useState<string[]>([
-    ...(isPensioner && pageId === "otherIncome" ? ["pension"] : []),
+    ...(mainTopic && pageId === "otherIncome" ? [mainTopic] : []),
     ...(openTopic ? [openTopic] : []),
   ])
   const setOpen = (id: string, isOpen: boolean) =>
@@ -298,9 +299,7 @@ export function TopicPage({ pageId, openTopic, isChecked = false }: TopicPagePro
   )
   const cards =
     pageId === "otherIncome"
-      ? isPensioner
-        ? [income[0], dividends, ...income.slice(1)]
-        : [dividends, ...income]
+      ? [...income.filter(({ id }) => id === mainTopic), dividends, ...income.filter(({ id }) => id !== mainTopic)]
       : [
           ...(steps.includes("childcare") ? [childcare] : []),
           pensionSaving,
@@ -329,13 +328,17 @@ export function TopicPage({ pageId, openTopic, isChecked = false }: TopicPagePro
           hint={
             isPensioner
               ? "Le montant de votre pension est sur la fiche 281.11 de votre caisse de pension."
-              : "Ces montants se trouvent sur vos fiches fiscales. Pour beaucoup de salariés, il n'y a rien à choisir ici."
+              : mainTopic
+                ? "Le montant est sur la fiche 281.13 pour le chômage, ou 281.12 pour la mutuelle."
+                : "Ces montants se trouvent sur vos fiches fiscales. Pour beaucoup de salariés, il n'y a rien à choisir ici."
           }
-          title={isPensioner ? "Votre pension et vos autres revenus" : `Avez-vous eu d'autres revenus${year}\u00A0?`}
+          title={isPensioner ? "Votre pension et vos autres revenus" : mainTopic ? "Vos allocations et vos autres revenus" : `Avez-vous eu d'autres revenus${year}\u00A0?`}
           text={
             isPensioner
               ? "Indiquez le montant imposable de votre pension. L'impôt déjà retenu vient à la page suivante."
-              : "Choisissez tout ce qui vous concerne."
+              : mainTopic
+                ? "Cochez ce que vous avez reçu et indiquez le montant imposable. L'impôt déjà retenu vient à la page suivante."
+                : "Choisissez tout ce qui vous concerne."
           }
           document={addDocument("otherIncome")}
         />
@@ -364,7 +367,7 @@ export function TopicPage({ pageId, openTopic, isChecked = false }: TopicPagePro
           />
         )}
       </div>
-      {pageId === "otherIncome" && !isPensioner && !hasIncome(answers) && (
+      {pageId === "otherIncome" && !mainTopic && !hasIncome(answers) && (
         <div className="mt-8 space-y-3">
           <p className="text-sm text-foreground">
             Vous n&apos;avez pas encore indiqué de revenu. Ajoutez un montant ci-dessus ou à une page précédente, ou

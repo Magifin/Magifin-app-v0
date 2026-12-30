@@ -22,7 +22,7 @@ import {
   needsOldLoanDetails,
   useWizard,
 } from "@/lib/wizard-store"
-import { casesFor, isInterestIncluded, isOtherHomeLoan, needsLoanYear } from "@/lib/wizard/answers"
+import { casesFor, getMainTopic, isInterestIncluded, isOtherHomeLoan, needsLoanYear } from "@/lib/wizard/answers"
 import { OTHER_LOAN_INTEREST_UNTIL } from "@/lib/wizard/person-fields"
 import { peopleOf } from "@/lib/wizard/people"
 
@@ -31,7 +31,6 @@ export function Question({ stepId, ticked }: { stepId: string; ticked: TickedKin
   const { state, setAnswer } = useWizard()
   const { answers, completedStepIds, editingSimulationId } = state
   const people = peopleOf(answers, setAnswer)
-  const isPensioner = answers.status === "Retraite"
   const noIncome = hasIncome(answers)
     ? null
     : {
@@ -95,7 +94,8 @@ export function Question({ stepId, ticked }: { stepId: string; ticked: TickedKin
     case "revenu":
       return (
         <StepRevenu
-          document={addDocument("revenu")}
+          // The certificate of a benefit was asked on the page before
+          document={getMainTopic(answers) !== "allowances" && addDocument("revenu")}
           incomeBracket={answers.incomeBracket}
           onIncomeBracketChange={(v) => setAnswer("incomeBracket", v)}
           people={
@@ -103,7 +103,7 @@ export function Question({ stepId, ticked }: { stepId: string; ticked: TickedKin
           }
           noIncome={noIncome}
           isSelfEmployed={answers.status === "Independant"}
-          isPensioner={isPensioner}
+          mainTopic={getMainTopic(answers)}
           isCouple={isCouple(answers)}
           alsoSelfEmployed={answers.alsoSelfEmployed}
           onAlsoSelfEmployedChange={(v) => setAnswer("alsoSelfEmployed", v)}

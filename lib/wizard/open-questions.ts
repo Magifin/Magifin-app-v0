@@ -1,7 +1,7 @@
 import { STEP_FIELDS } from "@/lib/answer-edit"
 import { hasIncome } from "@/lib/fiscal/belgium/household/from-wizard"
 import { getIncompleteItems } from "@/lib/optimisations"
-import { getAvailableSteps, getUncoveredCases, isCouple, receivedDividends, type WizardAnswers, type WizardStep } from "@/lib/wizard/answers"
+import { getAvailableSteps, getMainTopic, getUncoveredCases, isCouple, receivedDividends, type WizardAnswers, type WizardStep } from "@/lib/wizard/answers"
 import { firstPerson } from "@/lib/wizard/people"
 import { ACTIVITY_KINDS, needsDirectorStatus, type PersonFieldId } from "@/lib/wizard/person-fields"
 
@@ -13,10 +13,10 @@ const OPTIONAL_STEPS = ["children", "expenses"]
 
 export const isOptional = (stepId: string) => OPTIONAL_STEPS.includes(stepId)
 
-/** For someone who is retired, the income is on the page with the pension */
+/** For someone with a pension or a benefit, the income is on the page with the other incomes */
 export const isRequired = (stepId: string, answers: WizardAnswers) =>
   REQUIRED_STEPS.includes(stepId) ||
-  (stepId === "otherIncome" && answers.status === "Retraite" && !hasIncome(answers) && !answers.noIncome)
+  (stepId === "otherIncome" && getMainTopic(answers) !== null && !hasIncome(answers) && !answers.noIncome)
 
 /**
  * The income of every activity that applies: the ones with an amount, and the ones just ticked. A 0 is an answer.
@@ -46,8 +46,8 @@ export function isStepAnswered(stepId: string, answers: WizardAnswers): boolean 
       return answers.status !== null
     case "situation":
       return answers.householdSituation !== null
-    case "revenu": // Another income can still follow. Someone who is retired was already asked for the pension.
-      return answers.status !== "Retraite" || hasIncome(answers) || answers.noIncome || answers.alsoSelfEmployed
+    case "revenu": // Another income can still follow. Someone with a pension or a benefit was already asked for it.
+      return getMainTopic(answers) === null || hasIncome(answers) || answers.noIncome || answers.alsoSelfEmployed
     case "activity":
       return (
         (answers.noIncome || getMissingActivityIncome(answers)?.length === 0) &&
@@ -59,7 +59,7 @@ export function isStepAnswered(stepId: string, answers: WizardAnswers): boolean 
     case "otherIncome":
       return (
         receivedDividends(answers) !== null &&
-        (hasIncome(answers) || answers.noIncome || answers.status === "Retraite")
+        (hasIncome(answers) || answers.noIncome || getMainTopic(answers) !== null)
       )
     case "childcare":
       return answers.childcare !== null

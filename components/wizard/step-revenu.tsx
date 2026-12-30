@@ -10,6 +10,7 @@ import { StepHeading } from "@/components/wizard/step-heading"
 import { formatMoney } from "@/lib/formatMoney"
 import { cn } from "@/lib/utils"
 import type { IncomeBracket } from "@/lib/wizard-store"
+import type { getMainTopic } from "@/lib/wizard/answers"
 import { isWithheldAboveSalary } from "@/lib/wizard/people"
 import { PUBLIC_SERVANT_FIELD, SALARY_FIELDS } from "@/lib/wizard/person-fields"
 
@@ -23,8 +24,8 @@ interface StepRevenuProps {
   noIncome: NoIncomeProps | null
   /** Self-employed as the main status: the salary is then an extra */
   isSelfEmployed: boolean
-  /** The pension itself was asked on the page before */
-  isPensioner: boolean
+  /** The pension or the benefit itself was asked on the page before */
+  mainTopic: ReturnType<typeof getMainTopic>
   isCouple: boolean
   alsoSelfEmployed: boolean
   onAlsoSelfEmployedChange: (value: boolean) => void
@@ -38,6 +39,18 @@ const BRACKETS: { value: NonNullable<IncomeBracket>; label: string }[] = [
   { value: "80000+", label: "Plus de 80 000\u00A0€" },
 ]
 
+/** On benefits, the tax withheld comes first. A salary of the same year is an extra. */
+const BENEFIT_FIELDS: typeof SALARY_FIELDS = (["taxWithheld", "socialContributionWithheld", "salary"] as const).map((id) => ({
+  ...SALARY_FIELDS.find((field) => field.id === id)!,
+  ...(id === "taxWithheld" && {
+    help: "L'impôt déjà retenu sur vos allocations, et sur votre salaire si vous en avez eu un.",
+  }),
+  ...(id === "salary" && {
+    label: "Salaire de la même année",
+    help: "Seulement si vous avez aussi travaillé comme salarié : le total imposable de votre fiche fiscale 281.10.",
+  }),
+}))
+
 export function StepRevenu({
   document,
   incomeBracket,
@@ -45,36 +58,50 @@ export function StepRevenu({
   people,
   noIncome,
   isSelfEmployed,
-  isPensioner,
+  mainTopic,
   isCouple,
   alsoSelfEmployed,
   onAlsoSelfEmployedChange,
 }: StepRevenuProps) {
+  const isPensioner = mainTopic === "pension"
+  const isOnBenefits = mainTopic === "allowances"
   const hasSalary = (people.you.salary ?? 0) > 0
   const toCheck = [
     { name: "Vous", details: people.you },
     { name: "Partenaire", details: people.partner },
-  ].filter(({ details }) => details && isWithheldAboveSalary(details))
+  ].filter(({ details }) => !isOnBenefits && details && isWithheldAboveSalary(details))
   const [showBrackets, setShowBrackets] = useState(incomeBracket !== null && !hasSalary)
 
   return (
     <div>
       <StepHeading
         hintTitle="Où trouver ces montants&nbsp;?"
-        hint="Prenez la fiche fiscale 281.10 de votre employeur. Vous y trouverez ces trois montants."
-        title={isPensioner ? "L'impôt déjà retenu sur votre pension" : "Votre salaire et les impôts déjà retenus"}
+        hint={
+          isOnBenefits
+            ? "Prenez la fiche fiscale 281.13 pour le chômage, ou 281.12 pour la mutuelle. Pour un salaire, la fiche 281.10."
+            : "Prenez la fiche fiscale 281.10 de votre employeur. Vous y trouverez ces trois montants."
+        }
+        title={
+          isOnBenefits
+            ? "L'impôt déjà retenu sur vos allocations"
+            : isPensioner
+              ? "L'impôt déjà retenu sur votre pension"
+              : "Votre salaire et les impôts déjà retenus"
+        }
         text={
           isSelfEmployed
             ? "N'indiquez pas vos revenus d'indépendant ici. Pour une pension ou une allocation, remplissez seulement l'impôt déjà retenu : son montant vient avec vos autres revenus."
             : isPensioner
               ? "Il est sur la fiche 281.11 de votre pension. Remplissez aussi le salaire si vous en avez encore eu un, sinon laissez-le vide."
-              : "Plus vos montants sont exacts, plus l'estimation est précise."
+              : isOnBenefits
+                ? "Il est sur la même fiche que vos allocations. Si rien n'a été retenu, laissez vide."
+                : "Plus vos montants sont exacts, plus l'estimation est précise."
         }
         document={document}
       />
 
       <div className="mt-8 space-y-7">
-        {SALARY_FIELDS.map((field) => (
+        {(isOnBenefits ? BENEFIT_FIELDS : SALARY_FIELDS).map((field) => (
           <div key={field.id}>
             <PersonAmount field={field} {...people} />
             {field.id === "taxWithheld" && (
@@ -118,7 +145,7 @@ export function StepRevenu({
 
         {noIncome && !isSelfEmployed && !alsoSelfEmployed && <NoIncome {...noIncome} />}
 
-        {!hasSalary && !noIncome?.value && !isSelfEmployed && (
+        {!hasSalary && !noIncome?.value && !isSelfEmployed && (!isOnBenefits || incomeBracket !== null) && (
           <div className="border-t border-border pt-6">
             <button
               type="button"

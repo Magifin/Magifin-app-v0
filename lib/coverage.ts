@@ -9,7 +9,8 @@ export const REGIONS: Record<NonNullable<Region>, { place: string; isCovered: bo
   Flandre: { place: "en Flandre", isCovered: false },
 }
 
-export const PEOPLE: Record<NonNullable<Status>, { name: string; isCovered: boolean }> = {
+/** Someone on unemployment or sickness benefits is calculated too: the home page does not name them. */
+export const PEOPLE: Record<Exclude<Status, null | "Allocation">, { name: string; isCovered: boolean }> = {
   Salarie: { name: "salariés", isCovered: true },
   Independant: { name: "indépendants", isCovered: true },
   Retraite: { name: "pensionnés", isCovered: true },

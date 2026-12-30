@@ -263,6 +263,8 @@ export function toImportedAnswers(
       message: "Activité d'indépendant : indiquez si vous avez commencé il y a 3 ans ou moins.",
     })
   }
+  // Next to work as self-employed, a benefit is an extra income
+  if (!choices.status && has("you", "unemployment", "sickness", "otherReplacement")) choices.status = "Allocation"
   // Copyright is no work as self-employed by itself, all others are
   const isFilled = (code: number) => (values.get(code) ?? 0) > 0 || (values.get(code + PARTNER) ?? 0) > 0
   const uncovered = UNCOVERED_CASES.filter(({ id }) => UNCOVERED_CODES[id]?.some(isFilled))
@@ -298,7 +300,13 @@ export function toImportedAnswers(
       message: `Versements anticipés : le document indique ${formatAmount(advances)} € au total. Répartissez ce montant par trimestre.`,
     })
   }
-  const STATUS = { Salarie: "Salarié(e)", Retraite: "Retraité(e)", Independant: "Indépendant(e)", Etudiant: "Étudiant(e)" }
+  const STATUS = {
+    Salarie: "Salarié(e)",
+    Retraite: "Retraité(e)",
+    Allocation: "Au chômage ou en maladie",
+    Independant: "Indépendant(e)",
+    Etudiant: "Étudiant(e)",
+  }
   if (choices.status) facts.push({ label: "Statut", value: STATUS[choices.status], stepId: "status" })
   PEOPLE.forEach(splitCommuting)
   if (PEOPLE.some((person, index) => has(person, "commutingOther") && !values.has(COMMUTING_EXEMPT_CODE + index * PARTNER))) {

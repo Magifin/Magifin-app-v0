@@ -1,6 +1,6 @@
 "use client"
 
-import { Briefcase, Building2, Coffee, GraduationCap } from "lucide-react"
+import { Briefcase, Building2, Coffee, GraduationCap, Stethoscope } from "lucide-react"
 import { ChoiceCards, type Choice } from "@/components/wizard/choice-cards"
 import { StepHeading } from "@/components/wizard/step-heading"
 import type { Status } from "@/lib/wizard-store"
@@ -28,6 +28,12 @@ const statuses: Choice<NonNullable<Status>>[] = [
     label: "Retraité(e)",
     description: "Vous êtes pensionné(e) ou prépensionné(e)",
     icon: Coffee,
+  },
+  {
+    value: "Allocation",
+    label: "Au chômage ou en maladie",
+    description: "Vous recevez surtout une allocation de chômage ou de mutuelle",
+    icon: Stethoscope,
   },
   {
     value: "Etudiant",

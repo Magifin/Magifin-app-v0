@@ -1,4 +1,4 @@
-import { bothHaveSalary, getAvailableSteps, getUncoveredCases, childrenUnderThreeInChildcare, hasActivity, hasChildren, hasLegalPartner, hasSalaryStep, isCouple, isDeclaredLoan, isOtherHomeLoan, type IncomeBracket, type WizardAnswers } from "@/lib/wizard/answers"
+import { bothHaveSalary, getAvailableSteps, getMainTopic, getUncoveredCases, childrenUnderThreeInChildcare, hasActivity, hasChildren, hasLegalPartner, hasSalaryStep, isCouple, isDeclaredLoan, isOtherHomeLoan, type IncomeBracket, type WizardAnswers } from "@/lib/wizard/answers"
 import { ACTIVITY_FIELDS, PUBLIC_SERVANT_FIELD, SALARY_FIELDS, type PersonDetails, type PersonFieldId } from "@/lib/wizard/person-fields"
 import { firstPerson } from "@/lib/wizard/people"
 import type { HouseholdInput, PersonInput } from "./types"
@@ -285,7 +285,7 @@ export function mapWizardAnswers(answers: WizardAnswers): WizardMapping {
   const underThree = underThreeWithSupplement(answers)
   const couple = isCouple(answers)
   if (!hasIncome(answers) && !answers.noIncome) {
-    const stepId = hasActivity(answers) ? "activity" : answers.status === "Retraite" ? "otherIncome" : "revenu"
+    const stepId = hasActivity(answers) ? "activity" : getMainTopic(answers) ? "otherIncome" : "revenu"
     return incomplete(stepId, "Indiquez vos revenus, ou confirmez que vous n'en avez pas eu.")
   }
 
