@@ -1,7 +1,8 @@
 import type { WizardAnswers } from "@/lib/wizard/answers"
+import { firstPerson, hasBenefits } from "@/lib/wizard/people"
 import type { PersonDetails, PersonFieldId } from "@/lib/wizard/person-fields"
 
-type Both = Pick<WizardAnswers, "you" | "partner">
+export type Both = Pick<WizardAnswers, "you" | "partner">
 
 const pick = (details: PersonDetails, ids: PersonFieldId[]): PersonDetails =>
   Object.fromEntries(Object.entries(details).filter(([id, value]) => ids.includes(id as PersonFieldId) && value !== undefined))
@@ -16,4 +17,13 @@ export const amountsOf = ({ you, partner }: Both, ids: PersonFieldId[]): Both =>
 export const withAmounts = ({ you, partner }: Both, kept: Both, ids: PersonFieldId[]): Both => ({
   you: { ...pick(kept.you, ids), ...you },
   partner: { ...pick(kept.partner, ids), ...partner },
+})
+
+/** Next to a benefit or a pension, the tax withheld is the total of every certificate, not only of the salary */
+export const hasTotalWithheld = ({ you, partner }: Both) => hasBenefits(you) || hasBenefits(partner)
+
+/** The tax withheld of both people */
+export const withheldOf = (answers: WizardAnswers) => ({
+  you: firstPerson(answers).taxWithheld,
+  partner: answers.partner.taxWithheld,
 })

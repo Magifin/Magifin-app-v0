@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { mapWizardAnswers } from "@/lib/fiscal/belgium/household/from-wizard"
 import { getMissingActivityIncome, isStepAnswered } from "@/lib/wizard/open-questions"
 import { defaultAnswers, type WizardAnswers } from "@/lib/wizard/answers"
 
@@ -30,5 +31,22 @@ describe("the income of someone who is self-employed", () => {
   it("can be 0", () => {
     expect(getMissingActivityIncome(independent({ professionIncome: 0 }))).toEqual([])
     expect(isStepAnswered("activity", independent({ professionIncome: 0 }))).toBe(true)
+  })
+})
+
+describe("the tax withheld on a benefit of someone who is self-employed", () => {
+  const withheld = (answers: WizardAnswers) => {
+    const mapping = mapWizardAnswers(answers)
+    if (mapping.status !== "ready") throw new Error(mapping.status)
+    return mapping.request.input.people[0].taxWithheld ?? 0
+  }
+  const activity = { businessProfit: 40000, businessContributions: 8000 }
+
+  it("counts without the page about the salary", () => {
+    expect(withheld(independent({ ...activity, sickness: 5000 }, { region: "Wallonie", municipality: "63035", taxesAlreadyPaid: 700 }))).toBe(700)
+  })
+
+  it("does not bring back an old amount without a benefit", () => {
+    expect(withheld(independent(activity, { region: "Wallonie", municipality: "63035", taxesAlreadyPaid: 700 }))).toBe(0)
   })
 })
