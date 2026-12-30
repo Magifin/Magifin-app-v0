@@ -415,7 +415,7 @@ export function TopicPage({ pageId, openTopic, isChecked = false }: TopicPagePro
             value={hasOther}
             onChange={changeOther}
             icon={Wallet}
-            yes="Chômage, mutuelle, pension, primes, trajets, dividendes…"
+            yes={`Chômage, mutuelle, pension, primes, trajets, dividendes${cards.some(({ id }) => id === "gains") ? ", plus-values" : ""}…`}
             no="Rien d'autre à ajouter"
           />
           {isChecked && hasOther === null && <StillToAnswer>Répondez par «&nbsp;Oui&nbsp;» ou «&nbsp;Non&nbsp;» pour continuer.</StillToAnswer>}

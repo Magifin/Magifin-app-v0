@@ -54,7 +54,7 @@ export const INCOME_TOPICS: Topic[] = [
   {
     id: "gains",
     label: "Placements vendus",
-    description: "Actions, fonds, crypto-monnaies, or",
+    description: "Plus-values sur actions, fonds, crypto-monnaies ou or",
     fields: ["capitalGains", "capitalGainsTaxWithheld"],
   },
   {
