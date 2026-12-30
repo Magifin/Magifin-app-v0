@@ -1,0 +1,420 @@
+[
+  {
+    "name": "employee, low salary",
+    "input": {
+      "people": [
+        {
+          "salary": 22000,
+          "taxWithheld": 2200,
+          "socialContributionWithheld": 60
+        }
+      ]
+    },
+    "balance": {
+      "2025": 656.74,
+      "2026": 866.8,
+      "2027": 1077.4
+    }
+  },
+  {
+    "name": "employee, high salary, pension savings",
+    "input": {
+      "people": [
+        {
+          "salary": 90000,
+          "taxWithheld": 36000,
+          "socialContributionWithheld": 731,
+          "pensionSavings": 1050
+        }
+      ]
+    },
+    "balance": {
+      "2025": 321.92,
+      "2026": 778.22,
+      "2027": 1196.18
+    }
+  },
+  {
+    "name": "employee with actual expenses",
+    "input": {
+      "people": [
+        {
+          "salary": 52000,
+          "taxWithheld": 15500,
+          "socialContributionWithheld": 450,
+          "actualWorkExpenses": 8000
+        }
+      ]
+    },
+    "balance": {
+      "2025": 969.44,
+      "2026": 1189.76,
+      "2027": 1465.7
+    }
+  },
+  {
+    "name": "single parent, low salary, child under 3 in childcare",
+    "input": {
+      "people": [
+        {
+          "salary": 27000,
+          "taxWithheld": 2500,
+          "socialContributionWithheld": 100
+        }
+      ],
+      "children": {
+        "count": 1
+      },
+      "childcare": {
+        "cost": 2000,
+        "days": 150
+      }
+    },
+    "balance": {
+      "2025": 1403.38,
+      "2026": 1877.26,
+      "2027": 2382.53
+    }
+  },
+  {
+    "name": "couple, one salary, three children",
+    "input": {
+      "people": [
+        {
+          "salary": 55000,
+          "taxWithheld": 13000,
+          "socialContributionWithheld": 500
+        },
+        {
+          "salary": 0
+        }
+      ],
+      "children": {
+        "count": 3
+      }
+    },
+    "balance": {
+      "2025": 5865.52,
+      "2026": 6489.94,
+      "2027": 6690.48
+    }
+  },
+  {
+    "name": "couple, two salaries, two children, one under 3, gifts",
+    "input": {
+      "people": [
+        {
+          "salary": 48000,
+          "taxWithheld": 12500,
+          "socialContributionWithheld": 400
+        },
+        {
+          "salary": 32000,
+          "taxWithheld": 5800,
+          "socialContributionWithheld": 250
+        }
+      ],
+      "children": {
+        "count": 2,
+        "underThree": 1
+      },
+      "donations": 200
+    },
+    "balance": {
+      "2025": 735.21,
+      "2026": 1321.65,
+      "2027": 2017.17
+    }
+  },
+  {
+    "name": "employee with vouchers and alimony paid",
+    "input": {
+      "people": [
+        {
+          "salary": 42000,
+          "taxWithheld": 10500,
+          "socialContributionWithheld": 350,
+          "serviceVouchers": 100,
+          "alimonyPaid": 3600
+        }
+      ]
+    },
+    "balance": {
+      "2025": 1380.76,
+      "2026": 1500.46,
+      "2027": 1666.62
+    }
+  },
+  {
+    "name": "pensioner who still works",
+    "input": {
+      "people": [
+        {
+          "salary": 9000,
+          "taxWithheld": 900,
+          "socialContributionWithheld": 0,
+          "pension": 21000
+        }
+      ]
+    },
+    "balance": {
+      "2025": -3869.21,
+      "2026": -3603.85,
+      "2027": -3367.85
+    }
+  },
+  {
+    "name": "pensioner couple, two pensions",
+    "input": {
+      "people": [
+        {
+          "salary": 0,
+          "pension": 24000,
+          "taxWithheld": 2600
+        },
+        {
+          "salary": 0,
+          "pension": 15000,
+          "taxWithheld": 300
+        }
+      ]
+    },
+    "balance": {
+      "2025": 483.81,
+      "2026": 776.32,
+      "2027": 1011.51
+    }
+  },
+  {
+    "name": "lost the job during the year, single parent",
+    "input": {
+      "people": [
+        {
+          "salary": 15000,
+          "taxWithheld": 2300,
+          "socialContributionWithheld": 80,
+          "unemployment": 7000
+        }
+      ],
+      "children": {
+        "count": 2
+      }
+    },
+    "balance": {
+      "2025": 2677.5,
+      "2026": 2827.5,
+      "2027": 2992.5
+    }
+  },
+  {
+    "name": "shop owner, high income",
+    "input": {
+      "people": [
+        {
+          "salary": 0,
+          "businessProfit": 95000,
+          "businessContributions": 17000
+        }
+      ]
+    },
+    "balance": {
+      "2025": -31825.06,
+      "2026": -30815.7,
+      "2027": -28663.74
+    }
+  },
+  {
+    "name": "shop owner with a small profit",
+    "input": {
+      "people": [
+        {
+          "salary": 0,
+          "businessProfit": 16000,
+          "businessContributions": 3400
+        }
+      ]
+    },
+    "balance": {
+      "2025": 860.0,
+      "2026": 880.0,
+      "2027": 853.38
+    }
+  },
+  {
+    "name": "starter in a trade",
+    "input": {
+      "people": [
+        {
+          "salary": 0,
+          "businessProfit": 40000,
+          "businessContributions": 8000,
+          "starter": true
+        }
+      ]
+    },
+    "balance": {
+      "2025": -5747.2,
+      "2026": -5357.46,
+      "2027": -4942.64
+    }
+  },
+  {
+    "name": "liberal profession, advance payments too low",
+    "input": {
+      "people": [
+        {
+          "salary": 0,
+          "professionIncome": 70000,
+          "professionContributions": 14000,
+          "advancePayment2": 2000,
+          "advancePayment4": 4000
+        }
+      ]
+    },
+    "balance": {
+      "2025": -13475.4,
+      "2026": -12841.93,
+      "2027": -11574.87
+    }
+  },
+  {
+    "name": "liberal profession, actual expenses, two children",
+    "input": {
+      "people": [
+        {
+          "salary": 0,
+          "professionIncome": 65000,
+          "professionContributions": 12000,
+          "professionExpenses": 15000
+        }
+      ],
+      "children": {
+        "count": 2
+      }
+    },
+    "balance": {
+      "2025": -9901.65,
+      "2026": -9403.49,
+      "2027": -8544.96
+    }
+  },
+  {
+    "name": "side activity next to a salary",
+    "input": {
+      "people": [
+        {
+          "salary": 40000,
+          "taxWithheld": 10000,
+          "socialContributionWithheld": 350,
+          "businessProfit": 8000,
+          "businessContributions": 0,
+          "secondaryActivity": true
+        }
+      ]
+    },
+    "balance": {
+      "2025": -2528.65,
+      "2026": -2213.63,
+      "2027": -1864.04
+    }
+  },
+  {
+    "name": "own company, two children, partner without income",
+    "input": {
+      "people": [
+        {
+          "salary": 0,
+          "directorPay": 48000,
+          "directorContributions": 9800,
+          "directorTaxWithheld": 9000
+        },
+        {
+          "salary": 0
+        }
+      ],
+      "children": {
+        "count": 2
+      }
+    },
+    "balance": {
+      "2025": 4638.24,
+      "2026": 4954.68,
+      "2027": 5456.41
+    }
+  },
+  {
+    "name": "shop owner and employee, one child",
+    "input": {
+      "people": [
+        {
+          "salary": 0,
+          "businessProfit": 50000,
+          "businessContributions": 10000
+        },
+        {
+          "salary": 35000,
+          "taxWithheld": 7000,
+          "socialContributionWithheld": 280
+        }
+      ],
+      "children": {
+        "count": 1
+      }
+    },
+    "balance": {
+      "2025": -10110.24,
+      "2026": -9368.37,
+      "2027": -8412.99
+    }
+  },
+  {
+    "name": "two independents, three children",
+    "input": {
+      "people": [
+        {
+          "salary": 0,
+          "businessProfit": 60000,
+          "businessContributions": 12000,
+          "advancePayment1": 6000
+        },
+        {
+          "salary": 0,
+          "professionIncome": 30000,
+          "professionContributions": 6000
+        }
+      ],
+      "children": {
+        "count": 3
+      }
+    },
+    "balance": {
+      "2025": -6394.95,
+      "2026": -5565.72,
+      "2027": -4561.84
+    }
+  },
+  {
+    "name": "shop owner helped by the partner",
+    "input": {
+      "people": [
+        {
+          "salary": 0,
+          "businessProfit": 70000,
+          "businessContributions": 14000,
+          "helperPaid": 14000,
+          "businessExpenses": 20000
+        },
+        {
+          "salary": 0,
+          "helperPay": 14000,
+          "helperContributions": 2900
+        }
+      ]
+    },
+    "balance": {
+      "2025": -3202.37,
+      "2026": -2729.9,
+      "2027": -2042.04
+    }
+  }
+]
