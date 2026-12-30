@@ -7,20 +7,30 @@ import { AmountInput } from "@/components/wizard/amount-input"
 import { InfoTip } from "@/components/wizard/info-tip"
 import { useAuth } from "@/lib/auth-context"
 import { formatCents, formatMoney } from "@/lib/formatMoney"
-import { inEurosOfToday, monthlyFor, savingsByYear } from "@/lib/savings"
+import { paymentFor, savingsByYear, yearsInEurosOfToday } from "@/lib/savings"
 import { cn } from "@/lib/utils"
 
 const MAX_AMOUNT = 10_000_000
 const MODES = [
-  { id: "goal", label: "Combien dois-je verser\u00A0?" },
-  { id: "payments", label: "Combien vais-je avoir\u00A0?" },
+  { id: "goal", title: "Atteindre mon objectif", question: "Combien dois-je verser\u00A0?" },
+  { id: "payments", title: "Faire grandir mon épargne", question: "Combien vais-je avoir\u00A0?" },
 ] as const
+const MONTHLY = 12
+const FREQUENCIES = [
+  { perYear: 52, label: "Chaque semaine", text: "chaque semaine" },
+  { perYear: 24, label: "Deux fois par mois", text: "deux fois par mois" },
+  { perYear: MONTHLY, label: "Chaque mois", text: "chaque mois" },
+  { perYear: 1, label: "Chaque année", text: "chaque année" },
+  { perYear: 0, label: "Je ne verse rien de plus", text: "" },
+]
 
 interface Plan {
   mode: (typeof MODES)[number]["id"]
   target?: number
   start?: number
-  monthly?: number
+  payment?: number
+  /** Payments in a year, 0 without regular payments */
+  perYear: number
   years: number
   /** In percent, by year */
   rate: number
@@ -28,7 +38,7 @@ interface Plan {
 }
 
 /** The example of the prototype */
-const EXAMPLE: Plan = { mode: "goal", target: 15_000, start: 3_000, monthly: 200, years: 5, rate: 0, inflation: 2 }
+const EXAMPLE: Plan = { mode: "goal", target: 15_000, start: 3_000, payment: 200, perYear: MONTHLY, years: 5, rate: 0, inflation: 2 }
 
 /** Until the page is loaded again, for the person who typed it. Nothing is sent or saved. */
 let kept: { userId?: string; plan: Plan } | null = null
@@ -51,31 +61,37 @@ export function SavingsPlanner() {
   const isGoal = plan.mode === "goal"
   const { start, years } = plan
   const rate = plan.rate / 100
-  const asked = isGoal ? plan.target || undefined : plan.monthly
+  // A target needs payments
+  const perYear = isGoal && plan.perYear === 0 ? MONTHLY : plan.perYear
+  const often = FREQUENCIES.find((frequency) => frequency.perYear === perYear)!.text
+  const asked = isGoal ? plan.target || undefined : perYear === 0 ? 0 : plan.payment
   const isComplete = start !== undefined && asked !== undefined
-  const monthly = !isComplete ? 0 : isGoal ? monthlyFor(asked, { start, years, rate }) : asked
-  const data = isComplete ? savingsByYear({ start, monthly, years, rate }) : null
+  const payment = !isComplete ? 0 : isGoal ? paymentFor(asked, { start, perYear, years, rate }) : asked
+  const data = isComplete ? savingsByYear({ start, payment, perYear, years, rate }) : null
   const end = data?.at(-1)
+  const today = data && yearsInEurosOfToday(data, plan.inflation / 100)
+  const endToday = today?.at(-1)
   const difference = end ? end.capital - end.paid : 0
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
       <section aria-label="Votre projet" className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
         <div role="group" aria-label="Que voulez-vous savoir ?" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
-          {MODES.map(({ id, label }) => (
+          {MODES.map(({ id, title, question }) => (
             <button
               key={id}
               type="button"
               aria-pressed={plan.mode === id}
-              onClick={() => change({ mode: id })}
+              onClick={() => change({ mode: id, perYear: id === "goal" ? perYear || MONTHLY : perYear })}
               className={cn(
-                "min-h-11 rounded-lg border px-4 text-sm font-semibold transition-colors",
+                "rounded-lg border px-4 py-3 text-left transition-colors",
                 plan.mode === id
                   ? "border-primary bg-primary text-primary-foreground"
                   : "border-border bg-card text-foreground hover:border-primary/40",
               )}
             >
-              {label}
+              <span className="block text-sm font-semibold">{title}</span>
+              <span className={cn("mt-0.5 block text-sm", plan.mode !== id && "text-muted-foreground")}>{question}</span>
             </button>
           ))}
         </div>
@@ -89,9 +105,23 @@ export function SavingsPlanner() {
           <Field id="savings-start" label="Combien avez-vous déjà pour ce projet ?">
             <AmountInput id="savings-start" value={start} max={MAX_AMOUNT} isMissing={start === undefined} onChange={(amount) => change({ start: amount })} />
           </Field>
-          {!isGoal && (
-            <Field id="savings-monthly" label="Combien mettez-vous de côté chaque mois ?">
-              <AmountInput id="savings-monthly" value={plan.monthly} max={MAX_AMOUNT} isMissing={plan.monthly === undefined} onChange={(amount) => change({ monthly: amount })} />
+          <Field id="savings-frequency" label="Quand mettez-vous de l'argent de côté ?">
+            <select
+              id="savings-frequency"
+              value={perYear}
+              onChange={(event) => change({ perYear: Number(event.target.value) })}
+              className="h-11 w-full cursor-pointer rounded-lg border border-input bg-card px-3 text-sm outline-none hover:border-primary/40 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            >
+              {FREQUENCIES.filter((frequency) => !isGoal || frequency.perYear > 0).map((frequency) => (
+                <option key={frequency.perYear} value={frequency.perYear}>
+                  {frequency.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+          {!isGoal && perYear > 0 && (
+            <Field id="savings-payment" label={`Combien mettez-vous de côté ${often} ?`}>
+              <AmountInput id="savings-payment" value={plan.payment} max={MAX_AMOUNT} isMissing={plan.payment === undefined} onChange={(amount) => change({ payment: amount })} />
             </Field>
           )}
           <Slider id="savings-years" label="Pendant combien de temps ?" value={years} text={inYears(years)} min={1} max={40} step={1} onChange={(value) => change({ years: value })} />
@@ -100,8 +130,8 @@ export function SavingsPlanner() {
             label="Que rapporte cet argent par an ?"
             value={plan.rate}
             text={percent(plan.rate)}
-            min={-5}
-            max={10}
+            min={-20}
+            max={15}
             step={0.5}
             onChange={(value) => change({ rate: value })}
             info={
@@ -116,25 +146,34 @@ export function SavingsPlanner() {
               />
             }
           />
+          <button
+            type="button"
+            onClick={() => change({ ...EXAMPLE, mode: plan.mode })}
+            className="text-sm font-medium text-primary underline underline-offset-4"
+          >
+            Revenir à l&apos;exemple
+          </button>
         </div>
       </section>
 
       <section aria-label="Résultat" className="min-w-0 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
-        {data && end && start !== undefined ? (
+        {data && end && today && endToday && start !== undefined ? (
           <>
             <div aria-live="polite">
               <p className="text-sm font-semibold text-card-foreground">
-                {isGoal ? "À mettre de côté chaque mois" : `Votre épargne après ${inYears(years)}`}
+                {isGoal ? `À mettre de côté ${often}` : `Votre épargne après ${inYears(years)}`}
               </p>
               <p className="mt-1 font-[family-name:var(--font-heading)] text-4xl font-bold text-amount">
-                {formatCents(isGoal ? monthly : end.capital)}
+                {formatCents(isGoal ? payment : end.capital)}
               </p>
               <p className="mt-2 max-w-xl leading-relaxed text-muted-foreground">
-                {isGoal && monthly === 0
+                {isGoal && payment === 0
                   ? "Ce que vous avez déjà suffit pour cet objectif."
                   : isGoal
                     ? `Pendant ${inYears(years)}, pour avoir ${formatMoney(plan.target!)}.`
-                    : `En mettant ${formatCents(monthly)} de côté chaque mois.`}
+                    : perYear === 0
+                      ? "Sans rien verser de plus."
+                      : `En mettant ${formatCents(payment)} de côté ${often}.`}
               </p>
             </div>
             <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-3 border-y border-border py-4 text-sm sm:grid-cols-3">
@@ -152,14 +191,16 @@ export function SavingsPlanner() {
             <div className="mt-6 divide-y divide-border border-y border-border">
               <Fold title="Et si les prix montent ?">
                 <div className="space-y-4 pb-5">
-                  <Slider id="savings-inflation" label="Hausse des prix par an" value={plan.inflation} text={percent(plan.inflation)} min={0} max={10} step={0.5} onChange={(value) => change({ inflation: value })} />
+                  <Slider id="savings-inflation" label="Hausse des prix par an" value={plan.inflation} text={percent(plan.inflation)} min={0} max={15} step={0.5} onChange={(value) => change({ inflation: value })} />
                   <p className="leading-relaxed text-muted-foreground">
                     Dans {inYears(years)}, {formatMoney(end.capital)} achèteront autant que{" "}
                     <strong className="text-foreground">
-                      {formatMoney(inEurosOfToday(end.capital, plan.inflation / 100, years))}
+                      {formatMoney(endToday.capital)}
                     </strong>{" "}
                     aujourd&apos;hui.
+                    {Math.round(difference) !== 0 && <> Sans le taux choisi, ce serait {formatMoney(endToday.paid)}.</>}
                   </p>
+                  <SavingsChart data={today} capitalLabel="Ce que votre épargne peut acheter" paidLabel="La même chose à 0 %" />
                 </div>
               </Fold>
               <Fold title="Voir année par année">

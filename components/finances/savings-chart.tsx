@@ -2,11 +2,13 @@
 
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { formatMoney } from "@/lib/formatMoney"
-import type { savingsByYear } from "@/lib/savings"
+import type { SavingsYear } from "@/lib/savings"
 
 interface SavingsChartProps {
-  data: ReturnType<typeof savingsByYear>
+  data: SavingsYear[]
   target?: number
+  capitalLabel?: string
+  paidLabel?: string
 }
 
 const CAPITAL = "var(--primary)"
@@ -35,7 +37,12 @@ function yearTicks(last: number) {
   return [...(last - ticks.at(-1)! < step / 2 ? ticks.slice(0, -1) : ticks), last]
 }
 
-export function SavingsChart({ data, target }: SavingsChartProps) {
+export function SavingsChart({
+  data,
+  target,
+  capitalLabel = "Votre épargne",
+  paidLabel = "Vos versements",
+}: SavingsChartProps) {
   const last = data.length - 1
   const amounts = moneyTicks(Math.max(target ?? 0, ...data.flatMap(({ capital, paid }) => [capital, paid])))
   return (
@@ -76,8 +83,8 @@ export function SavingsChart({ data, target }: SavingsChartProps) {
                     <p className="font-semibold text-foreground">
                       {point.year === 0 ? "Au départ" : `Après ${point.year} an${point.year > 1 ? "s" : ""}`}
                     </p>
-                    <p className="text-muted-foreground">Votre épargne : {formatMoney(point.capital)}</p>
-                    <p className="text-muted-foreground">Vos versements : {formatMoney(point.paid)}</p>
+                    <p className="text-muted-foreground">{capitalLabel} : {formatMoney(point.capital)}</p>
+                    <p className="text-muted-foreground">{paidLabel} : {formatMoney(point.paid)}</p>
                   </div>
                 )
               }}
@@ -89,8 +96,8 @@ export function SavingsChart({ data, target }: SavingsChartProps) {
         </ResponsiveContainer>
       </div>
       <figcaption className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-muted-foreground">
-        <Key line="border-t-[3px] border-primary">Votre épargne</Key>
-        <Key line="border-t-2 border-dashed border-muted-foreground">Vos versements</Key>
+        <Key line="border-t-[3px] border-primary">{capitalLabel}</Key>
+        <Key line="border-t-2 border-dashed border-muted-foreground">{paidLabel}</Key>
         {target !== undefined && <Key line="border-t-2 border-dotted border-foreground">Votre objectif</Key>}
       </figcaption>
     </figure>

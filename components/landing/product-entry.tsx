@@ -34,8 +34,16 @@ const PRODUCTS = [
   {
     Drawing: FinanceDrawing,
     title: "Finances personnelles",
-    text: "Votre budget, votre épargne et vos objectifs, avec vos impôts et vos assurances.",
-    action: <p className="py-2 text-center text-sm font-medium text-muted-foreground">En préparation</p>,
+    text: "Voyez combien mettre de côté pour atteindre votre objectif. Le budget et le patrimoine arrivent ensuite.",
+    action: (
+      <Button variant="outline" className="w-full" asChild>
+        {/* Not a Link: it would remember the way to the login page, and signing in would lead back there */}
+        <a href="/dashboard/epargne">
+          Calculer mon épargne
+          <ArrowRight className="ml-1 h-4 w-4" />
+        </a>
+      </Button>
+    ),
   },
 ]
 
