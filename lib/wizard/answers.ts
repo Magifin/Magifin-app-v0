@@ -197,7 +197,7 @@ const paysLoan = (answers: WizardAnswers) =>
 /** Whether anyone on the declaration received share dividends. Null while nobody has said so. */
 export function receivedDividends(answers: WizardAnswers): YesNo {
   const people = isCouple(answers) ? [answers.you, answers.partner] : [answers.you]
-  return people.some((person) => (person.dividendTaxWithheld ?? 0) > 0) ? "Oui" : answers.hasDividends
+  return people.some((person) => (person.dividendTaxWithheld ?? 0) > 0 || (person.foreignDividends ?? 0) > 0) ? "Oui" : answers.hasDividends
 }
 
 /** The capital still is the one of the tax return of this year */

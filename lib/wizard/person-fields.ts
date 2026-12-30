@@ -24,6 +24,7 @@ export type PersonFieldId =
   | "foreignSalaryNeighbour"
   | "foreignSalaryOther"
   | "dividendTaxWithheld"
+  | "foreignDividends"
   | "capitalGains"
   | "capitalGainsTaxWithheld"
   | "investmentStandard"
@@ -249,6 +250,11 @@ export const OTHER_INCOME_GROUPS: FieldGroup[] = [
         help: "Vous pouvez récupérer le précompte sur une première partie de vos dividendes d'actions.",
       },
       {
+        id: "foreignDividends",
+        label: "Dividendes d'actions reçus chez un courtier étranger",
+        help: "Le total arrivé sur votre compte dans l'année, après l'impôt du pays de la société. Sans les dividendes de fonds (ETF).",
+      },
+      {
         id: "capitalGains",
         fromYear: 2027,
         info: "Depuis le 1er janvier 2026, le gain sur la vente d'actions, d'obligations, de fonds, de crypto-monnaies ou d'or est imposé à 10\u00A0%. Une première partie est exonérée chaque année, pour chaque personne. Seul le gain réalisé depuis 2026 compte : pour un placement plus ancien, partez de sa valeur au 31 décembre 2025.",
@@ -263,7 +269,7 @@ export const OTHER_INCOME_GROUPS: FieldGroup[] = [
       },
       {
         id: "investmentStandard",
-        label: "Intérêts et dividendes sans précompte, imposés à 30\u00A0%",
+        label: "Intérêts et dividendes de fonds (ETF) sans précompte, imposés à 30\u00A0%",
       },
       {
         id: "investmentReduced",
@@ -279,17 +285,21 @@ export const OTHER_INCOME_GROUPS: FieldGroup[] = [
   },
 ]
 
+const incomeField = (id: PersonFieldId) =>
+  OTHER_INCOME_GROUPS.flatMap((group) => group.fields).find((field) => field.id === id)!
+
 /** Asked as a question of its own, because many people forget it */
-export const DIVIDEND_FIELD = OTHER_INCOME_GROUPS.flatMap((group) => group.fields).find(
-  (field) => field.id === "dividendTaxWithheld",
-)!
+export const DIVIDEND_FIELD = incomeField("dividendTaxWithheld")
+/** Share dividends without Belgian tax withheld. The first part is exempt, so not the same as other investment income. */
+export const FOREIGN_DIVIDEND_FIELD = incomeField("foreignDividends")
+export const DIVIDEND_FIELDS = [DIVIDEND_FIELD, FOREIGN_DIVIDEND_FIELD]
 
 /** The list to tick, with only what exists for this declaration year */
 export function otherIncomeGroups(taxYear: number | null): FieldGroup[] {
   return OTHER_INCOME_GROUPS.map((group) => ({
     ...group,
     fields: group.fields.filter(
-      (field) => field !== DIVIDEND_FIELD && (!field.fromYear || (taxYear ?? 0) >= field.fromYear),
+      (field) => !DIVIDEND_FIELDS.includes(field) && (!field.fromYear || (taxYear ?? 0) >= field.fromYear),
     ),
   }))
 }

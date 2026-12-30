@@ -13,7 +13,7 @@ import {
   getPreviousStepId,
 } from "@/lib/wizard/pages"
 import {
-  DIVIDEND_FIELD,
+  DIVIDEND_FIELDS,
   EXPENSE_FIELDS,
   OTHER_EXPENSE_FIELDS,
   OTHER_INCOME_GROUPS,
@@ -149,7 +149,7 @@ describe("the cards to choose from", () => {
   const ids = (fields: { id: string }[]) => fields.map(({ id }) => id).sort()
 
   it("have a place for every amount, once", () => {
-    const income = OTHER_INCOME_GROUPS.flatMap(({ fields }) => fields).filter((field) => field !== DIVIDEND_FIELD)
+    const income = OTHER_INCOME_GROUPS.flatMap(({ fields }) => fields).filter((field) => !DIVIDEND_FIELDS.includes(field))
     expect(INCOME_TOPICS.flatMap(({ fields }) => fields).sort()).toEqual(ids(income))
     expect(EXPENSE_TOPICS.flatMap(({ fields }) => fields).sort()).toEqual(ids([...EXPENSE_FIELDS, ...OTHER_EXPENSE_FIELDS]))
   })

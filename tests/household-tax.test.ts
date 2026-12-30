@@ -239,6 +239,15 @@ describe("sport, flexi-job, foreign and investment income", () => {
     expect(total(single) - with_({ dividendTaxWithheld: 100 }).totalTax).toBeCloseTo(100, 2)
     expect(total(single) - with_({ dividendTaxWithheld: 900 }).totalTax).toBeCloseTo(249.9, 2)
   })
+  it("taxes dividends of a foreign broker only above the exempt part, which counts once", () => {
+    const extra = (change: Parameters<typeof with_>[0]) => with_(change).totalTax - total(single)
+    expect(extra({ foreignDividends: 833 })).toBeCloseTo(0, 2)
+    // Example of Test Achats: 1 000 gross from the United States, 850 received
+    expect(extra({ foreignDividends: 850 })).toBeCloseTo(5.1, 2)
+    // 500 of dividends in Belgium leave 333 for the broker abroad
+    expect(extra({ dividendTaxWithheld: 150, foreignDividends: 1_000 })).toBeCloseTo(-150 + 667 * 0.3, 2)
+    expect(extra({ dividendTaxWithheld: 900, foreignDividends: 100 })).toBeCloseTo(-249.9 + 30, 2)
+  })
   it("taxes investment income without municipal tax", () => {
     const { totalTax } = with_({ investmentStandard: 1_000, investmentReduced: 100 })
     expect(totalTax - total(single)).toBeCloseTo(315, 2)

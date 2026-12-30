@@ -118,7 +118,7 @@ function toDeclare(answers: WizardAnswers, input: HouseholdInput, rule: RuleBook
     rule("dividend_exempt_max") * rule("dividend_withholding_rate"),
   )
   // Only for someone who has dividends. A lower amount that is filled in has already been asked back in full.
-  if (receivedDividends(answers) === "Oui" && dividends.people > 0 && input.people.every((p) => !p.dividendTaxWithheld)) {
+  if (receivedDividends(answers) === "Oui" && dividends.people > 0 && input.people.every((p) => !p.dividendTaxWithheld && !p.foreignDividends)) {
     found.push({
       id: "dividends",
       title: "Impôt retenu sur vos dividendes",
@@ -126,7 +126,7 @@ function toDeclare(answers: WizardAnswers, input: HouseholdInput, rule: RuleBook
       max: dividends.gain,
       details: {
         gain: `Jusqu'à ${euros(dividends.gain)}`,
-        why: `Votre banque a retenu ${Math.round(rule("dividend_withholding_rate") * 100)} % sur vos dividendes d'actions. Une partie de cet impôt vous est rendue, si vous la demandez.`,
+        why: `Une banque belge retient ${Math.round(rule("dividend_withholding_rate") * 100)} % sur vos dividendes d'actions. Une partie de cet impôt vous est rendue, si vous la demandez.`,
         conditions: `Seulement pour les premiers ${euros(rule("dividend_exempt_max"))} de dividendes de chaque personne. Les dividendes de fonds ne comptent pas.`,
         todo: `Demandez à votre banque le précompte mobilier retenu en ${incomeYear}, puis indiquez-le.`,
         proof: "Un relevé avec le nom de la société, le montant brut, l'impôt retenu et la date.",

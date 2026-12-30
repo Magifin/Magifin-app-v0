@@ -164,9 +164,9 @@ export function getNeededDocuments(saved: WizardAnswers): NeededDocument[] {
     answers.hasDividends === "Oui" && {
       id: "dividends",
       group: "advantage",
-      name: "Relevé de dividendes de votre banque",
+      name: "Relevé de dividendes de votre banque ou courtier",
       category: "Dividendes",
-      filledIn: has("dividendTaxWithheld"),
+      filledIn: has("dividendTaxWithheld", "foreignDividends"),
       stepId: "otherIncome",
     },
     people.some((p) => p.capitalGains !== undefined || (p.capitalGainsTaxWithheld ?? 0) > 0) && {
@@ -296,7 +296,7 @@ export function getProofs(saved: WizardAnswers): Proof[] {
     people.some((p) => p.severeDisability) || answers.childrenDisabled + answers.sharedChildrenDisabled > 0
       ? { id: "disability", name: "Handicap reconnu", text: "L'attestation qui reconnaît le handicap." }
       : false,
-    has("dividendTaxWithheld", "capitalGains", "capitalGainsTaxWithheld") && {
+    has("dividendTaxWithheld", "foreignDividends", "capitalGains", "capitalGainsTaxWithheld") && {
       id: "investments",
       name: "Placements",
       text: "Relevés de votre banque ou de votre plateforme, avec l'impôt retenu, preuves d'achat et valeur au 31 décembre 2025.",

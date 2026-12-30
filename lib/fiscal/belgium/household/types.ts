@@ -90,6 +90,8 @@ export interface PersonInput {
   }
   /** 1437: tax withheld on dividends that are exempt */
   dividendTaxWithheld?: number
+  /** Share dividends without Belgian tax withheld, after foreign tax. Only what is above the exempt part goes in 1444. */
+  foreignDividends?: number
   /** 1444: investment income without tax withheld, at the standard rate */
   investmentStandard?: number
   /** 1445 and 1151: at the reduced rate, interest on savings accounts above the exempt part */

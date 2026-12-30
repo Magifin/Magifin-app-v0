@@ -58,8 +58,8 @@ const SAVINGS: Record<string, { title: string; reason: string }> = {
     reason: "Crédit d'impôt wallon pour un prêt à une petite entreprise.",
   },
   dividends: {
-    title: "Précompte sur dividendes",
-    reason: "L'impôt retenu sur une première partie de vos dividendes vous est remboursé.",
+    title: "Dividendes exonérés",
+    reason: "Vous ne payez pas d'impôt sur une première partie de vos dividendes d'actions.",
   },
   donations: { title: "Dons", reason: "Réduction d'impôt sur vos dons à des associations agréées." },
 }
@@ -124,7 +124,7 @@ export function getIncompleteItems(saved: WizardAnswers): IncompleteItem[] {
   const answers = withDefaultAnswers(saved)
   const you = firstPerson(answers)
   const people = isCouple(answers) ? [you, answers.partner] : [you]
-  const nobodyHas = (id: "pensionSavings" | "serviceVouchers" | "dividendTaxWithheld") => people.every((p) => !p[id])
+  const nobodyHas = (id: "pensionSavings" | "serviceVouchers" | "dividendTaxWithheld" | "foreignDividends") => people.every((p) => !p[id])
   /** The people with this gap in their own details */
   const who = (isMissing: (person: PersonDetails) => unknown, hasPartner = isCouple(answers)): Person[] => [
     ...(isMissing(you) ? (["you"] as const) : []),
@@ -193,10 +193,11 @@ export function getIncompleteItems(saved: WizardAnswers): IncompleteItem[] {
         stepId: "childcare",
       },
     answers.hasDividends === "Oui" &&
-      nobodyHas("dividendTaxWithheld") && {
+      nobodyHas("dividendTaxWithheld") &&
+      nobodyHas("foreignDividends") && {
         id: "dividends",
-        label: "Impôt retenu sur vos dividendes",
-        reason: "Sans ce montant, l'impôt que vous pouvez récupérer n'est pas compté.",
+        label: "Montant de vos dividendes",
+        reason: "Dites où vous les avez reçus et indiquez le montant. Ils ne sont pas encore comptés.",
         stepId: "otherIncome",
       },
     answers.serviceVouchers === "Oui" &&

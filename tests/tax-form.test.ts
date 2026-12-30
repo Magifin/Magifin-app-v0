@@ -195,6 +195,15 @@ describe("turning the codes into answers", () => {
     expect(declared.openSteps).not.toContain("otherIncome")
   })
 
+  it("does not count dividends from abroad twice when the tax return has their taxed part", () => {
+    const imported = read([1250, "45.000,00"], [1444, "667,00"])
+    const answers = withDefaultAnswers({ taxYear: 2026, hasDividends: "Oui", you: { foreignDividends: 1_500 } })
+    const open = { answers, answeredSteps: [], isSaved: false }
+    const { you } = confirmImport(imported, 2026, reviewLines(imported, 2026), [], open).answers
+    expect(you.investmentStandard).toBe(667)
+    expect(you.foreignDividends).toBeUndefined()
+  })
+
   it("asks a parent whether another adult lives there", () => {
     const parent: [number, string][] = [[1001, "X"], [1030, "2"], [1250, "38.000,00"]]
     expect(accept(...parent).answers.householdSituation).toBeNull()

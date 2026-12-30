@@ -177,6 +177,11 @@ export function confirmImport(
     if ("household" in slot) answers[slot.household] = current
     else if (slot.person === "you") people.onYouChange(slot.field, current)
     else people.onPartnerChange(slot.field, current)
+    // The tax return already has the taxed part of the dividends from abroad in this amount
+    if ("field" in slot && slot.field === "investmentStandard" && current > 0) {
+      if (slot.person === "you") people.onYouChange("foreignDividends", undefined)
+      else people.onPartnerChange("foreignDividends", undefined)
+    }
   }
 
   answers.hasDividends = receivedDividends(answers)

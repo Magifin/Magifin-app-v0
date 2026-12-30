@@ -34,6 +34,7 @@ import { PersonAmount, type PeopleProps } from "@/components/wizard/person-amoun
 import { PageTitle, StepHeading } from "@/components/wizard/step-heading"
 import { StillToAnswer } from "@/components/wizard/still-to-answer"
 import { TopicCard } from "@/components/wizard/topic-card"
+import { useKeptAmounts } from "@/components/wizard/use-kept-amounts"
 import { YesNoChoice } from "@/components/wizard/yes-no-choice"
 import { WorkExpenses } from "@/components/work-expenses/work-expenses"
 import { hasIncome } from "@/lib/fiscal/belgium/household/from-wizard"
@@ -49,6 +50,7 @@ import {
   TOTAL_WITHHELD_FIELD,
   VOUCHERS_FIELD,
   otherIncomeGroups,
+  DIVIDEND_FIELDS,
   type PersonField,
   type PersonFieldId,
 } from "@/lib/wizard/person-fields"
@@ -104,7 +106,10 @@ interface TopicPageProps {
 export function TopicPage({ pageId, openTopic, isChecked = false }: TopicPageProps) {
   const { state, setAnswer } = useWizard()
   const { answers, completedStepIds, editingSimulationId, resultOpened } = state
-  const { onClear, ...people } = peopleOf(answers, setAnswer)
+  const people = peopleOf(answers, setAnswer)
+  const kept = useKeptAmounts()
+  /** Typed before the card was closed, like the amounts of each person */
+  const [closed, setClosed] = useState({ donations: 0, childcareCost: 0, childcareDays: 0, childcareUnderThree: answers.childcareUnderThree })
   const rules = useFiscalRules(answers.taxYear)
   const mainTopic = getMainTopic(answers)
   const isPensioner = mainTopic === "pension"
@@ -177,7 +182,8 @@ export function TopicPage({ pageId, openTopic, isChecked = false }: TopicPagePro
       isEmpty: isOn && !isStarted && !topic.fields.some(isFilled),
       onChange: (isOn) => {
         setOpen(topic.id, isOn)
-        if (!isOn) onClear(topic.fields)
+        if (isOn) kept.reopen(topic.fields)
+        else kept.close(topic.fields)
       },
       content: (
         <>
@@ -211,11 +217,13 @@ export function TopicPage({ pageId, openTopic, isChecked = false }: TopicPagePro
     stepId: "otherIncome",
     icon: TrendingUp,
     label: "Dividendes d'actions",
-    description: "Une partie de l'impôt retenu peut vous être rendue",
+    description: "Une première partie n'est pas imposée",
     isOn: receivedDividends(answers) === "Oui",
     onChange: (isOn) => {
       setAnswer("hasDividends", isOn ? "Oui" : "Non")
-      if (!isOn) onClear(["dividendTaxWithheld"])
+      const ids = DIVIDEND_FIELDS.map(({ id }) => id)
+      if (isOn) kept.reopen(ids)
+      else kept.close(ids)
     },
     content: <DividendAmount {...people} />,
   }
@@ -229,7 +237,14 @@ export function TopicPage({ pageId, openTopic, isChecked = false }: TopicPagePro
     isOn: answers.childcare === "Oui",
     onChange: (isOn) => {
       setAnswer("childcare", isOn ? "Oui" : "Non")
-      if (isOn) return
+      if (isOn) {
+        setAnswer("childcareCost", answers.childcareCost || closed.childcareCost)
+        setAnswer("childcareDays", answers.childcareDays || closed.childcareDays)
+        setAnswer("childcareUnderThree", answers.childcareUnderThree ?? closed.childcareUnderThree)
+        return
+      }
+      const { childcareCost, childcareDays, childcareUnderThree } = answers
+      setClosed({ ...closed, childcareCost, childcareDays, childcareUnderThree })
       setAnswer("childcareCost", 0)
       setAnswer("childcareDays", 0)
       setAnswer("childcareUnderThree", null)
@@ -308,7 +323,8 @@ export function TopicPage({ pageId, openTopic, isChecked = false }: TopicPagePro
     isOn: opened.includes("donations") || answers.donations > 0,
     onChange: (isOn) => {
       setOpen("donations", isOn)
-      if (!isOn) setAnswer("donations", 0)
+      if (!isOn) setClosed({ ...closed, donations: answers.donations })
+      setAnswer("donations", isOn ? closed.donations : 0)
     },
     content: (
       <>
@@ -371,7 +387,7 @@ export function TopicPage({ pageId, openTopic, isChecked = false }: TopicPagePro
       return
     }
     setOpened([])
-    onClear([...INCOME_TOPICS.flatMap(({ fields }) => fields), "dividendTaxWithheld"])
+    kept.close([...INCOME_TOPICS.flatMap(({ fields }) => fields), ...DIVIDEND_FIELDS.map(({ id }) => id)])
     setAnswer("hasDividends", "Non")
   }
   const isNothingChosen = asksFirst && hasOther === "Oui" && !hasChosen
@@ -464,6 +480,11 @@ export function TopicPage({ pageId, openTopic, isChecked = false }: TopicPagePro
           />
         )}
       </div>
+      {hasChosen && (
+        <p className="mt-4 text-xs text-muted-foreground">
+          Vos montants sont enregistrés automatiquement. Pour retirer un choix, cliquez encore dessus.
+        </p>
+      )}
       {isIncomeMissing && (
         <div className="mt-8 space-y-3" data-open-question={!answers.noIncome || undefined}>
           <p className="text-sm text-foreground">

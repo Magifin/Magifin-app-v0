@@ -2,7 +2,7 @@ import { FOREIGN_ACCOUNTS } from "@/lib/filing-progress"
 import { FILING_GUIDE_YEARS } from "@/lib/fiscal/tax-year"
 import type { WizardAnswers } from "@/lib/wizard/answers"
 import { hasLegalPartner, isCouple } from "@/lib/wizard/answers"
-import { computeHouseholdTax } from "../household/compute"
+import { computeHouseholdTax, taxableForeignDividends } from "../household/compute"
 import { loanPremium } from "../household/from-wizard"
 import type { RuleBook } from "../household/rule-book"
 import type { HouseholdInput, PersonInput } from "../household/types"
@@ -381,7 +381,7 @@ function personValues(input: HouseholdInput, index: number, answers: WizardAnswe
   if (!values.has(1258)) put(values, 1255, publicTransport + Math.min(otherCommuting, rule("commuting_exempt_max")))
 
   put(values, 1437, Math.min(p.dividendTaxWithheld ?? 0, rule("dividend_exempt_max") * rule("dividend_withholding_rate")))
-  put(values, 1444, p.investmentStandard)
+  put(values, 1444, (p.investmentStandard ?? 0) + taxableForeignDividends(p, rule))
   put(values, 1445, p.investmentReduced)
   put(values, 1349, p.previousLosses)
   put(values, 1390, p.alimonyPaid)
