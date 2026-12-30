@@ -253,6 +253,11 @@ describe("same result as Tax-Calc for benefits, shared custody and declaration 2
     expect(result.socialContribution).toBeCloseTo(162.03, 2)
     matches(result, 875.67)
   })
+  it("other replacement income: the special contribution is due without a salary", () => {
+    const result = compute({ filingYear: 2026, people: [{ salary: 0, otherReplacement: 24_000, taxWithheld: 2_600 }] })
+    expect(result.socialContribution).toBeCloseTo(162.03, 2)
+    matches(result, 314.29)
+  })
   it("two children in shared custody", () => {
     matches(
       compute({
