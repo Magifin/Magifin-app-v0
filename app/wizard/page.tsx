@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { ArrowLeft, ArrowRight, CircleAlert, Clock, ExternalLink, Save } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { CASES_ID, SALARY_ID } from "@/components/wizard/step-activity"
+import { CASES_ID, KINDS_ID, SALARY_ID } from "@/components/wizard/step-activity"
 import { WizardProgress } from "@/components/wizard/wizard-progress"
 import { MYMINFIN_URL } from "@/lib/myminfin"
 import { AccountDropdown } from "@/components/account-dropdown"
@@ -30,8 +30,10 @@ import { useAuth } from "@/lib/auth-context"
 import { mapWizardAnswers } from "@/lib/fiscal/belgium/household/from-wizard"
 import { getAvailableTaxYears } from "@/lib/fiscal/tax-year"
 import { buildFolderUrl, buildImportUrl, readFolderTab } from "@/lib/resume-url"
-import { getUncoveredCases, needsChildcareUnderThree } from "@/lib/wizard/answers"
-import { isFilledIn, isOptional, isStepAnswered } from "@/lib/wizard/open-questions"
+import { getUncoveredCases, isCouple, needsChildcareUnderThree } from "@/lib/wizard/answers"
+import { getMissingActivityIncome, isFilledIn, isOptional, isStepAnswered } from "@/lib/wizard/open-questions"
+import { firstPerson } from "@/lib/wizard/people"
+import { needsDirectorStatus, type PersonFieldId } from "@/lib/wizard/person-fields"
 import {
   FIRST_RESULT,
   countBeforeResult,
@@ -209,7 +211,27 @@ function WizardContent() {
   const isOverlooked =
     page.stepIds.includes("childcare") && needsChildcareUnderThree(answers) && answers.childcareUnderThree === null
   const [checkedPageId, setCheckedPageId] = useState<string | null>(null)
+  /** The activities ticked on this page, also the ones without an amount yet */
+  const [tickedKinds, setTickedKinds] = useState<string[]>([])
+  const isActivity = page.id === "activity" && !isStopped
+  const missingIncome = isActivity && !answers.noIncome ? getMissingActivityIncome(answers, tickedKinds) : []
+  const needsStatus =
+    isActivity && (needsDirectorStatus(firstPerson(answers)) || (isCouple(answers) && needsDirectorStatus(answers.partner)))
+  const missingAmounts: PersonFieldId[] = [...(missingIncome ?? []), ...(needsStatus ? (["directorEmployee"] as const) : [])]
+  const [isAsked, setIsAsked] = useState(false)
+  /** Leads to the first thing on this page that still needs an answer, from top to bottom */
   const stopAtOverlooked = () => {
+    const missing = missingAmounts[0]
+    const section = missingIncome === null ? KINDS_ID : missing ? null : stillToAnswer?.id
+    if (section || missing) {
+      setIsAsked(true)
+      const question = section
+        ? document.getElementById(section)
+        : document.querySelector<HTMLElement>(`[data-field="${missing}"]`)
+      question?.scrollIntoView({ block: section ? "start" : "center", behavior: "smooth" })
+      question?.querySelector<HTMLElement>("input, button[aria-pressed]")?.focus({ preventScroll: true })
+      return true
+    }
     if (!isOverlooked) return false
     setCheckedPageId(page.id)
     const question = document.getElementById(CHILDCARE_CHILD_ID)
@@ -520,8 +542,13 @@ function WizardContent() {
                 ) : (
                   page.stepIds.map((id) => {
                     const question = (
-                      <MissingAmounts key={id} answers={answers} isShown={resultOpened || completedStepIds.includes(id) || answers.documentSteps.includes(id)}>
-                        <Question stepId={id} />
+                      <MissingAmounts
+                        key={id}
+                        answers={answers}
+                        isShown={resultOpened || completedStepIds.includes(id) || answers.documentSteps.includes(id)}
+                        asked={isAsked && id === "activity" ? missingAmounts : []}
+                      >
+                        <Question stepId={id} ticked={{ ids: tickedKinds, onChange: setTickedKinds, isAsked }} />
                       </MissingAmounts>
                     )
                     return heading ? (
@@ -557,7 +584,7 @@ function WizardContent() {
                     <EstimateLine answers={answers} before={beforeResult} estimate={estimate} />
                   </div>
                 )}
-                {stillToAnswer && (
+                {stillToAnswer && missingIncome?.length === 0 && (
                   <p className="mb-3 text-center text-sm text-foreground sm:text-right">
                     Pour continuer, répondez à{" "}
                     <button
@@ -587,7 +614,7 @@ function WizardContent() {
                       <Button
                         variant={isResultFirst ? "outline" : "default"}
                         onClick={handleNext}
-                        disabled={!isAnswered && !canPass}
+                        disabled={!isAnswered && !canPass && !isActivity}
                         className={cn(!isResultFirst && "order-last")}
                       >
                         {isPassing ? "Passer" : "Suivant"}
@@ -597,7 +624,7 @@ function WizardContent() {
                       <Button
                         variant={isResultFirst || isLastPage ? "default" : "outline"}
                         onClick={isLastPage && isAnswered ? handleNext : handleViewResults}
-                        disabled={!canViewResults && !isAnswered}
+                        disabled={!canViewResults && !isAnswered && !isActivity}
                         className={cn(!isResultFirst && !isLastPage && "border-primary text-primary hover:bg-primary/10 hover:text-primary")}
                       >
                         {resultsLabel}

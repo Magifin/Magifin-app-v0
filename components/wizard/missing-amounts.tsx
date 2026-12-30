@@ -4,6 +4,7 @@ import { createContext, useContext, type ReactNode } from "react"
 import { CircleAlert } from "lucide-react"
 import { amountOfIncompleteItem, type AmountId } from "@/lib/answer-edit"
 import { getIncompleteItems } from "@/lib/optimisations"
+import type { PersonFieldId } from "@/lib/wizard/person-fields"
 import type { WizardAnswers } from "@/lib/wizard-store"
 
 export type Person = "you" | "partner"
@@ -22,14 +23,25 @@ export interface MissingAmount {
 const MissingContext = createContext<MissingAmount[]>([])
 
 /** Shows, inside one question, which amounts the calculation still waits for. They clear as soon as they are filled in. */
-export function MissingAmounts({ answers, isShown, children }: { answers: WizardAnswers; isShown: boolean; children: ReactNode }) {
+export function MissingAmounts({
+  answers,
+  isShown,
+  asked = [],
+  children,
+}: {
+  answers: WizardAnswers
+  isShown: boolean
+  /** Shown in any case: "Suivant" stopped at these */
+  asked?: PersonFieldId[]
+  children: ReactNode
+}) {
   const missing = isShown
     ? getIncompleteItems(answers).flatMap(({ id, missingFor }) => {
         const amount = OTHER_QUESTIONS[id] ?? amountOfIncompleteItem(answers, id)
         return amount ? [{ id: amount, people: missingFor }] : []
       })
     : []
-  return <MissingContext.Provider value={missing}>{children}</MissingContext.Provider>
+  return <MissingContext.Provider value={[...missing, ...asked.map((id) => ({ id }))]}>{children}</MissingContext.Provider>
 }
 
 /** Marks one more amount as missing, because something on this page cannot start without it */

@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState, type ReactNode } from "react"
-import { Briefcase } from "lucide-react"
+import { ArrowDown, Briefcase, CircleAlert } from "lucide-react"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Fold } from "@/components/ui/fold"
 import { InfoTip } from "@/components/wizard/info-tip"
@@ -28,10 +28,20 @@ import { INCOME_OF, isExpenseField } from "@/lib/wizard/work-expenses"
 import type { YesNo } from "@/lib/wizard-store"
 
 /** Where the questionnaire sends someone who has not answered one of these questions yet */
+export const KINDS_ID = "type-d-activite"
 export const CASES_ID = "cas-particuliers"
 export const SALARY_ID = "aussi-un-salaire"
 
+/** The activities just ticked, still without an amount */
+export interface TickedKinds {
+  ids: string[]
+  onChange: (ids: string[]) => void
+  /** "Suivant" was pressed without choosing one */
+  isAsked: boolean
+}
+
 interface StepActivityProps extends PeopleProps {
+  ticked: TickedKinds
   /** A way to fill in the amounts from a document */
   document: ReactNode
   taxYear: number | null
@@ -42,8 +52,8 @@ interface StepActivityProps extends PeopleProps {
   salary: { value: YesNo; onChange: (value: YesNo) => void } | null
 }
 
-export function StepActivity({ document, taxYear, onClear, cases, salary, ...people }: StepActivityProps) {
-  const [opened, setOpened] = useState<string[]>([])
+export function StepActivity({ document, taxYear, onClear, cases, salary, ticked, ...people }: StepActivityProps) {
+  const opened = ticked.ids
   const kinds = ACTIVITY_KINDS.filter((kind) => people.partner || !kind.isHelper)
   const isOpen = ({ id, fields }: ActivityKind) =>
     opened.includes(id) || fields.some((f) => people.you[f.id] !== undefined || people.partner?.[f.id] !== undefined)
@@ -70,7 +80,7 @@ export function StepActivity({ document, taxYear, onClear, cases, salary, ...peo
   }, [asked])
 
   const toggle = (kind: ActivityKind, open: boolean) => {
-    setOpened(open ? [...opened, kind.id] : opened.filter((id) => id !== kind.id))
+    ticked.onChange(open ? [...opened, kind.id] : opened.filter((id) => id !== kind.id))
   }
 
   const isStopped = cases.options.some(({ id }) => cases.value?.includes(id))
@@ -85,61 +95,75 @@ export function StepActivity({ document, taxYear, onClear, cases, salary, ...peo
         document={document}
       />
 
-      <ActivitySection title="Votre type d'activité" isFirst>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {kinds.map((kind) => {
-            const open = isOpen(kind)
-            return (
-              <label
-                key={kind.id}
-                className={cn(
-                  "flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors",
-                  open ? "border-primary bg-primary/5" : "border-border bg-card hover:border-primary/40",
-                )}
-              >
-                <Checkbox
-                  checked={open}
-                  onCheckedChange={(on) => {
-                    toggle(kind, on === true)
-                    if (on !== true) onClear(kind.fields.map((field) => field.id))
-                  }}
-                  className="mt-0.5"
-                />
-                <span>
-                  <span className="block text-sm font-semibold text-foreground">{kind.title}</span>
-                  <span className="mt-0.5 block text-xs text-muted-foreground">{kind.text}</span>
-                </span>
-              </label>
-            )
-          })}
-        </div>
-        <div ref={boxes}>
-          {kinds.filter(isOpen).map((kind) => (
-            <div key={kind.id} className="mt-4 rounded-xl border border-border bg-card p-4 sm:p-5">
-              <h3 className="mb-5 text-sm font-semibold text-foreground">{kind.title}</h3>
-              <div className="space-y-6">
-                <AskedAmount amount={askedAmount}>
-                  {kind.fields.map(({ id, ...field }) =>
-                    isExpenseField(id) ? (
-                      <WorkExpenses
-                        key={id}
-                        field={{ ...field, id }}
-                        {...people}
-                        onAskIncome={(person) => setAsked({ id: INCOME_OF[id], person })}
-                      />
-                    ) : (
-                      <div key={id} data-field={id}>
-                        <PersonAmount field={{ ...field, id }} {...people} />
-                        {id === "businessPurchases" && <SalesMinusPurchases {...people} />}
-                      </div>
-                    ),
+      <div id={KINDS_ID} className="scroll-mt-6">
+        <ActivitySection title="Votre type d'activité" isFirst>
+          {ticked.isAsked && !kinds.some(isOpen) && (
+            <p role="alert" className="mb-3 flex items-center gap-1.5 text-sm font-semibold text-amber-800">
+              <CircleAlert className="h-4 w-4 shrink-0 text-amber-600" aria-hidden />
+              Choisissez votre activité pour continuer
+            </p>
+          )}
+          <div className="grid gap-3 sm:grid-cols-2">
+            {kinds.map((kind) => {
+              const open = isOpen(kind)
+              return (
+                <label
+                  key={kind.id}
+                  className={cn(
+                    "flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors",
+                    open ? "border-primary bg-primary/5" : "border-border bg-card hover:border-primary/40",
                   )}
-                </AskedAmount>
+                >
+                  <Checkbox
+                    checked={open}
+                    onCheckedChange={(on) => {
+                      toggle(kind, on === true)
+                      if (on !== true) onClear(kind.fields.map((field) => field.id))
+                    }}
+                    className="mt-0.5"
+                  />
+                  <span>
+                    <span className="block text-sm font-semibold text-foreground">{kind.title}</span>
+                    <span className="mt-0.5 block text-xs text-muted-foreground">{kind.text}</span>
+                    {open && !isFilled(kind.fields[0]) && (
+                      <span className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                        <ArrowDown className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                        Indiquez vos montants plus bas
+                      </span>
+                    )}
+                  </span>
+                </label>
+              )
+            })}
+          </div>
+          <div ref={boxes}>
+            {kinds.filter(isOpen).map((kind) => (
+              <div key={kind.id} className="mt-4 rounded-xl border border-border bg-card p-4 sm:p-5">
+                <h3 className="mb-5 text-sm font-semibold text-foreground">{kind.title}</h3>
+                <div className="space-y-6">
+                  <AskedAmount amount={askedAmount}>
+                    {kind.fields.map(({ id, ...field }) =>
+                      isExpenseField(id) ? (
+                        <WorkExpenses
+                          key={id}
+                          field={{ ...field, id }}
+                          {...people}
+                          onAskIncome={(person) => setAsked({ id: INCOME_OF[id], person })}
+                        />
+                      ) : (
+                        <div key={id} data-field={id}>
+                          <PersonAmount field={{ ...field, id }} {...people} />
+                          {id === "businessPurchases" && <SalesMinusPurchases {...people} />}
+                        </div>
+                      ),
+                    )}
+                  </AskedAmount>
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
-      </ActivitySection>
+            ))}
+          </div>
+        </ActivitySection>
+      </div>
 
       <div id={CASES_ID} className="scroll-mt-6">
         <ActivitySection
