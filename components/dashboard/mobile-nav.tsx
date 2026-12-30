@@ -13,6 +13,7 @@ import {
   FileText,
   FolderOpen,
   ShieldCheck,
+  PiggyBank,
 } from "lucide-react"
 
 const navItems = [
@@ -21,6 +22,7 @@ const navItems = [
   { label: "Fiscalité", href: "/dashboard/optimisation", icon: Calculator },
   { label: "Documents", href: "/dashboard/documents", icon: FileText },
   { label: "Assurances", href: INSURANCE_URL, icon: ShieldCheck },
+  { label: "Épargne", href: "/dashboard/epargne", icon: PiggyBank },
 ]
 
 export function DashboardMobileNav() {
