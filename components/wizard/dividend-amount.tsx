@@ -5,6 +5,7 @@ import { AmountInput } from "@/components/wizard/amount-input"
 import { InfoTip } from "@/components/wizard/info-tip"
 import { AmountName } from "@/components/wizard/missing-amounts"
 import { PersonAmount, type PeopleProps } from "@/components/wizard/person-amounts"
+import { useKeptAmounts } from "@/components/wizard/use-kept-amounts"
 import { formatCents } from "@/lib/formatMoney"
 import { cn } from "@/lib/utils"
 import { receivedFromDividendTax, taxOnReceivedDividends } from "@/lib/wizard/dividends"
@@ -22,6 +23,7 @@ const PLACES = [
 
 /** A Belgian bank has already withheld the tax. A foreign broker normally has not: then there is nothing to get back. */
 export function DividendAmount(people: PeopleProps) {
+  const kept = useKeptAmounts()
   const isFilled = (id: PersonFieldId) => (people.you[id] ?? people.partner?.[id]) !== undefined
   const [opened, setOpened] = useState<PersonFieldId[]>([])
   const isOpen = (id: PersonFieldId) => opened.includes(id) || isFilled(id)
@@ -37,10 +39,12 @@ export function DividendAmount(people: PeopleProps) {
     onPartnerChange: keepOpen(people.onPartnerChange),
   }
   const toggle = (id: PersonFieldId) => {
-    if (!isOpen(id)) return setOpened((ids) => [...ids, id])
+    if (!isOpen(id)) {
+      setOpened((ids) => [...ids, id])
+      return kept.reopen([id])
+    }
     setOpened((ids) => ids.filter((other) => other !== id))
-    people.onYouChange(id, undefined)
-    people.onPartnerChange(id, undefined)
+    kept.close([id])
   }
   return (
     <div>

@@ -4,11 +4,13 @@ import { useState } from "react"
 import { Checkbox } from "@/components/ui/checkbox"
 import { InfoTip } from "@/components/wizard/info-tip"
 import { PersonAmount, type PeopleProps } from "@/components/wizard/person-amounts"
+import { useKeptAmounts } from "@/components/wizard/use-kept-amounts"
 import type { FieldGroup, PersonFieldId } from "@/lib/wizard/person-fields"
 
 /** A list to tick: the amount is only asked for what applies */
 export function OptionalAmounts({ groups, ...people }: PeopleProps & { groups: FieldGroup[] }) {
   const isFilled = (id: PersonFieldId) => (people.you[id] ?? people.partner?.[id]) !== undefined
+  const kept = useKeptAmounts()
   const [opened, setOpened] = useState<PersonFieldId[]>([])
 
   // A field stays open while its amount is being cleared or retyped
@@ -19,10 +21,8 @@ export function OptionalAmounts({ groups, ...people }: PeopleProps & { groups: F
 
   const toggle = (id: PersonFieldId, open: boolean) => {
     setOpened(open ? [...opened, id] : opened.filter((other) => other !== id))
-    if (!open) {
-      people.onYouChange(id, undefined)
-      people.onPartnerChange(id, undefined)
-    }
+    if (open) kept.reopen([id])
+    else kept.close([id])
   }
 
   return (
