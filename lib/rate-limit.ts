@@ -9,7 +9,7 @@ const WINDOW_MS = 60_000
 const PER_MINUTE = 300
 /** What fills the database, reads a document or sends a request to a partner */
 const HEAVY_PER_MINUTE = 40
-const HEAVY = ["/api/insurance-requests", "/api/simulations/duplicate", "/api/tax-form", "/api/certificate"]
+const HEAVY = ["/api/account", "/api/insurance-requests", "/api/simulations/duplicate", "/api/tax-form", "/api/certificate"]
 /** Above this, visitors whose minute is over are forgotten */
 const MAX_VISITORS = 5_000
 

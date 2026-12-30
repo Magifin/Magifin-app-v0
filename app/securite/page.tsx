@@ -45,7 +45,7 @@ export default function SecurityPage() {
               <li>La base de données vérifie à chaque demande que vous ouvrez seulement vos propres données.</li>
               <li>Tout ce qui circule entre votre appareil et Magifin est chiffré.</li>
               <li>Votre mot de passe n&apos;est jamais gardé en clair. Nous ne pouvons pas le lire.</li>
-              <li>Vous supprimez une simulation ou un document quand vous voulez.</li>
+              <li>Vous supprimez une simulation, un document ou tout votre compte quand vous voulez.</li>
             </ul>
           ),
         },
