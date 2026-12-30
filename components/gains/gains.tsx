@@ -51,9 +51,9 @@ function GainsOfPerson({ owner, name }: { owner: GainOwner; name: string | null 
       </p>
       {!isUsed && (
         <p className="mt-2 text-sm text-muted-foreground">
-          <strong className="font-semibold text-foreground">Votre banque n&apos;a rien retenu&nbsp;?</strong> C&apos;est le
-          cas si vous le lui avez demandé, ou si vous avez vendu avant le 1er juin 2026. Vous devez alors déclarer le gain
-          vous-même&nbsp;: Magifin le calcule aussi.
+          <strong className="font-semibold text-foreground">Aucun impôt retenu&nbsp;?</strong> C&apos;est normal pour un
+          courtier étranger, les crypto-monnaies et l&apos;or, ou si vous avez dit à votre banque que vous payez vous-même.
+          Magifin calcule alors l&apos;impôt à déclarer.
         </p>
       )}
 
