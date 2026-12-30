@@ -157,7 +157,7 @@ export default function PrivacyPage() {
                 },
                 {
                   label: "Avec un compte",
-                  value: "Tant que votre compte existe, ou jusqu'à ce que vous supprimiez la simulation ou le document.",
+                  value: "Tant que votre compte existe, ou jusqu'à ce que vous supprimiez la simulation ou le document. Quand vous supprimez votre compte, tout est effacé tout de suite.",
                 },
                 {
                   label: "Une demande d'assurance",
@@ -181,7 +181,7 @@ export default function PrivacyPage() {
               <ul>
                 <li>voir les données que nous avons sur vous, et en recevoir une copie ;</li>
                 <li>les corriger ;</li>
-                <li>les faire effacer, avec tout votre compte ;</li>
+                <li>les effacer vous-même, avec tout votre compte, dans « Profil » ;</li>
                 <li>les recevoir dans un format que vous pouvez donner à un autre service ;</li>
                 <li>limiter leur utilisation, ou vous y opposer ;</li>
                 <li>retirer un accord que vous avez donné. Ce qui a été fait avant reste valable.</li>

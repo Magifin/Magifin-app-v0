@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { useAuth } from "@/lib/auth-context"
 import { BackLink } from "@/components/dashboard/back-link"
 import { UnsavedSimulationBanner } from "@/components/unsaved-simulation-banner"
+import { DeleteAccount } from "@/components/dashboard/delete-account"
 import { DashboardHeader } from "@/components/dashboard/header"
 
 export default function ProfilPage() {
@@ -171,6 +172,7 @@ export default function ProfilPage() {
           </Button>
         </div>
       </div>
+      <DeleteAccount />
     </div>
   )
 }

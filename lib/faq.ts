@@ -138,7 +138,7 @@ export const FAQ: { title: string; items: Question[] }[] = [
       {
         question: "Comment supprimer mes données\u00A0?",
         answer:
-          "Vous supprimez vous-même une simulation ou un document dans votre espace. Pour supprimer tout votre compte, écrivez-nous à l'adresse des mentions légales.",
+          "Vous supprimez vous-même une simulation ou un document dans votre espace. Pour supprimer tout votre compte, ouvrez « Profil », puis « Supprimer mon compte ». Tout est effacé tout de suite.",
       },
     ],
   },
