@@ -75,9 +75,9 @@ describe("the pages of the questionnaire", () => {
     const names = (answers: WizardAnswers) =>
       getPages(answers).filter(({ group }) => group === "main").map(({ name }) => name).slice(4)
     expect(names(PEOPLE.employee)).toEqual(["Salaire"])
-    expect(names(PEOPLE["employee who is also self-employed"])).toEqual(["Salaire", "Indépendant"])
-    expect(names(PEOPLE["self-employed"])).toEqual(["Indépendant"])
-    expect(names(PEOPLE["self-employed with a salary"])).toEqual(["Indépendant", "Salaire"])
+    expect(names(PEOPLE["employee who is also self-employed"])).toEqual(["Salaire", "Revenus d'indépendant"])
+    expect(names(PEOPLE["self-employed"])).toEqual(["Revenus d'indépendant"])
+    expect(names(PEOPLE["self-employed with a salary"])).toEqual(["Revenus d'indépendant", "Salaire"])
     expect(names(PEOPLE.pensioner)).toEqual(["Pension", "Impôt retenu"])
   })
 

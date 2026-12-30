@@ -3,7 +3,7 @@
 import { AddDocument, type AddDocumentProps } from "@/components/documents/add-document"
 import { StepTaxYear } from "@/components/wizard/step-tax-year"
 import { StepRegion } from "@/components/wizard/step-region"
-import { StepActivity } from "@/components/wizard/step-activity"
+import { StepActivity, type TickedKinds } from "@/components/wizard/step-activity"
 import { StepStatus } from "@/components/wizard/step-status"
 import { StepSituation } from "@/components/wizard/step-situation"
 import { StepRevenu } from "@/components/wizard/step-revenu"
@@ -27,7 +27,7 @@ import { OTHER_LOAN_INTEREST_UNTIL } from "@/lib/wizard/person-fields"
 import { peopleOf } from "@/lib/wizard/people"
 
 /** One question of the questionnaire, connected to the answers. The ones with cards to choose from: see TopicPage. */
-export function Question({ stepId }: { stepId: string }) {
+export function Question({ stepId, ticked }: { stepId: string; ticked: TickedKinds }) {
   const { state, setAnswer } = useWizard()
   const { answers, completedStepIds, editingSimulationId } = state
   const people = peopleOf(answers, setAnswer)
@@ -113,6 +113,7 @@ export function Question({ stepId }: { stepId: string }) {
       return (
         <StepActivity
           document={addDocument("activity")}
+          ticked={ticked}
           {...people}
           taxYear={answers.taxYear}
           cases={{

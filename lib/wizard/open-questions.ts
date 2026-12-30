@@ -3,7 +3,7 @@ import { hasIncome } from "@/lib/fiscal/belgium/household/from-wizard"
 import { getIncompleteItems } from "@/lib/optimisations"
 import { getAvailableSteps, getUncoveredCases, isCouple, receivedDividends, type WizardAnswers, type WizardStep } from "@/lib/wizard/answers"
 import { firstPerson } from "@/lib/wizard/people"
-import { needsDirectorStatus } from "@/lib/wizard/person-fields"
+import { ACTIVITY_KINDS, needsDirectorStatus, type PersonFieldId } from "@/lib/wizard/person-fields"
 
 /** There is no result without these, when the question applies */
 const REQUIRED_STEPS = ["taxYear", "region", "municipality", "status", "situation", "revenu", "activity"]
@@ -17,6 +17,21 @@ export const isOptional = (stepId: string) => OPTIONAL_STEPS.includes(stepId)
 export const isRequired = (stepId: string, answers: WizardAnswers) =>
   REQUIRED_STEPS.includes(stepId) ||
   (stepId === "otherIncome" && answers.status === "Retraite" && !hasIncome(answers) && !answers.noIncome)
+
+/**
+ * The income of every activity that applies: the ones with an amount, and the ones just ticked. A 0 is an answer.
+ * Null: no activity is chosen at all.
+ */
+export function getMissingActivityIncome(answers: WizardAnswers, ticked: string[] = []): PersonFieldId[] | null {
+  const people = [firstPerson(answers), ...(isCouple(answers) ? [answers.partner] : [])]
+  const isFilled = (id: PersonFieldId) => people.some((details) => details[id] !== undefined)
+  const kinds = ACTIVITY_KINDS.filter(
+    ({ id, isHelper, fields }) =>
+      (isCouple(answers) || !isHelper) && (ticked.includes(id) || fields.some((field) => isFilled(field.id))),
+  )
+  if (kinds.length === 0) return null
+  return kinds.map(({ fields }) => fields[0].id).filter((id) => !isFilled(id))
+}
 
 /** Whether a question has an answer. An optional one always has. */
 export function isStepAnswered(stepId: string, answers: WizardAnswers): boolean {
@@ -35,6 +50,7 @@ export function isStepAnswered(stepId: string, answers: WizardAnswers): boolean 
       return answers.status !== "Retraite" || hasIncome(answers) || answers.noIncome || answers.alsoSelfEmployed
     case "activity":
       return (
+        (answers.noIncome || getMissingActivityIncome(answers)?.length === 0) &&
         getUncoveredCases(answers) !== null &&
         (answers.status !== "Independant" || answers.alsoSalary !== null) &&
         !needsDirectorStatus(answers.you) &&

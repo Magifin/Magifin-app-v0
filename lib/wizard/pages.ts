@@ -23,7 +23,7 @@ const PAGES: Record<PageId, Pick<WizardPage, "group" | "name" | "shortName" | "t
   household: { group: "main", name: "Ménage", text: "" },
   children: { group: "main", name: "Enfants", text: "" },
   salary: { group: "main", name: "Salaire", text: "" },
-  activity: { group: "main", name: "Indépendant", text: "" },
+  activity: { group: "main", name: "Revenus d'indépendant", text: "" },
   otherIncome: { group: "secondary", name: "Autres revenus", text: "Dividendes, pension, chômage, mutuelle" },
   expenses: { group: "secondary", name: "Dépenses", text: "Garde d'enfants, épargne pension, dons" },
   home: { group: "secondary", name: "Logement", text: "Votre prêt et son assurance" },
@@ -38,8 +38,10 @@ export function getPages(answers: WizardAnswers): WizardPage[] {
     if (last?.id === page) last.stepIds.push(id)
     else pages.push({ id: page, ...PAGES[page], stepIds: [id] })
   }
-  if (answers.status !== "Retraite") return pages
   return pages.map((page) => {
+    // Next to a salary, the bar says which income this is
+    if (page.id === "activity") return { ...page, shortName: pages.some(({ id }) => id === "salary") ? "Indépendant" : "Revenus" }
+    if (answers.status !== "Retraite") return page
     if (page.id === "otherIncome") return { ...page, group: "main", name: "Pension" }
     return page.id === "salary" ? { ...page, name: "Impôt retenu" } : page
   })
