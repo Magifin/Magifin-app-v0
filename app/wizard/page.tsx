@@ -30,7 +30,7 @@ import { useAuth } from "@/lib/auth-context"
 import { mapWizardAnswers } from "@/lib/fiscal/belgium/household/from-wizard"
 import { getAvailableTaxYears } from "@/lib/fiscal/tax-year"
 import { buildFolderUrl, buildImportUrl, readFolderTab } from "@/lib/resume-url"
-import { getUncoveredCases, isCouple, needsChildcareUnderThree } from "@/lib/wizard/answers"
+import { getMainTopic, getUncoveredCases, isCouple, needsChildcareUnderThree } from "@/lib/wizard/answers"
 import { getMissingActivityIncome, isFilledIn, isOptional, isStepAnswered } from "@/lib/wizard/open-questions"
 import { firstPerson } from "@/lib/wizard/people"
 import { needsDirectorStatus, type PersonFieldId } from "@/lib/wizard/person-fields"
@@ -210,6 +210,8 @@ function WizardContent() {
   /** Easy to overlook, and it changes the amount: going on leads to this question first */
   const isOverlooked =
     page.stepIds.includes("childcare") && needsChildcareUnderThree(answers) && answers.childcareUnderThree === null
+  /** Benefits next to a salary are easy to forget, so this page is never passed without an answer */
+  const asksOtherIncome = page.id === "otherIncome" && getMainTopic(answers) === null
   const [checkedPageId, setCheckedPageId] = useState<string | null>(null)
   /** The activities ticked on this page, also the ones without an amount yet */
   const [tickedKinds, setTickedKinds] = useState<string[]>([])
@@ -230,6 +232,14 @@ function WizardContent() {
         : document.querySelector<HTMLElement>(`[data-field="${missing}"]`)
       question?.scrollIntoView({ block: section ? "start" : "center", behavior: "smooth" })
       question?.querySelector<HTMLElement>("input, button[aria-pressed]")?.focus({ preventScroll: true })
+      return true
+    }
+    // The page with other incomes marks what is still open: the first question, a choice or an amount
+    const openQuestion = asksOtherIncome ? document.querySelector<HTMLElement>("[data-open-question]") : null
+    if (openQuestion) {
+      setCheckedPageId(page.id)
+      openQuestion.scrollIntoView({ block: "center", behavior: "smooth" })
+      openQuestion.querySelector<HTMLElement>("input, button")?.focus({ preventScroll: true })
       return true
     }
     if (!isOverlooked) return false
@@ -273,6 +283,7 @@ function WizardContent() {
 
   // A secondary question can wait: the result page offers it again
   const canPass =
+    !asksOtherIncome &&
     page.group === "secondary" &&
     (mapWizardAnswers(answers).status === "ready" || answers.importedSteps.length > 0 || earlierAnswers !== null)
   // Someone can open a secondary page first, from the check of a document: a result still needs the main questions
@@ -327,7 +338,7 @@ function WizardContent() {
 
   const handleViewResults = () => {
     if (stopAtOverlooked()) return
-    completePage()
+    completePage(asksOtherIncome ? declined : {})
     track("wizard_view_results_clicked", { stepId: currentStepId, isFullySupported })
     router.push("/results")
   }
@@ -614,7 +625,7 @@ function WizardContent() {
                       <Button
                         variant={isResultFirst ? "outline" : "default"}
                         onClick={handleNext}
-                        disabled={!isAnswered && !canPass && !isActivity}
+                        disabled={!isAnswered && !canPass && !isActivity && !asksOtherIncome}
                         className={cn(!isResultFirst && "order-last")}
                       >
                         {isPassing ? "Passer" : "Suivant"}
@@ -624,7 +635,7 @@ function WizardContent() {
                       <Button
                         variant={isResultFirst || isLastPage ? "default" : "outline"}
                         onClick={isLastPage && isAnswered ? handleNext : handleViewResults}
-                        disabled={!canViewResults && !isAnswered && !isActivity}
+                        disabled={!canViewResults && !isAnswered && !isActivity && !asksOtherIncome}
                         className={cn(!isResultFirst && !isLastPage && "border-primary text-primary hover:bg-primary/10 hover:text-primary")}
                       >
                         {resultsLabel}

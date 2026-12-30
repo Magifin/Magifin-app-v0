@@ -10,16 +10,19 @@ interface TopicCardProps {
   description: string
   isOn: boolean
   onToggle: () => void
+  /** Chosen, but still without an amount: "Suivant" stops here */
+  isEmpty?: boolean
   /** The amounts, once the card is chosen */
   children?: ReactNode
 }
 
 /** One of several things that can apply. Choosing it opens its amounts in the same card. */
-export function TopicCard({ id, icon: Icon, label, description, isOn, onToggle, children }: TopicCardProps) {
+export function TopicCard({ id, icon: Icon, label, description, isOn, onToggle, isEmpty, children }: TopicCardProps) {
   const isOpen = isOn && Boolean(children)
   return (
     <section
       id={id}
+      data-open-question={isEmpty || undefined}
       className={cn(
         "rounded-2xl border-2 bg-card transition-colors",
         isOn ? "border-primary" : "border-border hover:border-primary/40",

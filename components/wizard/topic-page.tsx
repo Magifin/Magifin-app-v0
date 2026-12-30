@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react"
 import {
   Baby,
   Calculator,
+  CircleAlert,
   CircleX,
   Coffee,
   Globe,
@@ -18,6 +19,7 @@ import {
   Stethoscope,
   TrendingUp,
   Users,
+  Wallet,
   type LucideIcon,
 } from "lucide-react"
 import { AddDocument, type AddDocumentProps } from "@/components/documents/add-document"
@@ -32,16 +34,19 @@ import { OptionalAmounts } from "@/components/wizard/optional-amounts"
 import { PersonAmount, type PeopleProps } from "@/components/wizard/person-amounts"
 import { PageTitle, StepHeading } from "@/components/wizard/step-heading"
 import { TopicCard } from "@/components/wizard/topic-card"
+import { YesNoChoice } from "@/components/wizard/yes-no-choice"
 import { WorkExpenses } from "@/components/work-expenses/work-expenses"
 import { hasIncome } from "@/lib/fiscal/belgium/household/from-wizard"
 import { formatAmount } from "@/lib/amount"
 import { track } from "@/lib/track"
+import { cn } from "@/lib/utils"
 import { getAvailableSteps, hasActivity, hasSalaryStep, receivedDividends, useWizard } from "@/lib/wizard-store"
-import { asksChildcareUnderThree, countUnderThree, getMainTopic } from "@/lib/wizard/answers"
+import { asksChildcareUnderThree, bothHaveSalary, countUnderThree, getMainTopic } from "@/lib/wizard/answers"
 import {
   EXPENSE_FIELDS,
   OTHER_EXPENSE_FIELDS,
   PENSION_FIELD,
+  TOTAL_WITHHELD_FIELD,
   VOUCHERS_FIELD,
   otherIncomeGroups,
   type PersonField,
@@ -76,7 +81,19 @@ interface Card {
   description: string
   isOn: boolean
   onChange: (isOn: boolean) => void
+  /** Chosen, but nothing is filled in yet */
+  isEmpty?: boolean
   content: ReactNode
+}
+
+/** One line that says why "Suivant" stopped */
+function StillToAnswer({ children }: { children: ReactNode }) {
+  return (
+    <p role="status" className="mt-3 flex items-start gap-2 text-sm text-amber-800">
+      <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden />
+      <span>{children}</span>
+    </p>
+  )
 }
 
 /** Where a link to a question arrives: one card for each question */
@@ -106,6 +123,8 @@ export function TopicPage({ pageId, openTopic, isChecked = false }: TopicPagePro
     ...(mainTopic && pageId === "otherIncome" ? [mainTopic] : []),
     ...(openTopic ? [openTopic] : []),
   ])
+  /** "Oui" to other incomes, before one of them is chosen */
+  const [saysYes, setSaysYes] = useState(false)
   const setOpen = (id: string, isOpen: boolean) =>
     setOpened((ids) => [...ids.filter((other) => other !== id), ...(isOpen ? [id] : [])])
 
@@ -118,6 +137,19 @@ export function TopicPage({ pageId, openTopic, isChecked = false }: TopicPagePro
         simulationId={editingSimulationId ?? undefined}
       />
     )
+
+  // With one income in the household, the tax withheld of the partner was not asked before
+  const isPartnerNew = people.partner !== null && !bothHaveSalary(answers)
+  const withheldPeople: PeopleProps = isPartnerNew
+    ? {
+        ...people,
+        partner: { ...people.partner, taxWithheld: undefined },
+        onPartnerChange: (_, taxWithheld) => {
+          setAnswer("householdSituation", "CoupleDeuxRevenus")
+          setAnswer("partner", { ...answers.partner, salary: undefined, socialContributionWithheld: undefined, taxWithheld })
+        },
+      }
+    : people
 
   const toCard = (stepId: string, topic: Topic, all: PersonField[]): Card => {
     const fields = topic.fields.flatMap((id) => all.find((field) => field.id === id) ?? [])
@@ -141,18 +173,36 @@ export function TopicPage({ pageId, openTopic, isChecked = false }: TopicPagePro
         ? detailsOf(answers, owner, expenseField).chosen.length > 0
         : topic.id === "gains" && gainsOf(answers, owner).chosen.length > 0,
     )
+    const isOn = opened.includes(topic.id) || topic.fields.some(isFilled)
+    // Next to a salary, the tax withheld on a benefit or a pension is easy to forget
+    const asksWithheld =
+      !mainTopic && ["allowances", "pension"].includes(topic.id) && topic.fields.some(isFilled) && hasSalaryStep(answers)
     return {
       id: topic.id,
       stepId,
       icon: ICONS[topic.id],
       label: topic.label,
       description: isStarted && !topic.fields.some(isFilled) ? "Votre calcul est gardé" : topic.description,
-      isOn: opened.includes(topic.id) || topic.fields.some(isFilled),
+      isOn,
+      isEmpty: isOn && !isStarted && !topic.fields.some(isFilled),
       onChange: (isOn) => {
         setOpen(topic.id, isOn)
         if (!isOn) onClear(topic.fields)
       },
-      content:
+      content: (
+        <>
+          {topicContent()}
+          {asksWithheld && (
+            <div className="mt-6 border-t border-border pt-5">
+              <PersonAmount field={TOTAL_WITHHELD_FIELD} {...withheldPeople} />
+            </div>
+          )}
+        </>
+      ),
+    }
+
+    function topicContent() {
+      return (
         expenseField ? (
           <WorkExpenses isNamed field={{ ...first, id: expenseField }} {...props} />
         ) : topic.id === "gains" ? (
@@ -161,7 +211,8 @@ export function TopicPage({ pageId, openTopic, isChecked = false }: TopicPagePro
           <PersonAmount field={{ ...first, label: "Montant de l'année" }} {...props} />
         ) : (
           <OptionalAmounts groups={[{ title: "", fields }]} {...props} />
-        ),
+        )
+      )
     }
   }
 
@@ -299,7 +350,11 @@ export function TopicPage({ pageId, openTopic, isChecked = false }: TopicPagePro
   )
   const cards =
     pageId === "otherIncome"
-      ? [...income.filter(({ id }) => id === mainTopic), dividends, ...income.filter(({ id }) => id !== mainTopic)]
+      ? [
+          ...income.filter(({ id }) => id === (mainTopic ?? "allowances")),
+          dividends,
+          ...income.filter(({ id }) => id !== (mainTopic ?? "allowances")),
+        ]
       : [
           ...(steps.includes("childcare") ? [childcare] : []),
           pensionSaving,
@@ -313,6 +368,22 @@ export function TopicPage({ pageId, openTopic, isChecked = false }: TopicPagePro
       ? (["hasDividends"] as const)
       : ([...(steps.includes("childcare") ? (["childcare"] as const) : []), "serviceVouchers", "pensionSaving"] as const)
   const isNothing = questions.every((key) => answers[key] === "Non")
+  // Everyone without a pension or a benefit as the main income first says whether there is anything else
+  const asksFirst = pageId === "otherIncome" && !mainTopic
+  const hasChosen = cards.some(({ isOn }) => isOn)
+  const hasOther = hasChosen || saysYes ? "Oui" : answers.hasDividends === "Non" ? "Non" : null
+  const changeOther = (value: "Oui" | "Non") => {
+    setSaysYes(value === "Oui")
+    if (value === "Oui") {
+      if (!hasChosen) setAnswer("hasDividends", null)
+      return
+    }
+    setOpened([])
+    onClear([...INCOME_TOPICS.flatMap(({ fields }) => fields), "dividendTaxWithheld"])
+    setAnswer("hasDividends", "Non")
+  }
+  const isNothingChosen = asksFirst && hasOther === "Oui" && !hasChosen
+  const isIncomeMissing = asksFirst && hasOther === "Non" && !hasIncome(answers)
   const year = answers.taxYear ? ` en ${answers.taxYear - 1}` : ""
 
   return (
@@ -338,26 +409,57 @@ export function TopicPage({ pageId, openTopic, isChecked = false }: TopicPagePro
               ? "Indiquez le montant imposable de votre pension. L'impôt déjà retenu vient à la page suivante."
               : mainTopic
                 ? "Cochez ce que vous avez reçu et indiquez le montant imposable. L'impôt déjà retenu vient à la page suivante."
-                : "Choisissez tout ce qui vous concerne."
+                : people.partner
+                  ? "Pour vous et votre partenaire."
+                  : undefined
           }
-          document={addDocument("otherIncome")}
+          document={asksFirst ? undefined : addDocument("otherIncome")}
         />
       )}
-      <div className="mt-6 grid grid-flow-dense gap-3 sm:grid-cols-2">
-        {cards.map(({ id, stepId, content, onChange, ...card }) => (
+      {asksFirst && (
+        <div data-open-question={hasOther === null || undefined}>
+          <YesNoChoice
+            value={hasOther}
+            onChange={changeOther}
+            icon={Wallet}
+            yes="Chômage, mutuelle, pension, primes, trajets, dividendes…"
+            no="Rien d'autre à ajouter"
+          />
+          {isChecked && hasOther === null && <StillToAnswer>Répondez par «&nbsp;Oui&nbsp;» ou «&nbsp;Non&nbsp;» pour continuer.</StillToAnswer>}
+        </div>
+      )}
+      {asksFirst && hasOther === "Oui" && (
+        <div className="mt-8 border-t border-border pt-6" data-open-question={isNothingChosen || undefined}>
+          <h2 className="font-[family-name:var(--font-heading)] text-lg font-bold text-foreground">Qu&apos;avez-vous reçu&nbsp;?</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Choisissez tout ce qui vous concerne.</p>
+          {addDocument("otherIncome")}
+          {isChecked && isNothingChosen && (
+            <StillToAnswer>Choisissez ce que vous avez reçu, ou répondez «&nbsp;Non&nbsp;» ci-dessus.</StillToAnswer>
+          )}
+        </div>
+      )}
+      <div className={cn("mt-6 grid grid-flow-dense gap-3 sm:grid-cols-2", asksFirst && hasOther !== "Oui" && "hidden")}>
+        {cards.map(({ id, stepId, content, onChange, isEmpty, ...card }) => (
           <TopicCard
             key={id}
             {...card}
+            isEmpty={asksFirst && isEmpty}
             id={cardAnchor(pageId, stepId, id, openTopic)}
-            onToggle={() => onChange(!card.isOn)}
+            onToggle={() => {
+              if (asksFirst) setSaysYes(true)
+              onChange(!card.isOn)
+            }}
           >
             <MissingAmounts answers={answers} isShown={isChecked || resultOpened || completedStepIds.includes(stepId)}>
               {content}
+              {asksFirst && isChecked && isEmpty && (
+                <StillToAnswer>Indiquez un montant, ou cliquez sur la carte pour la fermer.</StillToAnswer>
+              )}
             </MissingAmounts>
           </TopicCard>
         ))}
         {/* It never throws away amounts: each card does that for itself */}
-        {!cards.some(({ isOn }) => isOn) && (
+        {!asksFirst && !hasChosen && (
           <TopicCard
             icon={CircleX}
             label="Rien de tout cela"
@@ -367,10 +469,10 @@ export function TopicPage({ pageId, openTopic, isChecked = false }: TopicPagePro
           />
         )}
       </div>
-      {pageId === "otherIncome" && !mainTopic && !hasIncome(answers) && (
-        <div className="mt-8 space-y-3">
+      {isIncomeMissing && (
+        <div className="mt-8 space-y-3" data-open-question={!answers.noIncome || undefined}>
           <p className="text-sm text-foreground">
-            Vous n&apos;avez pas encore indiqué de revenu. Ajoutez un montant ci-dessus ou à une page précédente, ou
+            Vous n&apos;avez pas encore indiqué de revenu. Répondez «&nbsp;Oui&nbsp;» ci-dessus, ajoutez un montant à une page précédente, ou
             cochez cette case pour continuer :
           </p>
           <NoIncome

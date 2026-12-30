@@ -11,8 +11,8 @@ import { formatMoney } from "@/lib/formatMoney"
 import { cn } from "@/lib/utils"
 import type { IncomeBracket } from "@/lib/wizard-store"
 import type { getMainTopic } from "@/lib/wizard/answers"
-import { isWithheldAboveSalary } from "@/lib/wizard/people"
-import { PUBLIC_SERVANT_FIELD, SALARY_FIELDS } from "@/lib/wizard/person-fields"
+import { hasBenefits, isWithheldAboveSalary } from "@/lib/wizard/people"
+import { PUBLIC_SERVANT_FIELD, SALARY_FIELDS, TOTAL_WITHHELD_FIELD } from "@/lib/wizard/person-fields"
 
 interface StepRevenuProps {
   /** A way to fill in the amounts from a document */
@@ -70,6 +70,11 @@ export function StepRevenu({
     { name: "Vous", details: people.you },
     { name: "Partenaire", details: people.partner },
   ].filter(({ details }) => !isOnBenefits && details && isWithheldAboveSalary(details))
+  // Once a benefit is filled in on the page with other incomes, this is the tax withheld on everything
+  const isTotal = hasBenefits(people.you) || (people.partner !== null && hasBenefits(people.partner))
+  const salaryFields = isTotal
+    ? SALARY_FIELDS.map((field) => (field.id === "taxWithheld" ? TOTAL_WITHHELD_FIELD : field))
+    : SALARY_FIELDS
   const [showBrackets, setShowBrackets] = useState(incomeBracket !== null && !hasSalary)
 
   return (
@@ -101,7 +106,7 @@ export function StepRevenu({
       />
 
       <div className="mt-8 space-y-7">
-        {(isOnBenefits ? BENEFIT_FIELDS : SALARY_FIELDS).map((field) => (
+        {(isOnBenefits ? BENEFIT_FIELDS : isPensioner ? SALARY_FIELDS : salaryFields).map((field) => (
           <div key={field.id}>
             <PersonAmount field={field} {...people} />
             {field.id === "taxWithheld" && (

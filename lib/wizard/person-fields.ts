@@ -129,6 +129,13 @@ export const SALARY_FIELDS: PersonField[] = [
   },
 ]
 
+/** The same amount as on the page about the salary, shown next to a benefit or a pension of the same year */
+export const TOTAL_WITHHELD_FIELD: PersonField = {
+  id: "taxWithheld",
+  label: "Précompte professionnel, au total",
+  help: "L'impôt déjà retenu sur toutes vos fiches ensemble : salaire, chômage, mutuelle ou pension.",
+}
+
 export const OTHER_INCOME_GROUPS: FieldGroup[] = [
   {
     title: "Autres montants de votre fiche de salaire",
