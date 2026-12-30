@@ -3,88 +3,68 @@
 import { useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { ClipboardList, FileSearch, FileText, FileUp, Folder, Landmark, ShieldCheck } from "lucide-react"
-import { AdvantageHints } from "@/components/documents/advantage-hints"
+import { Check, FileText } from "lucide-react"
 import { CertificateDialog } from "@/components/documents/certificate-dialog"
-import { DocumentStatus } from "@/components/documents/document-status"
+import { AddOtherFile, FileActions, FileSpace } from "@/components/documents/file-space"
 import { KeepPaper } from "@/components/documents/keep-paper"
-import { OpenFiles, PaperName, isWithoutFile, stateWithFile } from "@/components/documents/open-files"
-import { MyFiles } from "@/components/documents/my-files"
+import { getCopies, stateWithFile } from "@/components/documents/open-files"
 import { BackLink } from "@/components/dashboard/back-link"
-import { UnsavedSimulationBanner } from "@/components/unsaved-simulation-banner"
 import { DashboardHeader } from "@/components/dashboard/header"
+import { UnsavedSimulationBanner } from "@/components/unsaved-simulation-banner"
 import { Button } from "@/components/ui/button"
+import { Fold } from "@/components/ui/fold"
+import { IconCircle } from "@/components/ui/icon-circle"
 import { changeSimulation } from "@/lib/change-simulation"
 import { getNeededDocuments, getProofs, type NeededDocument } from "@/lib/dashboard-items"
-import { getIncompleteItems } from "@/lib/optimisations"
+import { DOCUMENT_CATEGORIES } from "@/lib/documents"
 import { getDefaultTaxYear } from "@/lib/fiscal/tax-year"
 import { formatDeclarationYear } from "@/lib/format-declaration-year"
 import { buildFolderUrl, buildImportUrl, buildResumeUrl } from "@/lib/resume-url"
+import type { StoredDocument } from "@/lib/supabase/types"
 import { useCurrentSimulation } from "@/lib/use-current-simulation"
 import { useDocuments } from "@/lib/use-documents"
 import { useUnlockedYears } from "@/lib/use-unlocked-years"
-import { cn } from "@/lib/utils"
 import { withDefaultAnswers, type WizardAnswers } from "@/lib/wizard/answers"
-import { readsPayslips } from "@/lib/wizard/payslip"
 
-/** Useful for everyone, whatever the answers */
-const OFFICIAL_DOCUMENTS = [
-  {
-    name: "Avertissement-extrait de rôle",
-    text: "Le calcul officiel de votre impôt. Il contient aussi votre taux moyen et vos pertes à reporter.",
-  },
-  {
-    name: "Courriers du SPF Finances",
-    text: "Demandes de renseignements, rectifications, réponses à une réclamation ou preuves de paiement.",
-  },
-]
-const OTHER_DOCUMENTS = [
-  {
-    name: "Contrats et divers",
-    text: "Contrat de travail, bail, contrat d'assurance, ou tout document que vous ne savez pas où ranger.",
-  },
-]
-
-function Section({ title, text, children }: { title: string; text: string; children: ReactNode }) {
-  return (
-    <section>
-      <h2 className="font-[family-name:var(--font-heading)] text-lg font-bold text-foreground">{title}</h2>
-      <p className="mt-1 text-sm text-muted-foreground">{text}</p>
-      <div className="mt-4 flex flex-col gap-3">{children}</div>
-    </section>
-  )
+/** Where the amount of a paper that is already here comes from */
+const DONE_TEXTS: Record<ReturnType<typeof stateWithFile>, string> = {
+  missing: "",
+  estimated: "",
+  typed: "Montant écrit par vous",
+  certificate: "Montants repris de votre fiche",
+  return: "Montants repris de votre déclaration",
+  filled: "Montant déjà rempli",
+  read: "Montants repris, le fichier n'est pas gardé",
+  kept: "Document gardé, montant déjà rempli",
 }
 
-/** What a category holds, when the answers ask for nothing in it */
-const Nothing = ({ children }: { children: ReactNode }) => (
-  <p className="rounded-xl border border-dashed border-border p-5 text-sm text-muted-foreground">{children}</p>
+const Section = ({ title, children }: { title: string; children: ReactNode }) => (
+  <section>
+    <h2 className="font-[family-name:var(--font-heading)] text-lg font-bold text-foreground">{title}</h2>
+    <ul className="mt-4 flex flex-col gap-3">{children}</ul>
+  </section>
 )
 
 interface RowProps {
-  icon: typeof FileText
-  name: ReactNode
+  name: string
   text: string
-  /** The document itself is in Magifin, or its amounts are */
-  isAdded?: boolean
+  /** What the paper is about, small and grey */
+  theme: string
+  isDone?: boolean
   children?: ReactNode
 }
 
-const Row = ({ icon: Icon, name, text, isAdded = false, children }: RowProps) => (
-  <div className="flex flex-wrap items-center gap-4 rounded-xl border border-border bg-card p-5 shadow-sm">
-    <div
-      className={cn(
-        "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg",
-        isAdded ? "bg-accent/15 text-primary" : "bg-muted text-muted-foreground",
-      )}
-    >
-      <Icon className="h-5 w-5" />
+const Row = ({ name, text, theme, isDone = false, children }: RowProps) => (
+  <li className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-border bg-card px-5 py-4 shadow-sm">
+    <IconCircle icon={isDone ? Check : FileText} tone={isDone ? "done" : "todo"} />
+    <div className="min-w-0 flex-1 basis-52">
+      <p className="font-medium break-words text-card-foreground">{name}</p>
+      <p className="text-sm text-muted-foreground">
+        {theme} · {text}
+      </p>
     </div>
-    <div className="min-w-0 flex-1 basis-48">
-      <p className="font-medium text-card-foreground">{name}</p>
-      <p className="text-sm text-muted-foreground">{text}</p>
-    </div>
-    {children}
-  </div>
+    <div className="flex flex-wrap items-center gap-2 max-sm:w-full">{children}</div>
+  </li>
 )
 
 export default function DocumentsPage() {
@@ -93,70 +73,75 @@ export default function DocumentsPage() {
   const unlockedYears = useUnlockedYears()
   const router = useRouter()
   const [isReaderOpen, setIsReaderOpen] = useState(false)
-  const documents = simulation ? getNeededDocuments(simulation.wizard_answers) : []
-  const proofs = simulation ? getProofs(simulation.wizard_answers) : []
 
   const answers = simulation && withDefaultAnswers(simulation.wizard_answers)
-  const importedYear = answers?.importedYear
-  const incompleteCount = answers ? getIncompleteItems(answers).length : 0
+  const documents = simulation ? getNeededDocuments(simulation.wizard_answers) : []
+  const proofs = simulation ? getProofs(simulation.wizard_answers) : []
+  const taxYear = simulation?.tax_year ?? getDefaultTaxYear()
+  const importUrl = simulation ? buildImportUrl(simulation.id, "documents") : "/import?from=documents"
 
-  const isEmpty = !loading && !failed && !simulation
+  // An amount based on the payslip of one month still asks for the certificate of the year
+  const isDone = ({ state }: NeededDocument) => state !== "missing" && state !== "estimated"
+  const toAdd = documents.filter((doc) => !isDone(doc))
+  const done = documents.filter(isDone)
+  const importedYear = answers?.importedYear
+  const toAddCount = toAdd.length + (importedYear ? 0 : 1)
+  const total = documents.length + 1
+
+  const taxReturnIds = answers?.keptDocuments.taxReturn ?? []
+  const taxReturns = getCopies(taxReturnIds, files) ?? []
+  const linkedIds = [...taxReturnIds, ...documents.flatMap((doc) => doc.fileIds)]
+  const others = files.documents?.filter(({ id }) => !linkedIds.includes(id)) ?? []
+  const isThisYear = (file: StoredDocument) => file.tax_year === null || file.tax_year === taxYear - 1
+  const otherYears = others.filter((file) => !isThisYear(file))
+  const othersHere = others.filter(isThisYear)
 
   const change = async (next: (answers: WizardAnswers) => WizardAnswers) => {
     if (simulation) update(await changeSimulation(simulation, next))
   }
 
-  const taxReturnIds = answers?.keptDocuments.taxReturn ?? []
-  const isTaxReturnHere = Boolean(importedYear) && !isWithoutFile(taxReturnIds, files)
-
-  const stateOf = (doc: NeededDocument) => stateWithFile(doc, files)
-  const row = (doc: NeededDocument) => (
-    <Row
-      key={doc.id}
-      icon={FileText}
-      name={
-        <PaperName ids={doc.fileIds} files={files}>
-          {doc.name}
-        </PaperName>
-      }
-      text={doc.category}
-      isAdded={["certificate", "return", "kept"].includes(stateOf(doc))}
+  const keepPaper = (doc: NeededDocument) =>
+    simulation && (
+      <KeepPaper
+        paper={doc}
+        files={files}
+        taxYear={simulation.tax_year}
+        simulationId={simulation.id}
+        onChange={change}
+        variant="outline"
+      />
+    )
+  const openStep = (doc: NeededDocument, label: string, variant: "default" | "outline" | "ghost") => (
+    <Button variant={variant} size="sm" asChild>
+      <Link href={buildResumeUrl(doc.stepId, simulation?.id)} aria-label={`${label} : ${doc.name}`}>
+        {label}
+      </Link>
+    </Button>
+  )
+  const openReader = (doc: NeededDocument, label: string, variant: "default" | "outline") => (
+    <Button
+      variant={variant}
+      size="sm"
+      className="min-w-24"
+      onClick={() => setIsReaderOpen(true)}
+      aria-label={`${label} : ${doc.name}`}
     >
-      <DocumentStatus state={stateOf(doc)} />
-      <div className="flex flex-wrap gap-2">
-        <OpenFiles ids={doc.fileIds} files={files} />
-        {doc.isReadable && (
-          <Button
-            variant={stateOf(doc) === "certificate" ? "outline" : "default"}
-            size="sm"
-            onClick={() => setIsReaderOpen(true)}
-            aria-label={`Ajouter la fiche : ${doc.name}`}
-          >
-            {stateOf(doc) === "certificate" ? "Ajouter une autre fiche" : "Ajouter la fiche"}
-          </Button>
-        )}
-        {simulation && (
-          <KeepPaper
-            paper={doc}
-            files={files}
-            taxYear={simulation.tax_year}
-            simulationId={simulation.id}
-            onChange={change}
-          />
-        )}
-        {doc.state === "missing" && (
-          <Button variant="outline" size="sm" asChild>
-            <Link href={buildResumeUrl(doc.stepId, simulation?.id)} aria-label={`Saisir le montant : ${doc.name}`}>
-              Saisir le montant
-            </Link>
-          </Button>
-        )}
-      </div>
+      {label}
+    </Button>
+  )
+  const fileRow = (file: StoredDocument) => (
+    <Row
+      key={file.id}
+      isDone
+      name={file.name}
+      theme={DOCUMENT_CATEGORIES.find(({ value }) => value === file.category)?.label ?? "Autres documents"}
+      text={file.tax_year ? `Revenus de ${file.tax_year}` : "Toutes les années"}
+    >
+      <FileActions copies={[file]} files={files} />
     </Row>
   )
-  const income = documents.filter((doc) => doc.group === "income")
-  const advantages = documents.filter((doc) => doc.group === "advantage")
 
+  const isComplete = toAddCount === 0
   return (
     <div>
       <UnsavedSimulationBanner />
@@ -169,8 +154,8 @@ export default function DocumentsPage() {
         title="Documents"
         description={
           simulation
-            ? `Ce qu'il vous faut pour « ${simulation.name} », ${formatDeclarationYear(simulation.tax_year - 1)}.`
-            : "Ce qu'il vous faut pour votre déclaration."
+            ? `Pour « ${simulation.name} », ${formatDeclarationYear(simulation.tax_year - 1)}.`
+            : "Tous les papiers de votre déclaration, au même endroit."
         }
       />
 
@@ -179,147 +164,161 @@ export default function DocumentsPage() {
           <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
         </div>
       )}
-      {failed && (
-        <p className="text-sm text-destructive">
+      {(failed || files.error) && (
+        <p role="alert" className="mb-6 text-sm text-destructive">
           Vos documents n&apos;ont pas pu être chargés. Rechargez la page pour réessayer.
         </p>
       )}
-      {isEmpty && (
-        <div className="mb-10 rounded-2xl border border-border bg-card p-8 text-center">
-          <p className="text-sm text-muted-foreground">
-            La liste dépend de vos réponses. Commencez une simulation pour la voir.
-          </p>
-          <Button className="mt-6" asChild>
-            <Link href="/wizard?new=true">Commencer une simulation</Link>
-          </Button>
-        </div>
-      )}
-
-      {simulation && (
-        <div className="mb-10 flex flex-col gap-10">
-          <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-primary/20 bg-primary/5 p-6">
-            <FileSearch className="h-8 w-8 shrink-0 text-primary" />
-            <div className="min-w-0 flex-1 basis-56">
-              <p className="font-semibold text-foreground">Ajoutez un document, Magifin le lit pour vous</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {readsPayslips(simulation.tax_year)
-                  ? "Votre déclaration MyMinfin, une fiche annuelle ou une fiche de paie."
-                  : "Votre déclaration MyMinfin ou une fiche annuelle."}{" "}
-                Vous vérifiez les montants, puis ils s&apos;ajoutent à votre simulation.
-              </p>
-            </div>
-            <Button onClick={() => setIsReaderOpen(true)}>Ajouter un document</Button>
-          </div>
-
-        </div>
-      )}
-
-      {(simulation || isEmpty) && (
-        <div className="mb-10 flex flex-col gap-10">
-          <Section title="Votre déclaration" text="Celle que vous recevez, et celle que Magifin prépare avec vous.">
-            <Row
-              icon={FileUp}
-              name={
-                <PaperName ids={taxReturnIds} files={files}>
-                  Le PDF de MyMinfin
-                </PaperName>
-              }
-              isAdded={isTaxReturnHere}
-              text={
-                importedYear
-                  ? isTaxReturnHere
-                    ? `Magifin a repris les montants de votre déclaration ${importedYear}.`
-                    : `Vos montants de ${importedYear} sont bien repris. Ajoutez le PDF pour pouvoir l'ouvrir ici.`
-                  : "Votre déclaration pré-remplie, à télécharger sur MyMinfin. Magifin en reprend les montants."
-              }
-            >
-              <DocumentStatus
-                state={isTaxReturnHere ? "return" : importedYear ? "read" : "absent"}
-                label={isTaxReturnHere ? "PDF ajouté" : importedYear ? "PDF à ajouter" : undefined}
-              />
-              <div className="flex flex-wrap gap-2">
-                <OpenFiles ids={taxReturnIds} files={files} />
-                <Button variant={isTaxReturnHere ? "outline" : "default"} size="sm" asChild>
-                  <Link href={simulation ? buildImportUrl(simulation.id, "documents") : "/import?from=documents"}>
-                    {isTaxReturnHere ? "Remplacer le PDF" : "Ajouter le PDF"}
-                  </Link>
-                </Button>
-              </div>
-            </Row>
-            {simulation && (
-              <Row
-                icon={ClipboardList}
-                name="Votre déclaration préparée par Magifin"
-                text="Chaque ligne à compléter dans MyMinfin, avec son code et son montant."
-              >
-                <DocumentStatus
-                  state={incompleteCount > 0 ? "missing" : "ready"}
-                  label={
-                    incompleteCount === 0
-                      ? "Prête à vérifier"
-                      : `${incompleteCount} ${incompleteCount === 1 ? "information manquante" : "informations manquantes"}`
-                  }
-                />
-                <Button variant="outline" size="sm" asChild>
-                  <Link href={buildFolderUrl(simulation.id, "remplir")}>Finaliser ma déclaration</Link>
-                </Button>
-              </Row>
-            )}
-          </Section>
-          <Section title="Vos revenus" text="Les fiches reçues de votre employeur, de votre caisse ou de votre société.">
-            {income.length > 0 ? (
-              income.map(row)
-            ) : (
-              <Nothing>Par exemple votre fiche de salaire 281.10 ou de pension 281.11.</Nothing>
-            )}
-          </Section>
-          <Section title="Vos avantages fiscaux" text="Les attestations des dépenses qui réduisent votre impôt.">
-            {advantages.length > 0 ? (
-              advantages.map(row)
-            ) : (
-              <Nothing>
-                {simulation && "Rien à prévoir selon vos réponses. "}
-                Par exemple une attestation de garde d&apos;enfants, d&apos;épargne pension, de titres-services ou de don.
-              </Nothing>
-            )}
-            {simulation && <AdvantageHints simulation={simulation} />}
-          </Section>
-          <Section
-            title="Vos preuves"
-            text="À ne pas envoyer avec la déclaration, mais à montrer si l'administration les demande."
-          >
-            {proofs.length > 0 ? (
-              proofs.map((proof) => <Row key={proof.id} icon={ShieldCheck} name={proof.name} text={proof.text} />)
-            ) : (
-              <Nothing>
-                {simulation && "Rien à prévoir selon vos réponses. "}
-                Par exemple les factures de vos frais réels, un contrat de prêt ou un jugement de pension alimentaire.
-              </Nothing>
-            )}
-          </Section>
-          <Section
-            title="Documents officiels"
-            text="Ce que vous recevez de l'administration fiscale. Gardez-en une copie dans « Mes fichiers »."
-          >
-            {OFFICIAL_DOCUMENTS.map(({ name, text }) => (
-              <Row key={name} icon={Landmark} name={name} text={text} />
-            ))}
-          </Section>
-          <Section title="Autres documents" text="Utiles pour préparer votre déclaration ou pour s'y retrouver plus tard.">
-            {OTHER_DOCUMENTS.map(({ name, text }) => (
-              <Row key={name} icon={Folder} name={name} text={text} />
-            ))}
-          </Section>
-        </div>
-      )}
 
       {!loading && (
-        <MyFiles
-          files={files}
-          unlockedYears={unlockedYears}
-          taxYear={simulation?.tax_year ?? getDefaultTaxYear()}
-          simulationId={simulation?.id}
-        />
+        <div className="flex flex-col gap-10">
+          {!failed && !simulation && (
+            <div className="rounded-2xl border border-border bg-card p-8 text-center">
+              <p className="text-sm text-muted-foreground">
+                La liste dépend de vos réponses. Commencez une simulation pour la voir.
+              </p>
+              <Button className="mt-6" asChild>
+                <Link href="/wizard?new=true">Commencer une simulation</Link>
+              </Button>
+            </div>
+          )}
+
+          {simulation && (
+            <>
+              <section className="flex flex-wrap items-center gap-x-8 gap-y-5 rounded-2xl border border-border bg-card p-6 shadow-sm">
+                <div className="min-w-0 flex-1 basis-72">
+                  <h2 className="font-[family-name:var(--font-heading)] text-xl font-bold text-foreground">
+                    {isComplete ? "Tous vos montants sont là" : `Encore ${toAddCount} document${toAddCount > 1 ? "s" : ""}`}
+                  </h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {isComplete
+                      ? "Il reste à vérifier votre déclaration."
+                      : "Aucun document n'est obligatoire. Vous pouvez aussi écrire les montants vous-même."}
+                  </p>
+                  <div className="mt-4 h-2 max-w-md overflow-hidden rounded-full bg-border" aria-hidden>
+                    <div
+                      className="h-full rounded-full bg-primary transition-[width]"
+                      style={{ width: `${((total - toAddCount) / total) * 100}%` }}
+                    />
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-3 max-sm:w-full max-sm:flex-col">
+                  <Button
+                    variant={isComplete ? "outline" : "default"}
+                    className={isComplete ? "order-last" : undefined}
+                    onClick={() => setIsReaderOpen(true)}
+                  >
+                    Ajouter un document
+                  </Button>
+                  <Button variant={isComplete ? "default" : "outline"} asChild>
+                    <Link href={buildFolderUrl(simulation.id, "remplir")}>Finaliser ma déclaration</Link>
+                  </Button>
+                </div>
+              </section>
+
+              {!isComplete && (
+                <Section title="À ajouter">
+                  {!importedYear && (
+                    <Row name="Votre déclaration MyMinfin" theme="Déclaration" text="Le PDF pré-rempli, à télécharger sur MyMinfin">
+                      <Button size="sm" className="min-w-24" asChild>
+                        <Link href={importUrl} aria-label="Ajouter : votre déclaration MyMinfin">
+                          Ajouter
+                        </Link>
+                      </Button>
+                    </Row>
+                  )}
+                  {toAdd.map((doc) => {
+                    const copies = getCopies(doc.fileIds, files) ?? []
+                    const isKept = !doc.isReadable && copies.length > 0
+                    return (
+                      <Row
+                        key={doc.id}
+                        name={doc.name}
+                        theme={doc.theme}
+                        text={
+                          doc.state === "estimated"
+                            ? "Estimé avec votre fiche de paie"
+                            : isKept
+                              ? "Document gardé, il manque le montant"
+                              : doc.source
+                        }
+                      >
+                        <FileActions copies={copies} files={files} />
+                        {doc.state === "missing" &&
+                          openStep(doc, "Écrire le montant", doc.isReadable ? "ghost" : "default")}
+                        {doc.isReadable ? openReader(doc, "Ajouter", "default") : keepPaper(doc)}
+                      </Row>
+                    )
+                  })}
+                </Section>
+              )}
+            </>
+          )}
+
+          {(importedYear || done.length > 0 || othersHere.length > 0) && (
+            <Section title="Déjà là">
+              {importedYear && (
+                <Row
+                  isDone
+                  name="Votre déclaration MyMinfin"
+                  theme="Déclaration"
+                  text={taxReturns.length > 0 ? "Montants repris" : "Montants repris, le PDF n'est pas gardé"}
+                >
+                  <Button variant="outline" size="sm" asChild>
+                    <Link href={importUrl}>{taxReturns.length > 0 ? "Remplacer le PDF" : "Ajouter le PDF"}</Link>
+                  </Button>
+                  <FileActions copies={taxReturns} files={files} />
+                </Row>
+              )}
+              {done.map((doc) => {
+                const state = stateWithFile(doc, files)
+                return (
+                  <Row key={doc.id} isDone name={doc.name} theme={doc.theme} text={DONE_TEXTS[state]}>
+                    {state === "typed" && openStep(doc, "Modifier", "ghost")}
+                    {doc.isReadable
+                      ? openReader(doc, state === "certificate" ? "Ajouter une autre fiche" : "Ajouter la fiche", "outline")
+                      : keepPaper(doc)}
+                    <FileActions copies={getCopies(doc.fileIds, files) ?? []} files={files} />
+                  </Row>
+                )
+              })}
+              {othersHere.map(fileRow)}
+            </Section>
+          )}
+
+          <section className="divide-y divide-border border-y border-border">
+            {proofs.length > 0 && (
+              <Fold title="À garder chez vous">
+                <p className="text-sm text-muted-foreground">
+                  Ne les envoyez pas. Montrez-les seulement si l&apos;administration les demande, jusqu&apos;à 7 ans après.
+                </p>
+                <ul className="mt-3 mb-5 space-y-3">
+                  {proofs.map(({ id, name, text }) => (
+                    <li key={id} className="text-sm">
+                      <span className="font-medium text-foreground">{name}</span>
+                      <span className="block text-muted-foreground">{text}</span>
+                    </li>
+                  ))}
+                </ul>
+              </Fold>
+            )}
+            {otherYears.length > 0 && (
+              <Fold title={`Fichiers d'autres années (${otherYears.length})`}>
+                <ul className="mb-5 flex flex-col gap-3">{otherYears.map(fileRow)}</ul>
+              </Fold>
+            )}
+            <Fold title="Ranger un autre papier">
+              <p className="mb-4 text-sm text-muted-foreground">
+                Avertissement-extrait de rôle, courrier du fisc, contrat. Magifin le garde sans le lire.
+              </p>
+              <div className="mb-5">
+                <AddOtherFile files={files} unlockedYears={unlockedYears} taxYear={taxYear} />
+              </div>
+            </Fold>
+          </section>
+
+          <FileSpace files={files} unlockedYears={unlockedYears} taxYear={taxYear} simulationId={simulation?.id} />
+        </div>
       )}
 
       {simulation && answers && isReaderOpen && (
@@ -327,7 +326,7 @@ export default function DocumentsPage() {
           answers={answers}
           taxYear={simulation.tax_year}
           simulationId={simulation.id}
-          importUrl={buildImportUrl(simulation.id, "documents")}
+          importUrl={importUrl}
           onClose={() => setIsReaderOpen(false)}
           onApply={change}
           onOpenStep={(stepId) => router.push(buildResumeUrl(stepId, simulation.id))}

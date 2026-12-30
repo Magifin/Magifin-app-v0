@@ -20,6 +20,8 @@ interface KeepPaperProps {
   simulationId: string
   /** Saves the link between the declaration and the file */
   onChange: ChangeAnswers
+  /** Outlined when something else comes first */
+  variant?: "default" | "outline"
 }
 
 function KeepPaperDialog({
@@ -86,12 +88,12 @@ function KeepPaperDialog({
 
 /** Adds the file of a paper that Magifin can't read. Nothing when the file is already here. */
 export function KeepPaper(props: KeepPaperProps) {
-  const { paper, files } = props
+  const { paper, files, variant } = props
   const [isOpen, setIsOpen] = useState(false)
   if (paper.isReadable || !isWithoutFile(paper.fileIds, files)) return null
   return (
     <>
-      <Button size="sm" className="min-w-24" onClick={() => setIsOpen(true)} aria-label={`Ajouter : ${paper.name}`}>
+      <Button size="sm" variant={variant} className="min-w-24" onClick={() => setIsOpen(true)} aria-label={`Ajouter : ${paper.name}`}>
         Ajouter
       </Button>
       {isOpen && <KeepPaperDialog {...props} onClose={() => setIsOpen(false)} />}
