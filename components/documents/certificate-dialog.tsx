@@ -457,7 +457,7 @@ export function CertificateDialog({
                   <p className="flex items-start gap-2 text-sm text-foreground">
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden />
                     <span>
-                      <span className="font-semibold text-amber-800">Cette fiche est déjà dans votre simulation.</span>{" "}
+                      <span className="font-semibold text-amber-800">Ces montants sont déjà dans votre simulation.</span>{" "}
                       Nous avons choisi «&nbsp;Le remplacer&nbsp;» pour ne pas compter le montant deux fois.
                     </span>
                   </p>
