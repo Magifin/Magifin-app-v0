@@ -27,7 +27,16 @@ import { OTHER_LOAN_INTEREST_UNTIL } from "@/lib/wizard/person-fields"
 import { peopleOf } from "@/lib/wizard/people"
 
 /** One question of the questionnaire, connected to the answers. The ones with cards to choose from: see TopicPage. */
-export function Question({ stepId, ticked }: { stepId: string; ticked: TickedKinds }) {
+export function Question({
+  stepId,
+  ticked,
+  onNoSalary,
+}: {
+  stepId: string
+  ticked: TickedKinds
+  /** See StepRevenu */
+  onNoSalary: (() => void) | null
+}) {
   const { state, setAnswer } = useWizard()
   const { answers, completedStepIds, editingSimulationId } = state
   const people = peopleOf(answers, setAnswer)
@@ -107,6 +116,7 @@ export function Question({ stepId, ticked }: { stepId: string; ticked: TickedKin
           isCouple={isCouple(answers)}
           alsoSelfEmployed={answers.alsoSelfEmployed}
           onAlsoSelfEmployedChange={(v) => setAnswer("alsoSelfEmployed", v)}
+          onNoSalary={onNoSalary}
         />
       )
     case "activity":

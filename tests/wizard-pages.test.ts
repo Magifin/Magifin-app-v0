@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { mapWizardAnswers } from "@/lib/fiscal/belgium/household/from-wizard"
 import { WIZARD_STEPS, getAvailableSteps, withDefaultAnswers, type WizardAnswers } from "@/lib/wizard/answers"
+import { isSalaryMissing, isStepAnswered } from "@/lib/wizard/open-questions"
 import {
   FIRST_RESULT,
   countBeforeResult,
@@ -88,6 +89,19 @@ describe("the pages of the questionnaire", () => {
     expect(getNextStepId("revenu", wizard({ annualGrossIncome: 0, noIncome: true }), true)).toBe(FIRST_RESULT)
     expect(getNextStepId("revenu", wizard(), false)).toBe("otherIncome")
     expect(getPreviousStepId("otherIncome", wizard(), false)).toBe("revenu")
+  })
+
+  it("do not pass an empty salary page, unless another income explains it", () => {
+    const empty = { annualGrossIncome: 0 }
+    expect(isSalaryMissing(wizard(empty))).toBe(true)
+    expect(isStepAnswered("revenu", wizard(empty))).toBe(false)
+    expect(isSalaryMissing(wizard())).toBe(false)
+    expect(isSalaryMissing(wizard({ ...empty, incomeBracket: "20000-35000" }))).toBe(false)
+    expect(isSalaryMissing(wizard({ ...empty, noIncome: true }))).toBe(false)
+    expect(isSalaryMissing(wizard({ ...empty, you: { unemployment: 9_000 } }))).toBe(false)
+    // Work as self-employed is not the salary that was announced
+    const both = { ...empty, status: "Independant" as const, alsoSalary: "Oui" as const, you: { businessProfit: 30_000 } }
+    expect(isSalaryMissing(wizard(both))).toBe(true)
   })
 
   it("open a question of an older draft on the page it moved to", () => {

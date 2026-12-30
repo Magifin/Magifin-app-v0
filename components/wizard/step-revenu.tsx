@@ -2,11 +2,13 @@
 
 import { useState, type ReactNode } from "react"
 import { ChevronDown } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { NoIncome, type NoIncomeProps } from "@/components/wizard/no-income"
 import { PersonAmount, type PeopleProps } from "@/components/wizard/person-amounts"
 import { PersonChoice } from "@/components/wizard/person-choice"
 import { StepHeading } from "@/components/wizard/step-heading"
+import { StillToAnswer } from "@/components/wizard/still-to-answer"
 import { formatMoney } from "@/lib/formatMoney"
 import { cn } from "@/lib/utils"
 import type { IncomeBracket } from "@/lib/wizard-store"
@@ -29,6 +31,8 @@ interface StepRevenuProps {
   isCouple: boolean
   alsoSelfEmployed: boolean
   onAlsoSelfEmployedChange: (value: boolean) => void
+  /** "Suivant" stopped here, because nothing is filled in. The way on for someone with another income only. */
+  onNoSalary: (() => void) | null
 }
 
 const BRACKETS: { value: NonNullable<IncomeBracket>; label: string }[] = [
@@ -62,6 +66,7 @@ export function StepRevenu({
   isCouple,
   alsoSelfEmployed,
   onAlsoSelfEmployedChange,
+  onNoSalary,
 }: StepRevenuProps) {
   const isPensioner = mainTopic === "pension"
   const isOnBenefits = mainTopic === "allowances"
@@ -109,6 +114,16 @@ export function StepRevenu({
         {(isOnBenefits ? BENEFIT_FIELDS : isPensioner ? SALARY_FIELDS : salaryFields).map((field) => (
           <div key={field.id}>
             <PersonAmount field={field} {...people} />
+            {field.id === "salary" && onNoSalary && (
+              <>
+                <StillToAnswer>
+                  Indiquez votre salaire{noIncome && !isSelfEmployed && ", ou cochez «\u00A0Aucun revenu\u00A0» plus bas"}.
+                </StillToAnswer>
+                <Button variant="outline" size="sm" className="mt-3 h-auto min-h-10 whitespace-normal text-left" onClick={onNoSalary}>
+                  Je n&apos;ai pas eu de salaire, mais un autre revenu
+                </Button>
+              </>
+            )}
             {field.id === "taxWithheld" && (
               <div role="status">
                 {toCheck.map(({ name, details }) => (

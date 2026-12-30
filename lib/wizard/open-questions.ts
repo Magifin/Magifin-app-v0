@@ -33,6 +33,12 @@ export function getMissingActivityIncome(answers: WizardAnswers, ticked: string[
   return kinds.map(({ fields }) => fields[0].id).filter((id) => !isFilled(id))
 }
 
+/** Nothing on the page about the salary, and no pension, benefit or other income that explains it */
+export const isSalaryMissing = (answers: WizardAnswers) =>
+  getMainTopic(answers) === null &&
+  !answers.noIncome &&
+  !hasIncome({ ...answers, status: "Salarie", alsoSelfEmployed: false })
+
 /** Whether a question has an answer. An optional one always has. */
 export function isStepAnswered(stepId: string, answers: WizardAnswers): boolean {
   switch (stepId) {
@@ -46,8 +52,8 @@ export function isStepAnswered(stepId: string, answers: WizardAnswers): boolean 
       return answers.status !== null
     case "situation":
       return answers.householdSituation !== null
-    case "revenu": // Another income can still follow. Someone with a pension or a benefit was already asked for it.
-      return getMainTopic(answers) === null || hasIncome(answers) || answers.noIncome || answers.alsoSelfEmployed
+    case "revenu": // For someone self-employed, the main income is on the page about the activity
+      return answers.status === "Independant" || hasIncome(answers) || answers.noIncome || answers.alsoSelfEmployed
     case "activity":
       return (
         (answers.noIncome || getMissingActivityIncome(answers)?.length === 0) &&

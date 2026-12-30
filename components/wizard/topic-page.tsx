@@ -4,7 +4,6 @@ import { useState, type ReactNode } from "react"
 import {
   Baby,
   Calculator,
-  CircleAlert,
   CircleX,
   Coffee,
   Globe,
@@ -33,6 +32,7 @@ import { NoIncome } from "@/components/wizard/no-income"
 import { OptionalAmounts } from "@/components/wizard/optional-amounts"
 import { PersonAmount, type PeopleProps } from "@/components/wizard/person-amounts"
 import { PageTitle, StepHeading } from "@/components/wizard/step-heading"
+import { StillToAnswer } from "@/components/wizard/still-to-answer"
 import { TopicCard } from "@/components/wizard/topic-card"
 import { YesNoChoice } from "@/components/wizard/yes-no-choice"
 import { WorkExpenses } from "@/components/work-expenses/work-expenses"
@@ -84,16 +84,6 @@ interface Card {
   /** Chosen, but nothing is filled in yet */
   isEmpty?: boolean
   content: ReactNode
-}
-
-/** One line that says why "Suivant" stopped */
-function StillToAnswer({ children }: { children: ReactNode }) {
-  return (
-    <p role="status" className="mt-3 flex items-start gap-2 text-sm text-amber-800">
-      <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden />
-      <span>{children}</span>
-    </p>
-  )
 }
 
 /** Where a link to a question arrives: one card for each question */
@@ -383,7 +373,10 @@ export function TopicPage({ pageId, openTopic, isChecked = false }: TopicPagePro
     setAnswer("hasDividends", "Non")
   }
   const isNothingChosen = asksFirst && hasOther === "Oui" && !hasChosen
-  const isIncomeMissing = asksFirst && hasOther === "Non" && !hasIncome(answers)
+  const isIncomeMissing =
+    pageId === "otherIncome" &&
+    !hasIncome(answers) &&
+    (asksFirst ? hasOther === "Non" : isChecked || answers.noIncome)
   const year = answers.taxYear ? ` en ${answers.taxYear - 1}` : ""
 
   return (
@@ -452,7 +445,7 @@ export function TopicPage({ pageId, openTopic, isChecked = false }: TopicPagePro
           >
             <MissingAmounts answers={answers} isShown={isChecked || resultOpened || completedStepIds.includes(stepId)}>
               {content}
-              {asksFirst && isChecked && isEmpty && (
+              {(asksFirst || id === mainTopic) && isChecked && isEmpty && !answers.noIncome && (
                 <StillToAnswer>Indiquez un montant, ou cliquez sur la carte pour la fermer.</StillToAnswer>
               )}
             </MissingAmounts>
@@ -472,8 +465,11 @@ export function TopicPage({ pageId, openTopic, isChecked = false }: TopicPagePro
       {isIncomeMissing && (
         <div className="mt-8 space-y-3" data-open-question={!answers.noIncome || undefined}>
           <p className="text-sm text-foreground">
-            Vous n&apos;avez pas encore indiqué de revenu. Répondez «&nbsp;Oui&nbsp;» ci-dessus, ajoutez un montant à une page précédente, ou
-            cochez cette case pour continuer :
+            Vous n&apos;avez pas encore indiqué de revenu.{" "}
+            {asksFirst
+              ? "Répondez «\u00A0Oui\u00A0» ci-dessus, ajoutez un montant à une page précédente,"
+              : "Ajoutez un montant ci-dessus,"}{" "}
+            ou cochez cette case pour continuer&nbsp;:
           </p>
           <NoIncome
             value={answers.noIncome}
