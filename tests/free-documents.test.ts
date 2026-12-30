@@ -3,8 +3,8 @@ import { POST } from "@/app/api/certificate/route"
 import { maxDocuments } from "@/lib/documents"
 
 describe("what a free account can do with documents", () => {
-  it("keeps 3 files, and more once a declaration is unlocked", () => {
-    expect(maxDocuments([])).toBe(3)
+  it("keeps 10 files, and more once a declaration is unlocked", () => {
+    expect(maxDocuments([])).toBe(10)
     expect(maxDocuments([2026])).toBe(100)
   })
 

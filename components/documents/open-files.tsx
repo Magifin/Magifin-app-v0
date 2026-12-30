@@ -12,7 +12,7 @@ const fileLink = ({ id, name }: StoredDocument) => ({
 })
 
 /** The kept copies of one paper, without the ones that were deleted. Null until they are loaded. */
-const getCopies = (ids: string[], { documents }: UserDocuments) =>
+export const getCopies = (ids: string[], { documents }: UserDocuments) =>
   documents && documents.filter((document) => ids.includes(document.id))
 
 interface CopiesProps {

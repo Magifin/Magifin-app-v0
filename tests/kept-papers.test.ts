@@ -25,3 +25,15 @@ describe("papers that Magifin keeps without reading them", () => {
     }
   })
 })
+
+describe("the papers on the page Documents", () => {
+  it("say what they are about and where to find them", () => {
+    const papers = getNeededDocuments(
+      withDefaultAnswers({ status: "Salarie", pensionSaving: "Oui", pensionSavingAmount: 990 }),
+    )
+    expect(papers).toMatchObject([
+      { id: "salary", theme: "Revenus", source: "De votre employeur", state: "missing" },
+      { id: "pensionSavings", theme: "Épargne", state: "typed" },
+    ])
+  })
+})

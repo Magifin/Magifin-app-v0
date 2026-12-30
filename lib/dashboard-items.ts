@@ -13,6 +13,10 @@ export type DocumentState = "missing" | "typed" | "estimated" | "certificate" | 
 export interface NeededDocument {
   id: string
   name: string
+  /** What the paper is about, in one word */
+  theme: PaperTheme
+  /** Where someone finds it */
+  source: string
   category: string
   /** Income to declare, or an expense that lowers the tax */
   group: "income" | "advantage"
@@ -26,6 +30,31 @@ export interface NeededDocument {
   stepId: string
 }
 
+type PaperTheme = "Revenus" | "Activité" | "Enfants" | "Logement" | "Épargne" | "Dépenses"
+
+const PAPERS = {
+  salary: ["Revenus", "De votre employeur"],
+  pension: ["Revenus", "De votre caisse de pension"],
+  unemployment: ["Revenus", "De votre syndicat ou de la CAPAC"],
+  sickness: ["Revenus", "De votre mutuelle"],
+  otherReplacement: ["Revenus", "De l'organisme qui vous a payé"],
+  director: ["Revenus", "De votre société"],
+  accounts: ["Activité", "De votre comptable, ou vos propres comptes"],
+  contributions: ["Activité", "Pour les cotisations payées dans l'année"],
+  advancePayments: ["Activité", "Du SPF Finances"],
+  childcare: ["Enfants", "De la crèche, de l'école ou du lieu de garde"],
+  vouchers: ["Dépenses", "De l'émetteur de vos titres-services"],
+  pensionSavings: ["Épargne", "De votre banque ou de votre assureur"],
+  mortgage: ["Logement", "De votre banque"],
+  loanInsurance: ["Logement", "De votre assureur"],
+  dividends: ["Revenus", "Avec l'impôt déjà retenu"],
+  gains: ["Revenus", "De votre banque ou de votre courtier"],
+  longTermSavings: ["Épargne", "De votre assureur"],
+  aleCheques: ["Dépenses", "De l'émetteur de vos chèques"],
+  donations: ["Dépenses", "De chaque association"],
+  roof: ["Logement", "Avec la preuve de paiement"],
+} satisfies Record<string, [PaperTheme, string]>
+
 /** The certificates this person needs, from their own answers */
 export function getNeededDocuments(saved: WizardAnswers): NeededDocument[] {
   const answers = withDefaultAnswers(saved)
@@ -36,7 +65,7 @@ export function getNeededDocuments(saved: WizardAnswers): NeededDocument[] {
   // Someone who is only paid by their own company has no accounts of their own
   const hasAccounts = active && (has("businessProfit", "professionIncome") || !has("directorPay", "helperPaid"))
 
-  const documents: (Omit<NeededDocument, "state" | "fileIds"> | false)[] = [
+  const documents: ((Omit<NeededDocument, "state" | "fileIds" | "theme" | "source"> & { id: keyof typeof PAPERS }) | false)[] = [
     (answers.status === "Salarie" || ((answers.alsoSalary === "Oui" || answers.status === "Allocation") && has("salary"))) && {
       id: "salary",
       group: "income",
@@ -222,6 +251,8 @@ export function getNeededDocuments(saved: WizardAnswers): NeededDocument[] {
   const files: Record<string, string[] | undefined> = answers.keptDocuments
   return needed.map((document) => ({
     ...document,
+    theme: PAPERS[document.id][0],
+    source: PAPERS[document.id][1],
     state: stateOf(document),
     fileIds: files[certificateId(document.id)] ?? [],
   }))

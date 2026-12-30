@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, type FormEvent } from "react"
-import { FileText, ImageIcon, Loader2, Plus, Trash2 } from "lucide-react"
+import { ExternalLink, Loader2, Plus } from "lucide-react"
 import { UnlockCard } from "@/components/results/unlock-card"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -10,8 +10,6 @@ import { Label } from "@/components/ui/label"
 import {
   ACCEPTED_FILES,
   DOCUMENT_CATEGORIES,
-  formatFileSize,
-  FREE_DOCUMENTS,
   getFileProblem,
   maxDocuments,
   type DocumentCategory,
@@ -175,119 +173,88 @@ function DeleteDialog({ document, onDelete, onClose }: DeleteDialogProps) {
   )
 }
 
-interface MyFilesProps {
+interface FileActionsProps {
+  /** The kept copies of one paper */
+  copies: StoredDocument[]
+  files: UserDocuments
+}
+
+/** Opens or deletes each kept copy. Several copies each show their own name. */
+export function FileActions({ copies, files }: FileActionsProps) {
+  const [toDelete, setToDelete] = useState<StoredDocument | null>(null)
+  return (
+    <>
+      {copies.map((copy) => (
+        <div key={copy.id} className={copies.length > 1 ? "flex w-full items-center gap-2" : "flex items-center gap-2"}>
+          {copies.length > 1 && <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{copy.name}</span>}
+          <Button variant="ghost" size="sm" onClick={() => setToDelete(copy)} aria-label={`Supprimer ${copy.name}`}>
+            Supprimer
+          </Button>
+          <Button variant="outline" size="sm" className="min-w-24" asChild>
+            <a
+              href={`/api/documents/${copy.id}/file`}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={copy.name}
+              aria-label={`Ouvrir ${copy.name}`}
+            >
+              <ExternalLink className="h-4 w-4" />
+              Ouvrir
+            </a>
+          </Button>
+        </div>
+      ))}
+      {toDelete && <DeleteDialog document={toDelete} onDelete={files.remove} onClose={() => setToDelete(null)} />}
+    </>
+  )
+}
+
+interface FileSpaceProps {
   files: UserDocuments
   /** Null until they are known */
   unlockedYears: number[] | null
-  /** The declaration someone is working on */
-  taxYear: number
-  simulationId?: string
 }
 
-/** The files kept in Magifin, by category: add, open and delete */
-export function MyFiles({ files, unlockedYears, taxYear, simulationId }: MyFilesProps) {
-  const [isAdding, setIsAdding] = useState(false)
-  const [toDelete, setToDelete] = useState<StoredDocument | null>(null)
-  const { documents, error } = files
-  const count = documents?.length ?? 0
+const getSpace = ({ files, unlockedYears }: FileSpaceProps) => {
+  const count = files.documents?.length ?? 0
   const max = maxDocuments(unlockedYears ?? [])
-  const isFree = unlockedYears?.length === 0
-  const isFull = unlockedYears !== null && count >= max
+  return { count, max, isFree: unlockedYears?.length === 0, isFull: unlockedYears !== null && count >= max }
+}
 
+/** Keeps a file that belongs to no paper of the declaration, such as a letter */
+export function AddOtherFile({ taxYear, ...space }: FileSpaceProps & { taxYear: number }) {
+  const [isAdding, setIsAdding] = useState(false)
+  const { isFull } = getSpace(space)
   return (
-    <section>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0 flex-1 basis-56">
-          <h2 className="font-[family-name:var(--font-heading)] text-lg font-bold text-foreground">Mes fichiers</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Gardez vos fiches et vos preuves ici. L&apos;administration peut les demander pendant 7 ans.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          {isFree && documents && (
-            <p className="text-sm text-muted-foreground">
-              {Math.min(count, FREE_DOCUMENTS)} fichier{count > 1 ? "s" : ""} gratuit{count > 1 ? "s" : ""} sur{" "}
-              {FREE_DOCUMENTS}
-            </p>
-          )}
-          {/* The offer below takes its place */}
-          {!(isFree && isFull) && (
-            <Button onClick={() => setIsAdding(true)} disabled={!documents || isFull}>
-              <Plus className="mr-2 h-4 w-4" />
-              Ajouter un fichier
-            </Button>
-          )}
-        </div>
-      </div>
+    <>
+      <Button variant="outline" onClick={() => setIsAdding(true)} disabled={!space.files.documents || isFull}>
+        <Plus className="h-4 w-4" />
+        Ajouter un fichier
+      </Button>
+      {isFull && <p className="mt-2 text-sm text-foreground">Votre espace est plein. Supprimez un fichier pour en ajouter un autre.</p>}
+      {isAdding && <AddDialog incomeYear={taxYear - 1} onAdd={space.files.add} onClose={() => setIsAdding(false)} />}
+    </>
+  )
+}
 
-      <div className="mt-4">
-        {error && <Failure message={error} />}
-        {!documents && !error && <Loader2 className="h-5 w-5 animate-spin text-primary" aria-label="Chargement" />}
-        {isFull && !isFree && (
-          <p className="mb-4 text-sm text-foreground">
-            Vous avez atteint {max} documents. Supprimez-en un pour en ajouter un autre.
-          </p>
-        )}
-        {documents?.length === 0 && (
-          <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-            Aucun fichier pour le moment.
-          </p>
-        )}
-        {DOCUMENT_CATEGORIES.map(({ value, label }) => {
-          const inCategory = documents?.filter((document) => document.category === value) ?? []
-          if (!inCategory.length) return null
-          return (
-            <div key={value} className="mb-5">
-              <h3 className="text-sm font-medium text-muted-foreground">{label}</h3>
-              <ul className="mt-2 divide-y divide-border rounded-xl border border-border bg-card">
-                {inCategory.map((document) => {
-                  const Icon = document.mime_type === "application/pdf" ? FileText : ImageIcon
-                  return (
-                    <li key={document.id} className="flex items-center gap-3 px-4 py-3">
-                      <Icon className="h-5 w-5 shrink-0 text-muted-foreground" />
-                      <div className="min-w-0 flex-1">
-                        <a
-                          href={`/api/documents/${document.id}/file`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="block truncate text-sm font-medium text-card-foreground underline-offset-4 hover:underline"
-                        >
-                          {document.name}
-                        </a>
-                        <p className="text-xs text-muted-foreground">
-                          {document.tax_year ? `Revenus ${document.tax_year}` : "Toutes les années"} ·{" "}
-                          {formatFileSize(document.size)}
-                        </p>
-                      </div>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => setToDelete(document)}
-                        aria-label={`Supprimer ${document.name}`}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </li>
-                  )
-                })}
-              </ul>
-            </div>
-          )
-        })}
-      </div>
-
-      {isFull && isFree && (
-        <UnlockCard
-          title="Gardez tous vos documents au même endroit"
-          text={`Vos ${FREE_DOCUMENTS} fichiers gratuits restent ici. Avec votre déclaration ${taxYear} débloquée, vous en gardez jusqu'à ${maxDocuments([taxYear])}.`}
-          taxYear={taxYear}
-          simulationId={simulationId}
-          tab="documents"
-        />
-      )}
-
-      {isAdding && <AddDialog incomeYear={taxYear - 1} onAdd={files.add} onClose={() => setIsAdding(false)} />}
-      {toDelete && <DeleteDialog document={toDelete} onDelete={files.remove} onClose={() => setToDelete(null)} />}
-    </section>
+/** How many files a free account has left, and the offer once it is full */
+export function FileSpace({ taxYear, simulationId, ...space }: FileSpaceProps & { taxYear: number; simulationId?: string }) {
+  const { count, max, isFree, isFull } = getSpace(space)
+  if (!space.files.documents || !isFree) return null
+  if (isFull) {
+    return (
+      <UnlockCard
+        title="Gardez tous vos documents au même endroit"
+        text={`Vos ${max} fichiers gratuits restent ici. Avec votre déclaration ${taxYear} débloquée, vous en gardez jusqu'à ${maxDocuments([taxYear])}.`}
+        taxYear={taxYear}
+        simulationId={simulationId}
+        tab="documents"
+      />
+    )
+  }
+  return (
+    <p className="text-sm text-muted-foreground">
+      Compte gratuit : {count} fichier{count > 1 ? "s" : ""} sur {max}
+    </p>
   )
 }
