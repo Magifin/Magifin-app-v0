@@ -2,17 +2,19 @@
 
 import { useState, type ReactNode } from "react"
 import { ChevronDown } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { NoIncome, type NoIncomeProps } from "@/components/wizard/no-income"
 import { PersonAmount, type PeopleProps } from "@/components/wizard/person-amounts"
 import { PersonChoice } from "@/components/wizard/person-choice"
 import { StepHeading } from "@/components/wizard/step-heading"
+import { StillToAnswer } from "@/components/wizard/still-to-answer"
 import { formatMoney } from "@/lib/formatMoney"
 import { cn } from "@/lib/utils"
 import type { IncomeBracket } from "@/lib/wizard-store"
 import type { getMainTopic } from "@/lib/wizard/answers"
-import { isWithheldAboveSalary } from "@/lib/wizard/people"
-import { PUBLIC_SERVANT_FIELD, SALARY_FIELDS } from "@/lib/wizard/person-fields"
+import { hasBenefits, isWithheldAboveSalary } from "@/lib/wizard/people"
+import { PUBLIC_SERVANT_FIELD, SALARY_FIELDS, TOTAL_WITHHELD_FIELD } from "@/lib/wizard/person-fields"
 
 interface StepRevenuProps {
   /** A way to fill in the amounts from a document */
@@ -29,6 +31,8 @@ interface StepRevenuProps {
   isCouple: boolean
   alsoSelfEmployed: boolean
   onAlsoSelfEmployedChange: (value: boolean) => void
+  /** "Suivant" stopped here, because nothing is filled in. The way on for someone with another income only. */
+  onNoSalary: (() => void) | null
 }
 
 const BRACKETS: { value: NonNullable<IncomeBracket>; label: string }[] = [
@@ -62,6 +66,7 @@ export function StepRevenu({
   isCouple,
   alsoSelfEmployed,
   onAlsoSelfEmployedChange,
+  onNoSalary,
 }: StepRevenuProps) {
   const isPensioner = mainTopic === "pension"
   const isOnBenefits = mainTopic === "allowances"
@@ -70,6 +75,11 @@ export function StepRevenu({
     { name: "Vous", details: people.you },
     { name: "Partenaire", details: people.partner },
   ].filter(({ details }) => !isOnBenefits && details && isWithheldAboveSalary(details))
+  // Once a benefit is filled in on the page with other incomes, this is the tax withheld on everything
+  const isTotal = hasBenefits(people.you) || (people.partner !== null && hasBenefits(people.partner))
+  const salaryFields = isTotal
+    ? SALARY_FIELDS.map((field) => (field.id === "taxWithheld" ? TOTAL_WITHHELD_FIELD : field))
+    : SALARY_FIELDS
   const [showBrackets, setShowBrackets] = useState(incomeBracket !== null && !hasSalary)
 
   return (
@@ -101,9 +111,19 @@ export function StepRevenu({
       />
 
       <div className="mt-8 space-y-7">
-        {(isOnBenefits ? BENEFIT_FIELDS : SALARY_FIELDS).map((field) => (
+        {(isOnBenefits ? BENEFIT_FIELDS : isPensioner ? SALARY_FIELDS : salaryFields).map((field) => (
           <div key={field.id}>
             <PersonAmount field={field} {...people} />
+            {field.id === "salary" && onNoSalary && (
+              <>
+                <StillToAnswer>
+                  Indiquez votre salaire{noIncome && !isSelfEmployed && ", ou cochez «\u00A0Aucun revenu\u00A0» plus bas"}.
+                </StillToAnswer>
+                <Button variant="outline" size="sm" className="mt-3 h-auto min-h-10 whitespace-normal text-left" onClick={onNoSalary}>
+                  Je n&apos;ai pas eu de salaire, mais un autre revenu
+                </Button>
+              </>
+            )}
             {field.id === "taxWithheld" && (
               <div role="status">
                 {toCheck.map(({ name, details }) => (

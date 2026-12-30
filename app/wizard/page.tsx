@@ -27,11 +27,11 @@ import { TopicPage } from "@/components/wizard/topic-page"
 import { useEstimate } from "@/components/wizard/use-estimate"
 import { useWizard, wizardStore, type WizardAnswers } from "@/lib/wizard-store"
 import { useAuth } from "@/lib/auth-context"
-import { mapWizardAnswers } from "@/lib/fiscal/belgium/household/from-wizard"
+import { hasIncome, mapWizardAnswers } from "@/lib/fiscal/belgium/household/from-wizard"
 import { getAvailableTaxYears } from "@/lib/fiscal/tax-year"
 import { buildFolderUrl, buildImportUrl, readFolderTab } from "@/lib/resume-url"
-import { getUncoveredCases, isCouple, needsChildcareUnderThree } from "@/lib/wizard/answers"
-import { getMissingActivityIncome, isFilledIn, isOptional, isStepAnswered } from "@/lib/wizard/open-questions"
+import { getMainTopic, getUncoveredCases, isCouple, needsChildcareUnderThree } from "@/lib/wizard/answers"
+import { getMissingActivityIncome, isFilledIn, isOptional, isSalaryMissing, isStepAnswered } from "@/lib/wizard/open-questions"
 import { firstPerson } from "@/lib/wizard/people"
 import { needsDirectorStatus, type PersonFieldId } from "@/lib/wizard/person-fields"
 import {
@@ -210,6 +210,12 @@ function WizardContent() {
   /** Easy to overlook, and it changes the amount: going on leads to this question first */
   const isOverlooked =
     page.stepIds.includes("childcare") && needsChildcareUnderThree(answers) && answers.childcareUnderThree === null
+  /** Benefits next to a salary are easy to forget, so this page is never passed without an answer */
+  const isOnIncomePage = page.id === "otherIncome"
+  const asksOtherIncome = isOnIncomePage && getMainTopic(answers) === null
+  /** A pension or a benefit as the main income, but without an amount */
+  const isMainIncomeMissing = isOnIncomePage && !asksOtherIncome && !hasIncome(answers) && !answers.noIncome
+  const needsSalary = page.id === "salary" && isSalaryMissing(answers)
   const [checkedPageId, setCheckedPageId] = useState<string | null>(null)
   /** The activities ticked on this page, also the ones without an amount yet */
   const [tickedKinds, setTickedKinds] = useState<string[]>([])
@@ -230,6 +236,28 @@ function WizardContent() {
         : document.querySelector<HTMLElement>(`[data-field="${missing}"]`)
       question?.scrollIntoView({ block: section ? "start" : "center", behavior: "smooth" })
       question?.querySelector<HTMLElement>("input, button[aria-pressed]")?.focus({ preventScroll: true })
+      return true
+    }
+    if (needsSalary) {
+      setCheckedPageId(page.id)
+      const field = document.querySelector<HTMLElement>("#question-revenu input[inputmode]")
+      field?.scrollIntoView({ block: "center", behavior: "smooth" })
+      field?.focus({ preventScroll: true })
+      return true
+    }
+    if (isMainIncomeMissing) {
+      setCheckedPageId(page.id)
+      const field = document.querySelector<HTMLElement>("#question-otherIncome section input, #question-otherIncome section [role=checkbox]")
+      field?.scrollIntoView({ block: "center", behavior: "smooth" })
+      field?.focus({ preventScroll: true })
+      return true
+    }
+    // The page with other incomes marks what is still open: the first question, a choice or an amount
+    const openQuestion = asksOtherIncome ? document.querySelector<HTMLElement>("[data-open-question]") : null
+    if (openQuestion) {
+      setCheckedPageId(page.id)
+      openQuestion.scrollIntoView({ block: "center", behavior: "smooth" })
+      openQuestion.querySelector<HTMLElement>("input, button")?.focus({ preventScroll: true })
       return true
     }
     if (!isOverlooked) return false
@@ -273,6 +301,7 @@ function WizardContent() {
 
   // A secondary question can wait: the result page offers it again
   const canPass =
+    !asksOtherIncome &&
     page.group === "secondary" &&
     (mapWizardAnswers(answers).status === "ready" || answers.importedSteps.length > 0 || earlierAnswers !== null)
   // Someone can open a secondary page first, from the check of a document: a result still needs the main questions
@@ -325,9 +354,16 @@ function WizardContent() {
     goToStep(stepId)
   }
 
+  const isSalaryAsked = needsSalary && checkedPageId === page.id
+  /** The other income is asked on a later page, which stops as long as there is none */
+  const handleNoSalary = () => {
+    setCompletedStepIds([...new Set([...completedStepIds, ...page.stepIds])])
+    goToStep(answers.alsoSelfEmployed && nextStepId ? nextStepId : "otherIncome")
+  }
+
   const handleViewResults = () => {
     if (stopAtOverlooked()) return
-    completePage()
+    completePage(asksOtherIncome ? declined : {})
     track("wizard_view_results_clicked", { stepId: currentStepId, isFullySupported })
     router.push("/results")
   }
@@ -546,9 +582,13 @@ function WizardContent() {
                         key={id}
                         answers={answers}
                         isShown={resultOpened || completedStepIds.includes(id) || answers.documentSteps.includes(id)}
-                        asked={isAsked && id === "activity" ? missingAmounts : []}
+                        asked={isAsked && id === "activity" ? missingAmounts : isSalaryAsked && id === "revenu" ? ["salary"] : []}
                       >
-                        <Question stepId={id} ticked={{ ids: tickedKinds, onChange: setTickedKinds, isAsked }} />
+                        <Question
+                          stepId={id}
+                          ticked={{ ids: tickedKinds, onChange: setTickedKinds, isAsked }}
+                          onNoSalary={isSalaryAsked ? handleNoSalary : null}
+                        />
                       </MissingAmounts>
                     )
                     return heading ? (
@@ -614,7 +654,7 @@ function WizardContent() {
                       <Button
                         variant={isResultFirst ? "outline" : "default"}
                         onClick={handleNext}
-                        disabled={!isAnswered && !canPass && !isActivity}
+                        disabled={!isAnswered && !canPass && !isActivity && !isOnIncomePage && !needsSalary}
                         className={cn(!isResultFirst && "order-last")}
                       >
                         {isPassing ? "Passer" : "Suivant"}
@@ -624,7 +664,7 @@ function WizardContent() {
                       <Button
                         variant={isResultFirst || isLastPage ? "default" : "outline"}
                         onClick={isLastPage && isAnswered ? handleNext : handleViewResults}
-                        disabled={!canViewResults && !isAnswered && !isActivity}
+                        disabled={!canViewResults && !isAnswered && !isActivity && !isOnIncomePage && !needsSalary}
                         className={cn(!isResultFirst && !isLastPage && "border-primary text-primary hover:bg-primary/10 hover:text-primary")}
                       >
                         {resultsLabel}

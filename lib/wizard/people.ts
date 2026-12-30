@@ -42,7 +42,12 @@ export function peopleOf(answers: WizardAnswers, setAnswer: SetAnswer) {
   }
 }
 
+/** A benefit or a pension of the same year: the tax withheld is then of all these incomes together */
+export const hasBenefits = ({ unemployment, sickness, otherReplacement, pension }: PersonDetails) =>
+  [unemployment, sickness, otherReplacement, pension].some((amount) => (amount ?? 0) > 0)
+
 /** More tax withheld than salary is most often a missing zero, so the person is asked to check */
-export function isWithheldAboveSalary({ salary = 0, taxWithheld = 0 }: PersonDetails) {
-  return salary > 0 && taxWithheld > salary
+export function isWithheldAboveSalary(details: PersonDetails) {
+  const { salary = 0, taxWithheld = 0 } = details
+  return !hasBenefits(details) && salary > 0 && taxWithheld > salary
 }

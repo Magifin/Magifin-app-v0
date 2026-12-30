@@ -258,6 +258,11 @@ describe("same result as Tax-Calc for benefits, shared custody and declaration 2
     expect(result.socialContribution).toBeCloseTo(162.03, 2)
     matches(result, 314.29)
   })
+  it("salary, unemployment and sickness benefits in the same year", () => {
+    const person = { salary: 14_000, unemployment: 6_000, sickness: 5_000, taxWithheld: 2_800, socialContributionWithheld: 80 }
+    // One cent of rounding with Tax-Calc
+    matches(compute({ filingYear: 2026, people: [person] }), 962.28)
+  })
   it("two children in shared custody", () => {
     matches(
       compute({
