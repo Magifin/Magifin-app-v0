@@ -3,7 +3,7 @@ import { findProblem, STEPS, type InsuranceProduct, type InsuranceRequest, type 
 const STORAGE_KEY = "magifin_insurance_draft_v1"
 
 /** What the person answers. The rest comes from the simulation each time the questions open. */
-export type DraftAnswers = Pick<InsuranceRequest, "amount" | "rhythm" | "birthDate" | "name" | "phone" | "callTime"> & {
+export type DraftAnswers = Pick<InsuranceRequest, "amount" | "rhythm" | "birthDate" | "name" | "phone" | "email" | "callTime"> & {
   wish?: InsuranceRequest["wish"]
 }
 

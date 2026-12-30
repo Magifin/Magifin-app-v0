@@ -10,7 +10,7 @@ import {
 } from "@/lib/insurance-request"
 
 interface RequestRecapProps {
-  request: InsuranceRequest & { email: string }
+  request: InsuranceRequest
   /** Goes back to the question. Without it, the answers can only be read. */
   onEdit?: (step: RequestStep) => void
 }
@@ -33,7 +33,7 @@ export function RequestRecap({ request, onEdit }: RequestRecapProps) {
     { label: "Nom", value: name, step: "contact" },
     { label: "Téléphone", value: phone, step: "contact" },
     { label: "Quand vous appeler", value: CALL_TIMES[callTime], step: "contact" },
-    { label: "Adresse e-mail", value: email },
+    { label: "Adresse e-mail", value: email, step: "contact" },
   ]
   return (
     <dl className="divide-y divide-border text-sm">

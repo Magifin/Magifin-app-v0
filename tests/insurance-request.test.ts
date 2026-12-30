@@ -13,6 +13,7 @@ const REQUEST: InsuranceRequest = {
   birthDate: "1990-05-12",
   name: "Test Inventé",
   phone: "+32 470 00 00 00",
+  email: "test@example.com",
   callTime: "evening",
 }
 
@@ -37,6 +38,9 @@ describe("a request for an insurance offer", () => {
     { name: "a".repeat(121) },
     { phone: "call me" },
     { phone: "123" },
+    { email: undefined },
+    { email: "test@example" },
+    { email: "deux mots@example.com" },
     { callTime: "night" },
   ])("refuses %o", (wrong) => expect(parseRequest({ ...REQUEST, ...wrong }, TODAY)).toBeNull())
   it.each([null, "text", []])("refuses %o as a whole", (body) => expect(parseRequest(body, TODAY)).toBeNull())

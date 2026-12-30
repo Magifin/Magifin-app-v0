@@ -86,6 +86,7 @@ interface RequestFormProps {
   /** Chosen on the page before, for each person */
   amount: number | null
   name: string
+  /** The e-mail of the account, to start with */
   email: string
   /** Changes one answer of this request, instead of making a new one */
   saved?: { request: SavedInsuranceRequest; step: RequestStep }
@@ -120,6 +121,7 @@ export function RequestForm({
       birthDate: "",
       name,
       phone: "",
+      email,
       callTime: "evening",
       ...draft?.answers,
       amount,
@@ -156,13 +158,13 @@ export function RequestForm({
   const isChangeOfSaved = !!saved
   useEffect(() => {
     if (isChangeOfSaved || (index === 0 && answers === firstAnswers)) return
-    const { amount, rhythm, wish, birthDate, name, phone, callTime } = answers
+    const { amount, rhythm, wish, birthDate, name, phone, email, callTime } = answers
     keepInsuranceDraft({
       ownerId: userId,
       product,
       year,
       step: isFromSummary ? "check" : STEPS[index],
-      answers: { amount, rhythm, wish, birthDate, name, phone, callTime },
+      answers: { amount, rhythm, wish, birthDate, name, phone, email, callTime },
     })
   }, [answers, firstAnswers, index, isFromSummary, isChangeOfSaved, product, year, userId])
 
@@ -278,6 +280,22 @@ export function RequestForm({
               onChange={(event) => change({ phone: event.target.value })}
             />
           </div>
+          <div className="sm:col-span-2">
+            <Label htmlFor="email">Adresse e-mail</Label>
+            <Input
+              id="email"
+              type="email"
+              autoComplete="email"
+              maxLength={320}
+              className="mt-2 h-11"
+              value={answers.email}
+              onChange={(event) => change({ email: event.target.value })}
+              aria-describedby="email-help"
+            />
+            <p id="email-help" className="mt-1.5 text-sm text-muted-foreground">
+              Pour cette demande seulement. Vous vous connectez toujours avec le même e-mail.
+            </p>
+          </div>
         </div>
         <Pills
           legend="Le meilleur moment pour vous appeler"
@@ -295,7 +313,7 @@ export function RequestForm({
     check: (
       <>
         <RequestRecap
-          request={{ ...answers, wish: answers.wish ?? "advice", email }}
+          request={{ ...answers, wish: answers.wish ?? "advice" }}
           onEdit={(target) => open(STEPS.indexOf(target), true)}
         />
         <p className="flex gap-3 text-sm text-card-foreground">

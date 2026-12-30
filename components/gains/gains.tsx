@@ -49,6 +49,13 @@ function GainsOfPerson({ owner, name }: { owner: GainOwner; name: string | null 
           ? "Gardez vos relevés et la valeur au 31 décembre 2025."
           : `Elle retient 10\u00A0% sur chaque gain, sans compter vos pertes ni ${tax ? `les ${formatMoney(tax.exempt)} exonérés` : "la partie exonérée"} par an. Magifin calcule votre impôt réel et la différence à récupérer.`}
       </p>
+      {!isUsed && (
+        <p className="mt-2 text-sm text-muted-foreground">
+          <strong className="font-semibold text-foreground">Votre banque n&apos;a rien retenu&nbsp;?</strong> C&apos;est le
+          cas si vous le lui avez demandé, ou si vous avez vendu avant le 1er juin 2026. Vous devez alors déclarer le gain
+          vous-même&nbsp;: Magifin le calcule aussi.
+        </p>
+      )}
 
       {isUsed && (
         <div className="mt-4 flex items-baseline justify-between gap-4 border-t border-border pt-4">
