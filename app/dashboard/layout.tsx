@@ -28,7 +28,8 @@ export default async function DashboardLayout({
         {/* Mobile nav */}
         <DashboardMobileNav />
 
-        <main className="flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-10">
+        {/* The room at the end is for the help button */}
+        <main className="flex-1 px-4 pt-6 pb-24 sm:px-6 sm:pt-8 lg:px-10">
           <div className="mx-auto max-w-6xl">
             <DraftSaver>{children}</DraftSaver>
           </div>

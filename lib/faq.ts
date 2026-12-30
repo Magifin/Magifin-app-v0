@@ -3,13 +3,14 @@ import { FREE_DOCUMENTS } from "@/lib/documents"
 import { readsPayslips } from "@/lib/wizard/payslip"
 import { LATEST_OFFICIAL_TAX_YEAR, PROVISIONAL_TAX_YEARS } from "@/lib/fiscal/tax-year"
 import { PRICES } from "@/lib/offers"
+import { PENSION_HIGH, PENSION_MAX, PENSION_OFFICIAL_UNTIL, PENSION_RATE } from "@/lib/pension-rule"
 
 export interface Question {
   question: string
   answer: string
 }
 
-const euros = (price: number) => `${price}\u00A0€`
+const euros = (price: number) => `${price.toLocaleString("fr-BE")}\u00A0€`
 
 const IS_FREE: Question = {
   question: "Est-ce vraiment gratuit\u00A0?",
@@ -118,6 +119,10 @@ export const FAQ: { title: string; items: Question[] }[] = [
           "Le forfait est compté sans preuve. Si vos dépenses pour travailler sont plus élevées, vous pouvez déclarer vos frais réels, avec des preuves. Magifin additionne vos dépenses, calcule la partie déductible et vous dit ce qui est le plus avantageux.",
       },
       {
+        question: "Épargne pension : combien puis-je verser\u00A0?",
+        answer: `Pour ${PENSION_OFFICIAL_UNTIL}, vous choisissez entre deux maximums par personne. Jusqu'à ${euros(PENSION_MAX)}, l'impôt baisse au plus de ${PENSION_RATE * 100} % du montant versé. Jusqu'à ${euros(PENSION_HIGH.max)}, il baisse au plus de ${PENSION_HIGH.rate * 100} % : ce choix rapporte plus seulement au-dessus de ${euros((PENSION_MAX * PENSION_RATE) / PENSION_HIGH.rate)}.`,
+      },
+      {
         question: "Dois-je envoyer mes preuves au fisc\u00A0?",
         answer: "Non, sauf si l'administration vous les demande. Gardez-les : votre espace Magifin sert aussi à cela.",
       },
@@ -136,9 +141,14 @@ export const FAQ: { title: string; items: Question[] }[] = [
         answer: "À Francfort, en Allemagne, donc dans l'Union européenne. Magifin ne vend pas vos données.",
       },
       {
+        question: "Où est mon profil\u00A0?",
+        answer:
+          "En haut à droite de votre espace. Ouvrez « Mon compte », ou le rond avec votre initiale sur un téléphone, puis « Mon profil ».",
+      },
+      {
         question: "Comment supprimer mes données\u00A0?",
         answer:
-          "Vous supprimez vous-même une simulation ou un document dans votre espace. Pour supprimer tout votre compte, ouvrez « Profil », puis « Supprimer mon compte ». Tout est effacé tout de suite.",
+          "Vous supprimez vous-même une simulation ou un document dans votre espace. Pour supprimer tout votre compte, ouvrez « Mon compte » en haut à droite, puis « Mon profil » et « Supprimer mon compte ». Tout est effacé tout de suite.",
       },
     ],
   },

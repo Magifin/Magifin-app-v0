@@ -35,6 +35,8 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
+  // The assistant is now the help button on every page
+  redirects: async () => [{ source: "/dashboard/assistant", destination: "/dashboard", permanent: false }],
   headers: async () => [{ source: "/:path*", headers: SECURITY_HEADERS }],
 }
 

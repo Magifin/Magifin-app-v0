@@ -13,8 +13,6 @@ import {
   LayoutDashboard,
   Calculator,
   FileText,
-  MessageCircle,
-  User,
   LogOut,
   FolderOpen,
   ChevronDown,
@@ -36,13 +34,6 @@ const NAV_GROUPS = [
   {
     title: "Mes assurances",
     items: [{ label: "Assurances", href: INSURANCE_URL, icon: ShieldCheck }],
-  },
-  {
-    title: "Aide et compte",
-    items: [
-      { label: "Assistant IA", href: "/dashboard/assistant", icon: MessageCircle },
-      { label: "Profil", href: "/dashboard/profil", icon: User },
-    ],
   },
 ]
 
