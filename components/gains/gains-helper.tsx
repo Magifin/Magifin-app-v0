@@ -193,7 +193,9 @@ export function GainsHelper({ owner, name, firstStep, onClose }: GainsHelperProp
         </>
       )}
 
-      {step === "result" && tax && <Result totals={totals} tax={tax} incomeYear={incomeYear} />}
+      {step === "result" && tax && (
+        <Result totals={totals} tax={tax} incomeYear={incomeYear} isAbroad={chosen.includes("abroad")} />
+      )}
     </HelperWindow>
   )
 }
@@ -528,7 +530,15 @@ export function describeResult({ tax, back }: Pick<Tax, "tax" | "back">, held: n
     : { title: "Votre gain n'est pas imposé", amount: formatMoney(0), text: "d'impôt sur vos ventes" }
 }
 
-function Result({ totals, tax, incomeYear }: { totals: GainTotals; tax: Tax; incomeYear: number }) {
+interface ResultProps {
+  totals: GainTotals
+  tax: Tax
+  incomeYear: number
+  /** Sold with a foreign broker, that may leave the stock exchange tax to the person */
+  isAbroad: boolean
+}
+
+function Result({ totals, tax, incomeYear, isAbroad }: ResultProps) {
   const { up, down, net, held } = totals
   const { free, taxed, exempt, rate } = tax
   const { title, amount, text } = describeResult(tax, held)
@@ -597,6 +607,8 @@ function Result({ totals, tax, incomeYear }: { totals: GainTotals; tax: Tax; inc
         </ul>
       </section>
 
+      {isAbroad && <ExchangeTax />}
+
       {/* Only as long as something can still be sold in that year */}
       {left > 0 && new Date().getFullYear() === incomeYear && (
         <section className={cn(CARD, "p-5 sm:p-7")}>
@@ -623,3 +635,28 @@ function Result({ totals, tax, incomeYear }: { totals: GainTotals; tax: Tax; inc
     </>
   )
 }
+
+/** Another tax, outside the yearly declaration. Explained, not calculated. */
+const ExchangeTax = () => (
+  <details className={cn(CARD, "group")}>
+    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 p-5 sm:px-7 [&::-webkit-details-marker]:hidden">
+      <span className={cn(HEADING, "text-lg")}>Et la taxe boursière&nbsp;?</span>
+      <ChevronDown className="h-5 w-5 shrink-0 group-open:rotate-180" aria-hidden />
+    </summary>
+    <div className="px-5 pb-5 sm:px-7 sm:pb-7">
+      <p className="text-foreground">
+        C&apos;est une autre taxe, due à chaque achat et à chaque vente en bourse, même sans gain. Elle ne se met pas dans
+        votre déclaration annuelle et Magifin ne la calcule pas.
+      </p>
+      <ul className="mt-3 list-disc space-y-1.5 pl-5 text-foreground marker:text-primary">
+        <li>Regardez sur vos relevés si votre courtier l&apos;a payée. Certains courtiers étrangers ne le font pas.</li>
+        <li>
+          S&apos;il ne l&apos;a pas payée, déclarez-la vous-même sur MyMinfin, au plus tard le dernier jour ouvrable du
+          deuxième mois après l&apos;opération.
+        </li>
+        <li>En 2026, elle est de 0,35&nbsp;% pour les actions, et de 0,12&nbsp;% à 1,32&nbsp;% pour les fonds et les ETF.</li>
+      </ul>
+      <p className="mt-3 text-sm text-muted-foreground">Un retard peut coûter une amende.</p>
+    </div>
+  </details>
+)
