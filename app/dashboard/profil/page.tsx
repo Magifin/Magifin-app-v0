@@ -108,7 +108,7 @@ export default function ProfilPage() {
       <UnsavedSimulationBanner />
       <BackLink />
       <DashboardHeader
-        title="Profil"
+        title="Mon profil"
         description="Gérez vos informations personnelles."
       />
 

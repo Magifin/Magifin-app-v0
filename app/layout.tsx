@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next'
 import { Inter, DM_Sans } from 'next/font/google'
+import { HelpBox } from '@/components/help-box'
 import { SafeAnalytics } from '@/components/safe-analytics'
 import { WizardProvider } from '@/lib/wizard-store'
 import { AuthProvider } from '@/lib/auth-context'
@@ -57,6 +58,7 @@ export default function RootLayout({
         <AuthProvider>
           <WizardProvider>
             {children}
+            <HelpBox />
           </WizardProvider>
         </AuthProvider>
         <SafeAnalytics />

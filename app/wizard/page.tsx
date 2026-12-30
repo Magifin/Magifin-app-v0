@@ -611,6 +611,7 @@ function WizardContent() {
 
               {/* Always in view, also above the keyboard of a phone */}
               <div
+                data-bottom-bar
                 style={{ bottom: keyboardHeight }}
                 className="sticky z-10 -mx-4 mt-10 border-t border-border/50 bg-background px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6 @4xl:mx-0 @4xl:px-0 @4xl:pt-4"
               >

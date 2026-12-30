@@ -11,8 +11,6 @@ import {
   LayoutDashboard,
   Calculator,
   FileText,
-  MessageCircle,
-  User,
   FolderOpen,
   ShieldCheck,
 } from "lucide-react"
@@ -23,8 +21,6 @@ const navItems = [
   { label: "Fiscalité", href: "/dashboard/optimisation", icon: Calculator },
   { label: "Documents", href: "/dashboard/documents", icon: FileText },
   { label: "Assurances", href: INSURANCE_URL, icon: ShieldCheck },
-  { label: "Assistant", href: "/dashboard/assistant", icon: MessageCircle },
-  { label: "Profil", href: "/dashboard/profil", icon: User },
 ]
 
 export function DashboardMobileNav() {
