@@ -338,12 +338,14 @@ export function TopicPage({ pageId, openTopic, isChecked = false }: TopicPagePro
   const income = INCOME_TOPICS.filter(({ fields }) => incomeFields.some(({ id }) => fields.includes(id))).map((topic) =>
     toCard("otherIncome", topic, incomeFields),
   )
+  const beforeDividends = income.findIndex(({ id }) => id === "alimonyReceived") + 1
   const cards =
     pageId === "otherIncome"
       ? [
-          ...income.filter(({ id }) => id === (mainTopic ?? "allowances")),
-          dividends,
-          ...income.filter(({ id }) => id !== (mainTopic ?? "allowances")),
+          // First what many people receive, then everything about investments, with the dividends in front
+          ...[...income.slice(0, beforeDividends), dividends, ...income.slice(beforeDividends)].sort(
+            (a, b) => Number(b.id === mainTopic) - Number(a.id === mainTopic),
+          ),
         ]
       : [
           ...(steps.includes("childcare") ? [childcare] : []),
@@ -415,7 +417,7 @@ export function TopicPage({ pageId, openTopic, isChecked = false }: TopicPagePro
             value={hasOther}
             onChange={changeOther}
             icon={Wallet}
-            yes="Chômage, mutuelle, pension, primes, trajets, dividendes…"
+            yes={`Chômage, mutuelle, pension, primes, trajets, dividendes${cards.some(({ id }) => id === "gains") ? ", plus-values" : ""}…`}
             no="Rien d'autre à ajouter"
           />
           {isChecked && hasOther === null && <StillToAnswer>Répondez par «&nbsp;Oui&nbsp;» ou «&nbsp;Non&nbsp;» pour continuer.</StillToAnswer>}

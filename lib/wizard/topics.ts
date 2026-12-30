@@ -8,15 +8,15 @@ export interface Topic {
   fields: PersonFieldId[]
 }
 
-/** Every other income except dividends, which have a question of their own */
+/** Every other income except dividends, which have a question of their own. In the order of the page. */
 export const INCOME_TOPICS: Topic[] = [
-  { id: "pension", label: "Pension", description: "Légale ou complémentaire", fields: ["pension"] },
   {
     id: "allowances",
     label: "Chômage ou mutuelle",
     description: "Maladie, invalidité, congé parental",
     fields: ["unemployment", "sickness", "otherReplacement"],
   },
+  { id: "pension", label: "Pension", description: "Légale ou complémentaire", fields: ["pension"] },
   {
     id: "salaryExtras",
     label: "Autres montants de votre fiche de salaire",
@@ -46,16 +46,16 @@ export const INCOME_TOPICS: Topic[] = [
     fields: ["alimonyReceived"],
   },
   {
+    id: "gains",
+    label: "Placements vendus",
+    description: "Plus-values sur actions, fonds, crypto-monnaies ou or",
+    fields: ["capitalGains", "capitalGainsTaxWithheld"],
+  },
+  {
     id: "foreign",
     label: "Revenus de l'étranger",
     description: "Salaire ou autre revenu",
     fields: ["foreignSalaryNeighbour", "foreignSalaryOther", "foreignIncome"],
-  },
-  {
-    id: "gains",
-    label: "Placements vendus",
-    description: "Actions, fonds, crypto-monnaies, or",
-    fields: ["capitalGains", "capitalGainsTaxWithheld"],
   },
   {
     id: "investments",
