@@ -49,6 +49,13 @@ function GainsOfPerson({ owner, name }: { owner: GainOwner; name: string | null 
           ? "Gardez vos relevés et la valeur au 31 décembre 2025."
           : `Elle retient 10\u00A0% sur chaque gain, sans compter vos pertes ni ${tax ? `les ${formatMoney(tax.exempt)} exonérés` : "la partie exonérée"} par an. Magifin calcule votre impôt réel et la différence à récupérer.`}
       </p>
+      {!isUsed && (
+        <p className="mt-2 text-sm text-muted-foreground">
+          <strong className="font-semibold text-foreground">Aucun impôt retenu&nbsp;?</strong> C&apos;est normal pour un
+          courtier étranger, les crypto-monnaies et l&apos;or, ou si vous avez dit à votre banque que vous payez vous-même.
+          Magifin calcule alors l&apos;impôt à déclarer.
+        </p>
+      )}
 
       {isUsed && (
         <div className="mt-4 flex items-baseline justify-between gap-4 border-t border-border pt-4">

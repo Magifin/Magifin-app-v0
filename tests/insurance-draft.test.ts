@@ -7,7 +7,7 @@ const draft: InsuranceDraft = {
   product: "pension",
   year: 2026,
   step: "contact",
-  answers: { amount: 600, rhythm: "month", wish: "safe", birthDate: "1988-04-03", name: "Test", phone: "", callTime: "noon" },
+  answers: { amount: 600, rhythm: "month", wish: "safe", birthDate: "1988-04-03", name: "Test", phone: "", email: "test@example.com", callTime: "noon" },
 }
 const stored = JSON.stringify(draft)
 

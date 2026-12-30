@@ -50,8 +50,8 @@ type Database = Awaited<ReturnType<typeof createClient>>
 const findOpen = (supabase: Database, userId: string) =>
   supabase.from(TABLE).select(COLUMNS).eq("user_id", userId).in("status", OPEN).maybeSingle()
 
-function add(supabase: Database, request: InsuranceRequest, email: string) {
-  const { product, year, people, amount, hasContract, rhythm, wish, birthDate, name, phone, callTime } = request
+function add(supabase: Database, request: InsuranceRequest) {
+  const { product, year, people, amount, hasContract, rhythm, wish, birthDate, name, phone, email, callTime } = request
   return supabase
     .from(TABLE)
     .insert({
@@ -99,12 +99,12 @@ export async function GET() {
 /** Body: the answers, sent after the person agreed to share them with the partner */
 export async function POST(request: Request) {
   const { supabase, user } = await getSession()
-  if (!user?.email) return failure("Non authentifié. Veuillez vous connecter.", 401)
+  if (!user) return failure("Non authentifié. Veuillez vous connecter.", 401)
   const body = await request.json().catch(() => null)
   const parsed = parseRequest(body)
   if (!parsed || body.consent !== true) return failure("Votre demande n'est pas complète. Vérifiez vos réponses.", 400)
 
-  const { data, error } = await add(supabase, parsed, user.email)
+  const { data, error } = await add(supabase, parsed)
   if (error?.code === ALREADY_EXISTS) return failure("Vous avez déjà une demande en cours.", 409)
   if (error) {
     console.error("An insurance request could not be saved", error.code)
@@ -116,7 +116,7 @@ export async function POST(request: Request) {
 /** Changes the open request: it makes place for a new one, so a partner who already has it hears about the change */
 export async function PATCH(request: Request) {
   const { supabase, user } = await getSession()
-  if (!user?.email) return failure("Non authentifié. Veuillez vous connecter.", 401)
+  if (!user) return failure("Non authentifié. Veuillez vous connecter.", 401)
   const parsed = parseRequest(await request.json().catch(() => null))
   if (!parsed) return failure("Votre réponse n'est pas complète. Vérifiez-la.", 400)
 
@@ -128,10 +128,10 @@ export async function PATCH(request: Request) {
     console.error("An insurance request could not be replaced", withdrawError?.code)
     return failure(notSaved, 500)
   }
-  const { data, error } = await add(supabase, parsed, user.email)
+  const { data, error } = await add(supabase, parsed)
   if (error) {
     // The request as it was comes back, so nothing is lost
-    const restored = await add(supabase, toRequest(current.data), user.email)
+    const restored = await add(supabase, toRequest(current.data))
     console.error("A changed insurance request could not be saved", error.code, restored.error?.code)
     return failure(notSaved, 500)
   }

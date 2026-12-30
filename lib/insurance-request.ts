@@ -40,12 +40,13 @@ export interface InsuranceRequest {
   birthDate: string
   name: string
   phone: string
+  /** Where the partner writes. It may differ from the e-mail of the account. */
+  email: string
   callTime: keyof typeof CALL_TIMES
 }
 
 export interface SavedInsuranceRequest extends InsuranceRequest {
   id: string
-  email: string
   createdAt: string
 }
 
@@ -76,7 +77,7 @@ export function findProblem(
   request: Partial<InsuranceRequest>,
   today = new Date(),
 ): { step: RequestStep; message: string } | null {
-  const { wish, birthDate = "", name = "", phone = "", product, hasContract } = request
+  const { wish, birthDate = "", name = "", phone = "", email = "", product, hasContract } = request
   if (!wish) return { step: "wish", message: "Choisissez une réponse pour continuer." }
   if (!birthDate) return { step: "birth", message: "Choisissez le jour, le mois et l'année." }
   if (!isRealDate(birthDate)) return { step: "birth", message: "Cette date n'existe pas. Vérifiez le jour et le mois." }
@@ -90,6 +91,9 @@ export function findProblem(
   if (!/^\+?[\d\s./()-]+$/.test(phone.trim()) || digits < 8 || digits > 15) {
     return { step: "contact", message: "Vérifiez votre numéro de téléphone." }
   }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    return { step: "contact", message: "Vérifiez votre adresse e-mail." }
+  }
   return null
 }
 
@@ -99,7 +103,7 @@ const isKey = <T extends object>(options: T, value: unknown): value is keyof T &
 /** Reads what the browser sent. Null when it is not a complete request. */
 export function parseRequest(body: unknown, today = new Date()): InsuranceRequest | null {
   if (typeof body !== "object" || body === null) return null
-  const { product, year, people, amount, hasContract, rhythm, wish, birthDate, name, phone, callTime } = body as Record<
+  const { product, year, people, amount, hasContract, rhythm, wish, birthDate, name, phone, email, callTime } = body as Record<
     string,
     unknown
   >
@@ -110,8 +114,10 @@ export function parseRequest(body: unknown, today = new Date()): InsuranceReques
   if (typeof year !== "number" || Math.abs(year - today.getFullYear()) > 1) return null
   if ((people !== 1 && people !== 2) || typeof hasContract !== "boolean") return null
   if (amount !== null && !(typeof amount === "number" && amount > 0 && amount < 100_000)) return null
-  if (typeof birthDate !== "string" || typeof name !== "string" || typeof phone !== "string") return null
-  if (name.trim().length > 120 || phone.trim().length > 25) return null
+  if (typeof birthDate !== "string" || typeof name !== "string" || typeof phone !== "string" || typeof email !== "string") {
+    return null
+  }
+  if (name.trim().length > 120 || phone.trim().length > 25 || email.trim().length > 320) return null
   const request = {
     product,
     year,
@@ -123,6 +129,7 @@ export function parseRequest(body: unknown, today = new Date()): InsuranceReques
     birthDate,
     name: name.trim(),
     phone: phone.trim(),
+    email: email.trim(),
     callTime,
   } satisfies InsuranceRequest
   return findProblem(request, today) ? null : request
