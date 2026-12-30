@@ -1,0 +1,252 @@
+"use client"
+
+import { useState, type ReactNode } from "react"
+import { SavingsChart } from "@/components/finances/savings-chart"
+import { Fold } from "@/components/ui/fold"
+import { AmountInput } from "@/components/wizard/amount-input"
+import { InfoTip } from "@/components/wizard/info-tip"
+import { useAuth } from "@/lib/auth-context"
+import { formatCents, formatMoney } from "@/lib/formatMoney"
+import { inEurosOfToday, monthlyFor, savingsByYear } from "@/lib/savings"
+import { cn } from "@/lib/utils"
+
+const MAX_AMOUNT = 10_000_000
+const MODES = [
+  { id: "goal", label: "Combien dois-je verser\u00A0?" },
+  { id: "payments", label: "Combien vais-je avoir\u00A0?" },
+] as const
+
+interface Plan {
+  mode: (typeof MODES)[number]["id"]
+  target?: number
+  start?: number
+  monthly?: number
+  years: number
+  /** In percent, by year */
+  rate: number
+  inflation: number
+}
+
+/** The example of the prototype */
+const EXAMPLE: Plan = { mode: "goal", target: 15_000, start: 3_000, monthly: 200, years: 5, rate: 0, inflation: 2 }
+
+/** Until the page is loaded again, for the person who typed it. Nothing is sent or saved. */
+let kept: { userId?: string; plan: Plan } | null = null
+const keep = (userId: string | undefined, plan: Plan) => {
+  kept = { userId, plan }
+}
+
+const percent = (value: number) => `${value.toLocaleString("fr-FR")}\u00A0%`
+const inYears = (years: number) => `${years}\u00A0an${years > 1 ? "s" : ""}`
+
+export function SavingsPlanner() {
+  const userId = useAuth().user?.id
+  const [plan, setPlan] = useState<Plan>(() => (kept && kept.userId === userId ? kept.plan : EXAMPLE))
+  const change = (part: Partial<Plan>) => {
+    const next = { ...plan, ...part }
+    keep(userId, next)
+    setPlan(next)
+  }
+
+  const isGoal = plan.mode === "goal"
+  const { start, years } = plan
+  const rate = plan.rate / 100
+  const asked = isGoal ? plan.target || undefined : plan.monthly
+  const isComplete = start !== undefined && asked !== undefined
+  const monthly = !isComplete ? 0 : isGoal ? monthlyFor(asked, { start, years, rate }) : asked
+  const data = isComplete ? savingsByYear({ start, monthly, years, rate }) : null
+  const end = data?.at(-1)
+  const difference = end ? end.capital - end.paid : 0
+
+  return (
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+      <section aria-label="Votre projet" className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
+        <div role="group" aria-label="Que voulez-vous savoir ?" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
+          {MODES.map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={plan.mode === id}
+              onClick={() => change({ mode: id })}
+              className={cn(
+                "min-h-11 rounded-lg border px-4 text-sm font-semibold transition-colors",
+                plan.mode === id
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border bg-card text-foreground hover:border-primary/40",
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        <div className="mt-6 space-y-5">
+          {isGoal && (
+            <Field id="savings-target" label="Combien voulez-vous avoir ?">
+              <AmountInput id="savings-target" value={plan.target} max={MAX_AMOUNT} isMissing={!plan.target} onChange={(target) => change({ target })} />
+            </Field>
+          )}
+          <Field id="savings-start" label="Combien avez-vous déjà pour ce projet ?">
+            <AmountInput id="savings-start" value={start} max={MAX_AMOUNT} isMissing={start === undefined} onChange={(amount) => change({ start: amount })} />
+          </Field>
+          {!isGoal && (
+            <Field id="savings-monthly" label="Combien mettez-vous de côté chaque mois ?">
+              <AmountInput id="savings-monthly" value={plan.monthly} max={MAX_AMOUNT} isMissing={plan.monthly === undefined} onChange={(amount) => change({ monthly: amount })} />
+            </Field>
+          )}
+          <Slider id="savings-years" label="Pendant combien de temps ?" value={years} text={inYears(years)} min={1} max={40} step={1} onChange={(value) => change({ years: value })} />
+          <Slider
+            id="savings-rate"
+            label="Que rapporte cet argent par an ?"
+            value={plan.rate}
+            text={percent(plan.rate)}
+            min={-5}
+            max={10}
+            step={0.5}
+            onChange={(value) => change({ rate: value })}
+            info={
+              <InfoTip
+                term="Ce que votre argent rapporte"
+                text="C'est une supposition que vous choisissez. Magifin ne prévoit rien et ne conseille aucun placement."
+                points={[
+                  "0 % : votre argent ne rapporte rien. Vous voyez seulement vos versements.",
+                  "Pour un compte d'épargne, regardez le taux que votre banque annonce.",
+                  "Un placement peut gagner ou perdre de la valeur. En dessous de 0 %, vous voyez une perte.",
+                ]}
+              />
+            }
+          />
+        </div>
+      </section>
+
+      <section aria-label="Résultat" className="min-w-0 rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
+        {data && end && start !== undefined ? (
+          <>
+            <div aria-live="polite">
+              <p className="text-sm font-semibold text-card-foreground">
+                {isGoal ? "À mettre de côté chaque mois" : `Votre épargne après ${inYears(years)}`}
+              </p>
+              <p className="mt-1 font-[family-name:var(--font-heading)] text-4xl font-bold text-amount">
+                {formatCents(isGoal ? monthly : end.capital)}
+              </p>
+              <p className="mt-2 max-w-xl leading-relaxed text-muted-foreground">
+                {isGoal && monthly === 0
+                  ? "Ce que vous avez déjà suffit pour cet objectif."
+                  : isGoal
+                    ? `Pendant ${inYears(years)}, pour avoir ${formatMoney(plan.target!)}.`
+                    : `En mettant ${formatCents(monthly)} de côté chaque mois.`}
+              </p>
+            </div>
+            <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-3 border-y border-border py-4 text-sm sm:grid-cols-3">
+              <Fact label="Déjà là au départ">{formatMoney(start)}</Fact>
+              <Fact label="Versé en plus">{formatMoney(end.paid - start)}</Fact>
+              {Math.round(difference) !== 0 && (
+                <Fact label={difference > 0 ? "Gagné avec le taux choisi" : "Perdu avec le taux choisi"}>
+                  {formatMoney(Math.abs(difference))}
+                </Fact>
+              )}
+            </dl>
+            <div className="mt-6">
+              <SavingsChart data={data} target={isGoal ? plan.target : undefined} />
+            </div>
+            <div className="mt-6 divide-y divide-border border-y border-border">
+              <Fold title="Et si les prix montent ?">
+                <div className="space-y-4 pb-5">
+                  <Slider id="savings-inflation" label="Hausse des prix par an" value={plan.inflation} text={percent(plan.inflation)} min={0} max={10} step={0.5} onChange={(value) => change({ inflation: value })} />
+                  <p className="leading-relaxed text-muted-foreground">
+                    Dans {inYears(years)}, {formatMoney(end.capital)} achèteront autant que{" "}
+                    <strong className="text-foreground">
+                      {formatMoney(inEurosOfToday(end.capital, plan.inflation / 100, years))}
+                    </strong>{" "}
+                    aujourd&apos;hui.
+                  </p>
+                </div>
+              </Fold>
+              <Fold title="Voir année par année">
+                <div className="max-h-80 overflow-y-auto pb-5">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="text-left text-muted-foreground">
+                        <th scope="col" className="py-2 font-medium">Après</th>
+                        <th scope="col" className="py-2 text-right font-medium">Vos versements</th>
+                        <th scope="col" className="py-2 text-right font-medium">Votre épargne</th>
+                      </tr>
+                    </thead>
+                    <tbody className="tabular-nums">
+                      {data.slice(1).map(({ year, paid, capital }) => (
+                        <tr key={year} className="border-t border-border">
+                          <th scope="row" className="py-2 text-left font-medium text-foreground">{inYears(year)}</th>
+                          <td className="py-2 text-right text-muted-foreground">{formatMoney(paid)}</td>
+                          <td className="py-2 text-right font-semibold text-foreground">{formatMoney(capital)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </Fold>
+            </div>
+            <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
+              Simple calcul, sans frais ni impôt, avec un taux qui reste le même. Ce n&apos;est ni une promesse ni un conseil
+              de placement. Magifin n&apos;enregistre pas ces montants.
+            </p>
+          </>
+        ) : (
+          <p role="status" className="py-10 text-center text-muted-foreground">
+            Il manque un montant. Écrivez 0 si vous n&apos;avez encore rien.
+          </p>
+        )}
+      </section>
+    </div>
+  )
+}
+
+const Field = ({ id, label, children }: { id: string; label: string; children: ReactNode }) => (
+  <div>
+    <label htmlFor={id} className="mb-2 block text-sm font-semibold text-card-foreground">
+      {label.replace(" ?", "\u00A0?")}
+    </label>
+    {children}
+  </div>
+)
+
+const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
+  <div>
+    <dt className="text-muted-foreground">{label}</dt>
+    <dd className="mt-0.5 text-base font-semibold text-foreground">{children}</dd>
+  </div>
+)
+
+interface SliderProps {
+  id: string
+  label: string
+  value: number
+  text: string
+  min: number
+  max: number
+  step: number
+  onChange: (value: number) => void
+  info?: ReactNode
+}
+
+const Slider = ({ id, label, value, text, min, max, step, onChange, info }: SliderProps) => (
+  <div>
+    <div className="flex items-center gap-1">
+      <label htmlFor={id} className="text-sm font-semibold text-card-foreground">
+        {label.replace(" ?", "\u00A0?")}
+      </label>
+      {info}
+      <span className="ml-auto shrink-0 pl-2 font-semibold text-foreground tabular-nums">{text}</span>
+    </div>
+    <input
+      id={id}
+      type="range"
+      min={min}
+      max={max}
+      step={step}
+      value={value}
+      aria-valuetext={text}
+      onChange={(event) => onChange(Number(event.target.value))}
+      className="mt-1 block h-8 w-full cursor-pointer accent-primary"
+    />
+  </div>
+)

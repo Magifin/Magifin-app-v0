@@ -17,6 +17,7 @@ import {
   FolderOpen,
   ChevronDown,
   ShieldCheck,
+  PiggyBank,
 } from "lucide-react"
 
 const SIMULATIONS = "/dashboard/simulations"
@@ -34,6 +35,10 @@ const NAV_GROUPS = [
   {
     title: "Mes assurances",
     items: [{ label: "Assurances", href: INSURANCE_URL, icon: ShieldCheck }],
+  },
+  {
+    title: "Mes finances",
+    items: [{ label: "Mon épargne", href: "/dashboard/epargne", icon: PiggyBank }],
   },
 ]
 
