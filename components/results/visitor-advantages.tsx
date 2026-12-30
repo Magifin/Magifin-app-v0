@@ -65,7 +65,7 @@ export function VisitorAdvantages({ report, taxYear }: VisitorAdvantagesProps) {
       )}
       <div className="mt-6 border-t border-border pt-5">
         <AccountButtons label={hasIdeas ? "Voir mes avantages" : "Créer mon compte gratuit"} />
-        <p className="text-pretty mt-3 text-sm text-muted-foreground">
+        <p className="mt-3 text-sm text-muted-foreground">
           Compte gratuit, sans carte bancaire. Votre résultat est gardé.
         </p>
       </div>

@@ -66,7 +66,7 @@ export function DashboardMobileNav() {
               ref={isActive ? activeRef : undefined}
               aria-current={isActive ? "page" : undefined}
               className={cn(
-                "flex shrink-0 flex-col items-center gap-1 rounded-lg px-3 py-2 text-[0.75rem] font-medium transition-colors",
+                "flex shrink-0 flex-col items-center gap-1 rounded-lg px-3 py-2 text-xs font-medium transition-colors",
                 isActive
                   ? "text-primary"
                   : "text-muted-foreground hover:text-foreground"
