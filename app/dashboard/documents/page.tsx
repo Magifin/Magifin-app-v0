@@ -30,18 +30,17 @@ import { withDefaultAnswers, type WizardAnswers } from "@/lib/wizard/answers"
 const AMOUNT_TEXTS: Record<ReturnType<typeof stateWithFile>, string> = {
   missing: "",
   estimated: "",
-  typed: "Montant écrit par vous, enregistré",
+  typed: "Montant déjà enregistré",
   certificate: "Montants repris de votre fiche",
   return: "Montants repris de votre déclaration",
-  filled: "Montant déjà rempli",
+  filled: "Montant déjà enregistré",
   read: "Montants repris, le fichier n'est pas gardé",
-  kept: "Montant déjà rempli",
+  kept: "Montant déjà enregistré",
 }
 
-const Section = ({ title, text, children }: { title: string; text?: string; children: ReactNode }) => (
+const Section = ({ title, children }: { title: string; children: ReactNode }) => (
   <section>
     <h2 className="font-[family-name:var(--font-heading)] text-lg font-bold text-foreground">{title}</h2>
-    {text && <p className="mt-1 text-sm text-muted-foreground">{text}</p>}
     <ul className="mt-4 flex flex-col gap-3">{children}</ul>
   </section>
 )
@@ -49,24 +48,27 @@ const Section = ({ title, text, children }: { title: string; text?: string; chil
 interface RowProps {
   name: string
   text: string
+  /** Where to find the paper */
+  source?: string
   /** What the paper is about, small and grey */
   theme: string
-  /** Orange: an amount is missing. Green: the file is here. Grey: the person may add it. */
-  tone: "todo" | "done" | "optional"
+  /** Orange: an amount is missing. Green: the file is here. Grey: only the file is missing. */
+  tone: "todo" | "done" | "file"
   children?: ReactNode
 }
 
-const Row = ({ name, text, theme, tone, children }: RowProps) => (
+const Row = ({ name, text, source, theme, tone, children }: RowProps) => (
   <li className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-border bg-card px-5 py-4 shadow-sm">
     <IconCircle
       icon={tone === "done" ? Check : FileText}
       tone={tone === "done" ? "done" : "todo"}
-      className={tone === "optional" ? "bg-muted text-muted-foreground" : undefined}
+      className={tone === "file" ? "bg-muted text-muted-foreground" : undefined}
     />
     <div className="min-w-0 flex-1 basis-52">
       <p className="font-medium break-words text-card-foreground">{name}</p>
       <p className="text-sm text-muted-foreground">
-        {theme} · {text}
+        {theme} · {tone === "todo" ? <span className="font-medium text-amber-800">{text}</span> : text}
+        {source && ` · ${source}`}
       </p>
     </div>
     <div className="flex flex-wrap items-center gap-2 max-sm:w-full">{children}</div>
@@ -94,11 +96,17 @@ export default function DocumentsPage() {
 
   // An amount based on the payslip of one month still asks for the certificate of the year
   const isFilled = ({ state }: NeededDocument) => state !== "missing" && state !== "estimated"
-  const toAdd = documents.filter((doc) => !isFilled(doc))
-  const here = documents.filter((doc) => isFilled(doc) && copiesOf(doc).length > 0)
-  const optional = documents.filter((doc) => isFilled(doc) && copiesOf(doc).length === 0)
-  const isComplete = toAdd.length === 0
+  const isKept = (doc: NeededDocument) => doc.state !== "estimated" && copiesOf(doc).length > 0
+  const withoutAmount = documents.filter((doc) => !isFilled(doc))
+  const kept = documents.filter(isKept)
+  // Papers whose amount is missing come first
+  const toAdd = documents.filter((doc) => !isKept(doc)).sort((a, b) => Number(isFilled(a)) - Number(isFilled(b)))
+  const isComplete = withoutAmount.length === 0
   const isTaxReturnHere = Boolean(importedYear) && taxReturns.length > 0
+
+  const keptCount = kept.length + (isTaxReturnHere ? 1 : 0)
+  // The MyMinfin return counts as one proof
+  const proofCount = documents.length + 1
 
   const linkedIds = [...taxReturnIds, ...documents.flatMap((doc) => doc.fileIds)]
   const others = files.documents?.filter(({ id }) => !linkedIds.includes(id)) ?? []
@@ -151,20 +159,12 @@ export default function DocumentsPage() {
     </Row>
   )
 
-  const taxReturnRow = (tone: "todo" | "optional") => (
-    <Row
-      name="Votre déclaration MyMinfin"
-      theme="Déclaration"
-      tone={tone}
-      text={importedYear ? "Montants repris, le PDF n'est pas gardé" : "Le PDF pré-rempli, à télécharger sur MyMinfin"}
-    >
-      <Button variant={tone === "todo" ? "default" : "outline"} size="sm" className="min-w-24" asChild>
-        <Link href={importUrl} aria-label="Ajouter : votre déclaration MyMinfin">
-          Ajouter
-        </Link>
-      </Button>
-    </Row>
-  )
+  const amountText = (doc: NeededDocument) =>
+    doc.state === "missing"
+      ? "Il manque le montant"
+      : doc.state === "estimated"
+        ? "Montant estimé avec votre fiche de paie"
+        : AMOUNT_TEXTS[stateWithFile(doc, files)]
 
   return (
     <div>
@@ -212,19 +212,20 @@ export default function DocumentsPage() {
               <section className="flex flex-wrap items-center gap-x-8 gap-y-5 rounded-2xl border border-border bg-card p-6 shadow-sm">
                 <div className="min-w-0 flex-1 basis-72">
                   <h2 className="font-[family-name:var(--font-heading)] text-xl font-bold text-foreground">
-                    {isComplete
-                      ? "Tous vos montants sont remplis"
-                      : `Encore ${toAdd.length} montant${toAdd.length > 1 ? "s" : ""} à compléter`}
+                    {`${keptCount} preuve${keptCount > 1 ? "s" : ""} gardée${keptCount > 1 ? "s" : ""} sur ${proofCount}`}
                   </h2>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {isComplete
-                      ? "Ils sont enregistrés. Les documents sont facultatifs."
-                      : "Ajoutez le document, ou écrivez le montant vous-même. Aucun document n'est obligatoire."}
+                  <p className="mt-1 text-sm text-balance text-muted-foreground">
+                    L&apos;administration peut vous demander vos preuves pendant 7&nbsp;ans. Gardez-les ici, prêtes à montrer.
                   </p>
+                  {!isComplete && (
+                    <p className="mt-2 text-sm font-medium text-amber-800">
+                      {`Il manque encore ${withoutAmount.length} montant${withoutAmount.length > 1 ? "s" : ""} pour votre calcul.`}
+                    </p>
+                  )}
                   <div className="mt-4 h-2 max-w-md overflow-hidden rounded-full bg-border" aria-hidden>
                     <div
                       className="h-full rounded-full bg-primary transition-[width]"
-                      style={{ width: `${documents.length ? (1 - toAdd.length / documents.length) * 100 : 100}%` }}
+                      style={{ width: `${(keptCount / proofCount) * 100}%` }}
                     />
                   </div>
                 </div>
@@ -242,40 +243,44 @@ export default function DocumentsPage() {
                 </div>
               </section>
 
-              {!isComplete && (
-                <Section title="À ajouter">
-                  {!isTaxReturnHere && taxReturnRow(importedYear ? "optional" : "todo")}
-                  {toAdd.map((doc) => {
-                    const copies = copiesOf(doc)
-                    const isKept = !doc.isReadable && copies.length > 0
-                    return (
-                      <Row
-                        key={doc.id}
-                        tone="todo"
-                        name={doc.name}
-                        theme={doc.theme}
-                        text={
-                          doc.state === "estimated"
-                            ? "Estimé avec votre fiche de paie"
-                            : isKept
-                              ? "Document gardé, il manque le montant"
-                              : doc.source
-                        }
-                      >
-                        <FileActions copies={copies} files={files} />
-                        {doc.state === "missing" &&
-                          openStep(doc, "Écrire le montant", doc.isReadable ? "ghost" : "default")}
-                        {doc.isReadable ? openReader(doc, "Ajouter", "default") : keepPaper(doc)}
-                      </Row>
-                    )
-                  })}
+              {keptCount < proofCount && (
+                <Section title="Preuves à ajouter">
+                  {toAdd.map((doc) => (
+                    <Row
+                      key={doc.id}
+                      tone={isFilled(doc) ? "file" : "todo"}
+                      name={doc.name}
+                      theme={doc.theme}
+                      text={amountText(doc)}
+                      source={isFilled(doc) ? undefined : doc.source}
+                    >
+                      <FileActions copies={copiesOf(doc)} files={files} />
+                      {doc.state === "missing" && openStep(doc, "Écrire le montant", "ghost")}
+                      {doc.state === "typed" && openStep(doc, "Modifier le montant", "ghost")}
+                      {doc.isReadable ? openReader(doc, "Ajouter", isFilled(doc) ? "outline" : "default") : keepPaper(doc)}
+                    </Row>
+                  ))}
+                  {!isTaxReturnHere && (
+                    <Row
+                      name="Votre déclaration MyMinfin"
+                      theme="Déclaration"
+                      tone="file"
+                      text={importedYear ? "Montants repris, le PDF n'est pas gardé" : "Le PDF pré-rempli, à télécharger sur MyMinfin"}
+                    >
+                      <Button variant="outline" size="sm" className="min-w-24" asChild>
+                        <Link href={importUrl} aria-label="Ajouter : votre déclaration MyMinfin">
+                          Ajouter
+                        </Link>
+                      </Button>
+                    </Row>
+                  )}
                 </Section>
               )}
             </>
           )}
 
-          {(isTaxReturnHere || here.length > 0 || othersHere.length > 0) && (
-            <Section title="Déjà là">
+          {(keptCount > 0 || othersHere.length > 0) && (
+            <Section title="Preuves gardées">
               {isTaxReturnHere && (
                 <Row tone="done" name="Votre déclaration MyMinfin" theme="Déclaration" text="Montants repris de votre PDF">
                   <Button variant="outline" size="sm" asChild>
@@ -284,28 +289,20 @@ export default function DocumentsPage() {
                   <FileActions copies={taxReturns} files={files} />
                 </Row>
               )}
-              {here.map((doc) => (
-                <Row key={doc.id} tone="done" name={doc.name} theme={doc.theme} text={AMOUNT_TEXTS[stateWithFile(doc, files)]}>
+              {kept.map((doc) => (
+                <Row
+                  key={doc.id}
+                  tone={isFilled(doc) ? "done" : "todo"}
+                  name={doc.name}
+                  theme={doc.theme}
+                  text={amountText(doc)}
+                >
+                  {!isFilled(doc) && openStep(doc, "Écrire le montant", "default")}
                   {doc.isReadable && openReader(doc, "Ajouter une autre fiche", "outline")}
                   <FileActions copies={copiesOf(doc)} files={files} />
                 </Row>
               ))}
               {othersHere.map(fileRow)}
-            </Section>
-          )}
-
-          {simulation && (optional.length > 0 || (isComplete && !isTaxReturnHere)) && (
-            <Section title="Facultatif" text="Rien à faire ici. Ajoutez ces documents seulement si vous voulez les garder dans Magifin.">
-              {isComplete && !isTaxReturnHere && taxReturnRow("optional")}
-              {optional.map((doc) => {
-                const state = stateWithFile(doc, files)
-                return (
-                  <Row key={doc.id} tone="optional" name={doc.name} theme={doc.theme} text={AMOUNT_TEXTS[state]}>
-                    {state === "typed" && openStep(doc, "Modifier le montant", "ghost")}
-                    {doc.isReadable ? openReader(doc, "Ajouter", "outline") : keepPaper(doc)}
-                  </Row>
-                )
-              })}
             </Section>
           )}
 
