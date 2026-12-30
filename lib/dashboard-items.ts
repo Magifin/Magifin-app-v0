@@ -37,7 +37,7 @@ export function getNeededDocuments(saved: WizardAnswers): NeededDocument[] {
   const hasAccounts = active && (has("businessProfit", "professionIncome") || !has("directorPay", "helperPaid"))
 
   const documents: (Omit<NeededDocument, "state" | "fileIds"> | false)[] = [
-    (answers.status === "Salarie" || (answers.alsoSalary === "Oui" && has("salary"))) && {
+    (answers.status === "Salarie" || ((answers.alsoSalary === "Oui" || answers.status === "Allocation") && has("salary"))) && {
       id: "salary",
       group: "income",
       isReadable: true,

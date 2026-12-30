@@ -1,5 +1,5 @@
 import { mapWizardAnswers } from "@/lib/fiscal/belgium/household/from-wizard"
-import { getAvailableSteps, receivedDividends, WIZARD_STEPS, type PageId, type WizardAnswers } from "@/lib/wizard/answers"
+import { getAvailableSteps, getMainTopic, receivedDividends, WIZARD_STEPS, type PageId, type WizardAnswers } from "@/lib/wizard/answers"
 import { isOptional, isRequired, isStepAnswered } from "@/lib/wizard/open-questions"
 
 /** The page between the main and the secondary questions. It asks nothing. */
@@ -30,7 +30,7 @@ const PAGES: Record<PageId, Pick<WizardPage, "group" | "name" | "shortName" | "t
   property: { group: "secondary", name: "Autre bien", text: "Seconde résidence, terrain, location" },
 }
 
-/** The screens for these answers. Someone who is retired finds the pension among the main questions. */
+/** The screens for these answers. A pension or a benefit as the main income is among the main questions. */
 export function getPages(answers: WizardAnswers): WizardPage[] {
   const pages: WizardPage[] = []
   for (const { id, page } of getAvailableSteps(answers)) {
@@ -38,11 +38,12 @@ export function getPages(answers: WizardAnswers): WizardPage[] {
     if (last?.id === page) last.stepIds.push(id)
     else pages.push({ id: page, ...PAGES[page], stepIds: [id] })
   }
+  const topic = getMainTopic(answers)
   return pages.map((page) => {
     // Next to a salary, the bar says which income this is
     if (page.id === "activity") return { ...page, shortName: pages.some(({ id }) => id === "salary") ? "Indépendant" : "Revenus" }
-    if (answers.status !== "Retraite") return page
-    if (page.id === "otherIncome") return { ...page, group: "main", name: "Pension" }
+    if (!topic) return page
+    if (page.id === "otherIncome") return { ...page, group: "main", name: topic === "pension" ? "Pension" : "Allocations" }
     return page.id === "salary" ? { ...page, name: "Impôt retenu" } : page
   })
 }

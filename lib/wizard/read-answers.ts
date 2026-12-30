@@ -35,7 +35,7 @@ const AMOUNTS = [
 const YES_NO = ["Oui", "Non"]
 const CHOICES: Partial<Record<keyof WizardAnswers, readonly string[]>> = {
   region: ["Wallonie", "Bruxelles", "Flandre"],
-  status: ["Salarie", "Independant", "Retraite", "Etudiant"],
+  status: ["Salarie", "Independant", "Retraite", "Allocation", "Etudiant"],
   householdSituation: ["Isole", "Couple", "CoupleDeuxRevenus", "Cohabitant"],
   incomeBracket: ["0-20000", "20000-35000", "35000-50000", "50000-80000", "80000+"],
   housingStatus: ["Locataire", "ProprietaireAvecPret", "ProprietaireSansPret"],

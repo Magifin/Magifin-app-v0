@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { mapWizardAnswers } from "@/lib/fiscal/belgium/household/from-wizard"
 import { WIZARD_STEPS, getAvailableSteps, withDefaultAnswers, type WizardAnswers } from "@/lib/wizard/answers"
 import {
   FIRST_RESULT,
@@ -37,6 +38,7 @@ const PEOPLE: Record<string, WizardAnswers> = {
   "self-employed": wizard({ status: "Independant", annualGrossIncome: 0, alsoSalary: "Non", you: { businessProfit: 40_000 } }),
   "self-employed with a salary": wizard({ status: "Independant", alsoSalary: "Oui", you: { businessProfit: 40_000 } }),
   pensioner: wizard({ status: "Retraite", annualGrossIncome: 0, you: { pension: 20_000 } }),
+  "someone on benefits": wizard({ status: "Allocation", annualGrossIncome: 0, you: { unemployment: 20_000 } }),
   "owner with children": wizard({ children: 2, housingStatus: "ProprietaireAvecPret" }),
 }
 
@@ -119,6 +121,14 @@ it("counts the pension before the first result, until there is an income", () =>
   expect(countBeforeResult(pensioner, completed, "otherIncome")).toBe(2)
   expect(countBeforeResult({ ...pensioner, you: { pension: 20_000 } }, completed, "otherIncome")).toBe(1)
   expect(countBeforeResult({ ...pensioner, you: { pension: 20_000 } }, [...completed, "otherIncome"], "revenu")).toBe(0)
+})
+
+it("asks someone on benefits for the benefit first, and then for the tax withheld", () => {
+  const answers = wizard({ status: "Allocation", annualGrossIncome: 0 })
+  const main = getPages(answers).filter(({ group }) => group === "main")
+  expect(main.slice(-2).map(({ name }) => name)).toEqual(["Allocations", "Impôt retenu"])
+  expect(mapWizardAnswers(answers)).toMatchObject({ status: "incomplete", stepId: "otherIncome" })
+  expect(mapWizardAnswers({ ...answers, you: { unemployment: 20_000 } }).status).toBe("ready")
 })
 
 describe("the cards to choose from", () => {

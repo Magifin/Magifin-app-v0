@@ -426,6 +426,11 @@ describe("self-employed work on the form", () => {
     expect(answers.you).toMatchObject({ businessProfit: 40_000, businessContributions: 8_000, businessExpenses: 12_000 })
     expect(openSteps).toContain("activity")
   })
+  it("recognises someone on benefits, but keeps the main work next to them", () => {
+    expect(read([1001, "X"], [1260, "20.000,00"]).choices.status).toBe("Allocation")
+    expect(read([1001, "X"], [1266, "20.000,00"], [1250, "10.000,00"]).choices.status).toBe("Salarie")
+    expect(read([1001, "X"], [1266, "20.000,00"], [1600, "10.000,00"]).choices.status).toBe("Independant")
+  })
   it("adds up the parts of the result, and sees a director with a secondary activity", () => {
     const { answers } = accept([1001, "X"], [1600, "20.000,00"], [1604, "2.000,00"], [1610, "1.000,00"])
     expect(answers.you.businessProfit).toBe(23_000)

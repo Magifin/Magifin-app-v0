@@ -34,6 +34,7 @@ const STATUS = {
   Salarie: "Salarié(e)",
   Independant: "Indépendant(e)",
   Retraite: "Retraité(e)",
+  Allocation: "Au chômage ou en maladie",
   Etudiant: "Étudiant(e)",
 }
 const HOUSEHOLD = {

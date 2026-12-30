@@ -7,7 +7,7 @@ import type { AllExpenseDetails } from "@/lib/wizard/work-expenses"
 
 // === Types ===
 export type Region = "Wallonie" | "Bruxelles" | "Flandre" | null
-export type Status = "Salarie" | "Independant" | "Retraite" | "Etudiant" | null
+export type Status = "Salarie" | "Independant" | "Retraite" | "Allocation" | "Etudiant" | null
 export type HouseholdSituation =
   | "Isole"
   | "Couple"
@@ -164,6 +164,11 @@ export function bothHaveSalary(answers: WizardAnswers): boolean {
 /** A self-employed person only sees the page about the salary after saying they have one */
 export function hasSalaryStep(answers: WizardAnswers): boolean {
   return answers.status !== "Independant" || answers.alsoSalary === "Oui"
+}
+
+/** Someone who lives on a pension or a benefit is asked for that first, and then for the tax withheld on it */
+export function getMainTopic(answers: WizardAnswers): "pension" | "allowances" | null {
+  return answers.status === "Retraite" ? "pension" : answers.status === "Allocation" ? "allowances" : null
 }
 
 /** Someone on the declaration works as self-employed */
@@ -387,10 +392,10 @@ export function withDefaultAnswers(answers: Partial<WizardAnswers>): WizardAnswe
 /** The questions that apply to these answers, in the order of the screens */
 export function getAvailableSteps(answers: WizardAnswers): WizardStep[] {
   const steps = WIZARD_STEPS.filter((step) => !step.condition || step.condition(answers))
-  const mainId = answers.status === "Independant" ? "activity" : answers.status === "Retraite" ? "otherIncome" : null
+  const mainId = answers.status === "Independant" ? "activity" : getMainTopic(answers) ? "otherIncome" : null
   const main = steps.find((step) => step.id === mainId)
   if (!main || !hasSalaryStep(answers)) return steps
-  // The main income comes first: the activity, or the pension. The salary and the tax withheld follow.
+  // The main income comes first: the activity, the pension or the benefit. The salary and the tax withheld follow.
   return steps.flatMap((step) => (step === main ? [] : step.id === "revenu" ? [main, step] : [step]))
 }
 
