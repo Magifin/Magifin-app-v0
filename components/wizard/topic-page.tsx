@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react"
 import {
   Baby,
   Calculator,
+  CircleAlert,
   CircleX,
   Coffee,
   Globe,
@@ -47,6 +48,7 @@ import {
   EXPENSE_FIELDS,
   OTHER_EXPENSE_FIELDS,
   PENSION_FIELD,
+  SALARY_FIELDS,
   TOTAL_WITHHELD_FIELD,
   VOUCHERS_FIELD,
   otherIncomeGroups,
@@ -74,6 +76,8 @@ const ICONS: Record<string, LucideIcon> = {
   actualWorkExpenses: Calculator,
   rare: Star,
 }
+
+const [, WITHHELD_FIELD, CONTRIBUTION_FIELD] = SALARY_FIELDS
 
 interface Card {
   id: string
@@ -171,7 +175,7 @@ export function TopicPage({ pageId, openTopic, isChecked = false }: TopicPagePro
     const isOn = opened.includes(topic.id) || topic.fields.some(isFilled)
     // Next to a salary, the tax withheld on a benefit or a pension is easy to forget
     const asksWithheld =
-      !mainTopic && ["allowances", "pension"].includes(topic.id) && topic.fields.some(isFilled) && hasSalaryStep(answers)
+      !mainTopic && ["allowances", "pension"].includes(topic.id) && topic.fields.some(isFilled)
     return {
       id: topic.id,
       stepId,
@@ -189,8 +193,10 @@ export function TopicPage({ pageId, openTopic, isChecked = false }: TopicPagePro
         <>
           {topicContent()}
           {asksWithheld && (
-            <div className="mt-6 border-t border-border pt-5">
+            <div className="mt-6 space-y-5 border-t border-border pt-5">
               <PersonAmount field={TOTAL_WITHHELD_FIELD} {...withheldPeople} />
+              {/* Otherwise asked on the page about the salary */}
+              {topic.id === "allowances" && !hasSalaryStep(answers) && <PersonAmount field={CONTRIBUTION_FIELD} {...people} />}
             </div>
           )}
         </>
@@ -206,7 +212,7 @@ export function TopicPage({ pageId, openTopic, isChecked = false }: TopicPagePro
         ) : fields.length === 1 ? (
           <PersonAmount field={{ ...first, label: "Montant de l'année" }} {...props} />
         ) : (
-          <OptionalAmounts groups={[{ title: "", fields }]} {...props} />
+          <OptionalAmounts groups={[{ title: "", fields }]} kept={kept} {...props} />
         )
       )
     }
@@ -387,7 +393,12 @@ export function TopicPage({ pageId, openTopic, isChecked = false }: TopicPagePro
       return
     }
     setOpened([])
-    kept.close([...INCOME_TOPICS.flatMap(({ fields }) => fields), ...DIVIDEND_FIELDS.map(({ id }) => id)])
+    // A card that was closed before keeps its own amounts
+    const isOpen = (id: string) => cards.some((card) => card.id === id && card.isOn)
+    kept.close([
+      ...INCOME_TOPICS.filter(({ id }) => isOpen(id)).flatMap(({ fields }) => fields),
+      ...(isOpen("dividends") ? DIVIDEND_FIELDS.map(({ id }) => id) : []),
+    ])
     setAnswer("hasDividends", "Non")
   }
   const isNothingChosen = asksFirst && hasOther === "Oui" && !hasChosen
@@ -484,6 +495,15 @@ export function TopicPage({ pageId, openTopic, isChecked = false }: TopicPagePro
         <p className="mt-4 text-xs text-muted-foreground">
           Vos montants sont enregistrés automatiquement. Pour retirer un choix, cliquez encore dessus.
         </p>
+      )}
+      {kept.mustCheckWithheld && (
+        <div role="status" className="mt-6 rounded-xl border border-border bg-card p-5">
+          <p className="mb-4 flex items-start gap-2 text-sm font-semibold text-foreground">
+            <CircleAlert className="h-5 w-5 shrink-0 text-amber-600" aria-hidden />
+            Vous avez retiré un revenu. Indiquez ici seulement l&apos;impôt retenu sur votre salaire.
+          </p>
+          <PersonAmount field={WITHHELD_FIELD} {...withheldPeople} />
+        </div>
       )}
       {isIncomeMissing && (
         <div className="mt-8 space-y-3" data-open-question={!answers.noIncome || undefined}>

@@ -1,6 +1,6 @@
 import { bothHaveSalary, getAvailableSteps, getMainTopic, getUncoveredCases, childrenUnderThreeInChildcare, hasActivity, hasChildren, hasLegalPartner, hasSalaryStep, isCouple, isDeclaredLoan, isOtherHomeLoan, type IncomeBracket, type WizardAnswers } from "@/lib/wizard/answers"
 import { ACTIVITY_FIELDS, PUBLIC_SERVANT_FIELD, SALARY_FIELDS, type PersonDetails, type PersonFieldId } from "@/lib/wizard/person-fields"
-import { firstPerson } from "@/lib/wizard/people"
+import { firstPerson, hasBenefits } from "@/lib/wizard/people"
 import type { HouseholdInput, PersonInput } from "./types"
 
 export interface TaxRequest {
@@ -60,9 +60,12 @@ function detailsOf(answers: WizardAnswers): PersonDetails[] {
   const hidden = [
     ...(hasActivity(answers) ? [] : ACTIVITY_FIELDS),
     ...(hasSalaryStep(answers) ? [] : [...SALARY_FIELDS, PUBLIC_SERVANT_FIELD]),
-  ]
-  const none = Object.fromEntries(hidden.map(({ id }) => [id, undefined]))
-  return allDetailsOf(answers).map((d) => ({ ...d, ...none }))
+  ].map(({ id }) => id)
+  const people = allDetailsOf(answers)
+  // Without the page about the salary, the tax withheld on a benefit or a pension is asked next to it
+  const asked: PersonFieldId[] = people.some(hasBenefits) ? ["taxWithheld", "socialContributionWithheld"] : []
+  const none = Object.fromEntries(hidden.filter((id) => !asked.includes(id)).map((id) => [id, undefined]))
+  return people.map((d) => ({ ...d, ...none }))
 }
 
 function allDetailsOf(answers: WizardAnswers): PersonDetails[] {

@@ -37,9 +37,9 @@ export function UncoveredCases({ options, value, onChange }: UncoveredCasesProps
         <button
           type="button"
           onClick={() => onChange([])}
-          className="flex min-h-14 items-center gap-3 rounded-xl border border-primary bg-card p-4 text-left text-sm font-semibold text-primary transition-colors hover:bg-primary/5 sm:col-span-2"
+          className="flex min-h-14 items-center gap-3 rounded-xl border border-border bg-card p-4 text-left text-sm font-semibold text-foreground transition-colors hover:border-primary/40 sm:col-span-2"
         >
-          <Check className="h-4 w-4 shrink-0" aria-hidden />
+          <span className="h-4 w-4 shrink-0 rounded-[4px] border border-input" aria-hidden />
           Aucun de ces cas
         </button>
         {options.map(({ id, label, text }) => {
