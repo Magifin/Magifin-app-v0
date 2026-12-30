@@ -4,6 +4,7 @@ import { withDefaultAnswers, type WizardAnswers } from "@/lib/wizard/answers"
 import {
   ACTIVITY_FIELDS,
   EXPENSE_FIELDS,
+  fieldLabel,
   OTHER_EXPENSE_FIELDS,
   OTHER_INCOME_GROUPS,
   PROPERTY_FIELDS,
@@ -45,7 +46,7 @@ describe("the list of answers behind a result", () => {
       you: Object.fromEntries(fields.map((field) => [field.id, 1])),
     })
     const labels = listAnswers(answers).map((line) => line.label)
-    for (const field of fields) expect(labels).toContain(field.label)
+    for (const field of fields) expect(labels).toContain(fieldLabel(field, answers.taxYear))
   })
 
   it("marks what was read in a declaration", () => {

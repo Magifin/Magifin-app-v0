@@ -172,7 +172,7 @@ export function ResultsContent() {
         <SaveConflict onSolved={openFolder} />
       ) : (
         <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-5">
-          <p className="text-destructive">Votre simulation n&apos;est pas encore sauvegardée. {saveError.message}</p>
+          <p className="text-destructive">Votre simulation n&apos;est pas encore enregistrée. {saveError.message}</p>
           <Button className="mt-4" onClick={() => void openFolder()}>
             Réessayer
           </Button>

@@ -89,7 +89,7 @@ export const KINDS: Record<GainKind, KindInfo> = {
     description: "Branche 21 ou 23",
     isWithheld: true,
     isKnown: true,
-    info: "Votre épargne-pension et votre assurance-groupe ne sont pas concernées.",
+    info: "Votre épargne pension et votre assurance-groupe ne sont pas concernées.",
   },
 }
 

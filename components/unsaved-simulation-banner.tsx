@@ -60,8 +60,8 @@ export function UnsavedSimulationBanner({ className, isSecondary }: UnsavedSimul
               <AlertDialogTitle>{isChange ? "Supprimer vos changements\u00A0?" : "Supprimer vos réponses\u00A0?"}</AlertDialogTitle>
               <AlertDialogDescription>
                 {isChange
-                  ? "Votre simulation sauvegardée reste comme elle était."
-                  : "Cette simulation n'est pas sauvegardée. Vous devrez recommencer."}
+                  ? "Votre simulation enregistrée reste comme elle était."
+                  : "Cette simulation n'est pas enregistrée. Vous devrez recommencer."}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

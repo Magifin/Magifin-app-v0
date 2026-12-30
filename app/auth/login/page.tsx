@@ -40,7 +40,7 @@ function LoginForm() {
     if (authError) {
       setError(
         authError.message === "Invalid login credentials"
-          ? "Email ou mot de passe incorrect"
+          ? "E-mail ou mot de passe incorrect"
           : "Une erreur est survenue. Veuillez réessayer."
       )
       setIsSubmitting(false)
@@ -85,7 +85,7 @@ function LoginForm() {
                 htmlFor="email"
                 className="mb-2 block text-sm font-medium text-foreground"
               >
-                Email
+                E-mail
               </Label>
               <div className="relative">
                 <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />

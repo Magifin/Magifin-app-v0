@@ -64,7 +64,7 @@ export const FAQ: { title: string; items: Question[] }[] = [
       {
         question: "De quoi ai-je besoin\u00A0?",
         answer:
-          "Le plus rapide est le PDF de votre déclaration, à télécharger dans MyMinfin. Sinon, prenez vos fiches de revenus et les attestations de vos dépenses, par exemple la garde d'enfants ou l'épargne-pension. Vous pouvez aussi commencer sans rien et ajouter les montants plus tard.",
+          "Le plus rapide est le PDF de votre déclaration, à télécharger dans MyMinfin. Sinon, prenez vos fiches de revenus et les attestations de vos dépenses, par exemple la garde d'enfants ou l'épargne pension. Vous pouvez aussi commencer sans rien et ajouter les montants plus tard.",
       },
       {
         question: "Dois-je créer un compte\u00A0?",
@@ -149,7 +149,7 @@ export const FAQ: { title: string; items: Question[] }[] = [
       {
         question: "Magifin vend-il des assurances\u00A0?",
         answer:
-          "Non. Magifin vous montre ce qu'une épargne-pension peut vous faire gagner. Assurances Maron, courtier inscrit à la FSMA, vous conseille et vous fait une offre.",
+          "Non. Magifin vous montre ce qu'une épargne pension peut vous faire gagner. Assurances Maron, courtier inscrit à la FSMA, vous conseille et vous fait une offre.",
       },
       {
         question: "Une demande m'engage-t-elle\u00A0?",

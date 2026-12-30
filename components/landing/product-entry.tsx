@@ -21,7 +21,7 @@ const PRODUCTS = [
   {
     Drawing: InsuranceDrawing,
     title: "Assurances",
-    text: "Voyez combien une épargne-pension fait baisser votre impôt. Notre partenaire Assurances Maron vous conseille et vous fait une offre.",
+    text: "Voyez combien une épargne pension fait baisser votre impôt. Notre partenaire Assurances Maron vous conseille et vous fait une offre.",
     action: (
       <Button variant="outline" className="w-full" asChild>
         <Link href={PUBLIC_INSURANCE_URL}>

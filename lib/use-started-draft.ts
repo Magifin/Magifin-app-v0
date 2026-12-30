@@ -35,7 +35,7 @@ export function useStartedDraft(): StartedDraft | null {
 
   return {
     title: isChange
-      ? "Vos changements ne sont pas encore sauvegardés"
+      ? "Vos changements ne sont pas encore enregistrés"
       : answers.taxYear
         ? `Votre déclaration fiscale ${answers.taxYear} est commencée`
         : "Votre simulation est commencée",

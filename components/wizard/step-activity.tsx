@@ -13,7 +13,7 @@ import { UncoveredCases, type UncoveredCasesProps } from "@/components/wizard/un
 import {
   ACTIVITY_CHOICES,
   ACTIVITY_KINDS,
-  ADVANCE_FIELDS,
+  advanceFields,
   RARE_ACTIVITY_FIELDS,
   type ActivityKind,
   type PersonDetails,
@@ -50,13 +50,14 @@ export function StepActivity({ document, taxYear, onClear, cases, salary, ...peo
 
   const year = taxYear ? ` en ${taxYear - 1}` : ""
   const isFilled = ({ id }: PersonField) => (people.you[id] ?? people.partner?.[id]) !== undefined
+  const advances = advanceFields(taxYear)
   const [isAdvancesOpen, setIsAdvancesOpen] = useState(false)
-  const hasAdvances = isAdvancesOpen || ADVANCE_FIELDS.some(isFilled)
+  const hasAdvances = isAdvancesOpen || advances.some(isFilled)
   // Only when the page opens: it should not close while someone unticks a line
   const [startsWithRare] = useState(() => RARE_ACTIVITY_FIELDS.some(isFilled))
   const toggleAdvances = (open: boolean) => {
     setIsAdvancesOpen(open)
-    if (!open) onClear(ADVANCE_FIELDS.map(({ id }) => id))
+    if (!open) onClear(advances.map(({ id }) => id))
   }
 
   /** The income that the calculation of the expenses needs first */
@@ -184,7 +185,7 @@ export function StepActivity({ document, taxYear, onClear, cases, salary, ...peo
                 </div>
                 {hasAdvances && (
                   <div className="mt-4 grid gap-x-6 gap-y-5 pl-7 sm:grid-cols-2">
-                    {ADVANCE_FIELDS.map((field) => (
+                    {advances.map((field) => (
                       <PersonAmount key={field.id} field={field} {...people} />
                     ))}
                   </div>
@@ -204,8 +205,8 @@ export function StepActivity({ document, taxYear, onClear, cases, salary, ...peo
 /** The amount that counts, once there is something to subtract */
 function SalesMinusPurchases({ you, partner }: PeopleProps) {
   const lines = [
-    { name: partner ? "Vous : ventes" : "Ventes", details: you },
-    ...(partner ? [{ name: "Partenaire : ventes", details: partner }] : []),
+    { name: partner ? "Vous : ventes et prestations" : "Ventes et prestations", details: you },
+    ...(partner ? [{ name: "Partenaire : ventes et prestations", details: partner }] : []),
   ].filter(({ details }) => (details.businessPurchases ?? 0) > 0 && (details.businessProfit ?? 0) > 0)
   return lines.map(({ name, details }) => (
     <p key={name} aria-live="polite" className="mt-3 text-sm text-foreground">

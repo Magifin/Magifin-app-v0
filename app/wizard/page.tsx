@@ -387,9 +387,9 @@ function WizardContent() {
                 editingSimulationId={editingSimulationId}
                 onSaved={() => setChangedElsewhere(false)}
                 trigger={
-                  <Button variant="outline" size="sm" className="gap-2" aria-label="Sauvegarder">
+                  <Button variant="outline" size="sm" className="gap-2" aria-label="Enregistrer">
                     <Save className="h-4 w-4" />
-                    <span className="hidden sm:inline">Sauvegarder</span>
+                    <span className="hidden sm:inline">Enregistrer</span>
                   </Button>
                 }
               />
