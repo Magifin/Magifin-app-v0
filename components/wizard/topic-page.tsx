@@ -49,6 +49,7 @@ import {
   TOTAL_WITHHELD_FIELD,
   VOUCHERS_FIELD,
   otherIncomeGroups,
+  DIVIDEND_FIELDS,
   type PersonField,
   type PersonFieldId,
 } from "@/lib/wizard/person-fields"
@@ -211,11 +212,11 @@ export function TopicPage({ pageId, openTopic, isChecked = false }: TopicPagePro
     stepId: "otherIncome",
     icon: TrendingUp,
     label: "Dividendes d'actions",
-    description: "Une partie de l'impôt retenu peut vous être rendue",
+    description: "Une première partie n'est pas imposée",
     isOn: receivedDividends(answers) === "Oui",
     onChange: (isOn) => {
       setAnswer("hasDividends", isOn ? "Oui" : "Non")
-      if (!isOn) onClear(["dividendTaxWithheld"])
+      if (!isOn) onClear(DIVIDEND_FIELDS.map(({ id }) => id))
     },
     content: <DividendAmount {...people} />,
   }
@@ -371,7 +372,7 @@ export function TopicPage({ pageId, openTopic, isChecked = false }: TopicPagePro
       return
     }
     setOpened([])
-    onClear([...INCOME_TOPICS.flatMap(({ fields }) => fields), "dividendTaxWithheld"])
+    onClear([...INCOME_TOPICS.flatMap(({ fields }) => fields), ...DIVIDEND_FIELDS.map(({ id }) => id)])
     setAnswer("hasDividends", "Non")
   }
   const isNothingChosen = asksFirst && hasOther === "Oui" && !hasChosen

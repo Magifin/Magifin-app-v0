@@ -68,7 +68,17 @@ const ADVANTAGES: { id: string; remove: (input: HouseholdInput) => HouseholdInpu
       })),
   },
   { id: "donations", remove: (i) => ({ ...i, donations: 0 }) },
-  { id: "dividends", remove: (i) => mapPeople(i, (p) => ({ ...p, dividendTaxWithheld: 0 })) },
+  {
+    id: "dividends",
+    // Without the exempt part, everything received abroad would be taxed
+    remove: (i) =>
+      mapPeople(i, (p) => ({
+        ...p,
+        dividendTaxWithheld: 0,
+        foreignDividends: 0,
+        investmentStandard: (p.investmentStandard ?? 0) + (p.foreignDividends ?? 0),
+      })),
+  },
 ]
 
 function appliedOptimizations(savings: Saving[]): AppliedOptimizations {

@@ -195,6 +195,10 @@ describe("the amounts of the advantages", () => {
       getIncompleteItems(wizard({ hasDividends, ...changes })).some((item) => item.id === "dividends")
     expect(isMissing({})).toBe(expected)
     expect(isMissing({ you: { dividendTaxWithheld: 120 } })).toBe(false)
+    // Nothing was withheld abroad, so there is nothing to promise
+    const abroad = { hasDividends, you: { foreignDividends: 500 } }
+    expect(isMissing(abroad)).toBe(false)
+    expect(answerFor("paid", abroad).report.opportunities.some((o) => o.id === "dividends")).toBe(false)
   })
 
   it("only promises pension savings below the ceiling", () => {
@@ -255,6 +259,7 @@ describe("the filing guide", () => {
       "employee with savings and gifts",
       { pensionSaving: "Oui", pensionSavingAmount: 900, donations: 250, you: { dividendTaxWithheld: 120 } },
     ],
+    ["employee with a foreign broker", { you: { dividendTaxWithheld: 60, foreignDividends: 1_500 } }],
     ["employee with real expenses", { you: { actualWorkExpenses: 9_000 } }],
     [
       "married couple",

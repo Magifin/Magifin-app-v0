@@ -8,11 +8,12 @@ import type { PersonFieldId } from "@/lib/wizard/person-fields"
 import type { WizardAnswers } from "@/lib/wizard-store"
 
 export type Person = "you" | "partner"
-/** These two are no amounts, but the calculation waits for them in the same way */
-type MissingId = AmountId | "mortgageYear" | "childcareUnderThree"
+/** These are no amounts, but the calculation waits for them in the same way */
+type MissingId = AmountId | "mortgageYear" | "childcareUnderThree" | "dividends"
 const OTHER_QUESTIONS: Record<string, MissingId> = {
   mortgage_year: "mortgageYear",
   childcare_under_three: "childcareUnderThree",
+  dividends: "dividends",
 }
 export interface MissingAmount {
   id: MissingId

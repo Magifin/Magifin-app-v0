@@ -118,7 +118,6 @@ const INCOMPLETE_AMOUNTS: Record<string, AmountId> = {
   tax_withheld: "taxWithheld",
   social_contribution: "socialContributionWithheld",
   director_contribution: "directorContributionWithheld",
-  dividends: "dividendTaxWithheld",
   service_vouchers: "serviceVouchers",
   pension: "pensionSavings",
   mortgage_amount: "mortgageAmount",

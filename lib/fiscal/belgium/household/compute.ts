@@ -711,7 +711,7 @@ function computeWithShare(
   const investmentTax = sum(
     people.map(
       (p) =>
-        positive(p.investmentStandard) * rule("investment_rate_standard") +
+        (positive(p.investmentStandard) + taxableForeignDividends(p, rule)) * rule("investment_rate_standard") +
         positive(p.investmentReduced) * rule("investment_rate_reduced"),
     ),
   )
@@ -841,6 +841,12 @@ function withNormalTaxation(input: HouseholdInput): HouseholdInput {
 }
 
 /** Tax of a household in Wallonia, for employees, self-employed people and pensioners. The rules come from `rule`, never from this file. */
+/** The exempt part counts once for each person: first for the dividends on which a Belgian bank withheld tax */
+export function taxableForeignDividends(p: PersonInput, rule: RuleBook): number {
+  const used = positive(p.dividendTaxWithheld) / rule("dividend_withholding_rate")
+  return positive(positive(p.foreignDividends) - positive(rule("dividend_exempt_max") - used))
+}
+
 export function computeHouseholdTax(
   input: HouseholdInput,
   rule: RuleBook = loadRuleBook(input.filingYear),
