@@ -231,3 +231,55 @@ describe("special social security contribution", () => {
     expect(Math.abs(result.balance - 3_322.84)).toBeLessThan(0.05)
   })
 })
+
+/** Entered by Gaetan in Tax-Calc on 30 December 2026, municipal tax 8% */
+describe("same result as Tax-Calc for benefits, shared custody and declaration 2025", () => {
+  const compute = (input: Omit<HouseholdInput, "municipalRate">) => computeHouseholdTax({ ...input, municipalRate: 0.08 })
+  const matches = (result: ReturnType<typeof compute>, official: number) =>
+    expect(Math.abs(result.balance - official)).toBeLessThan(0.05)
+
+  it("year of the marriage, taxed alone with one child: the single parent amount stays", () => {
+    const result = compute({ filingYear: 2026, people: [{ salary: 30_000 }], children: { count: 1 }, otherAdult: true })
+    matches(result, -3_718.3)
+  })
+  it("unemployment benefits: the special contribution is due without a salary", () => {
+    const result = compute({ filingYear: 2026, people: [{ salary: 0, unemployment: 20_000 }] })
+    expect(result.totalTax).toBeCloseTo(107.88, 1)
+    expect(result.socialContribution).toBeCloseTo(70.4, 2)
+    matches(result, -178.28)
+  })
+  it("sickness benefits: the special contribution is due without a salary", () => {
+    const result = compute({ filingYear: 2026, people: [{ salary: 0, sickness: 24_000, taxWithheld: 2_600 }] })
+    expect(result.socialContribution).toBeCloseTo(162.03, 2)
+    matches(result, 875.67)
+  })
+  it("two children in shared custody", () => {
+    matches(
+      compute({
+        filingYear: 2026,
+        people: [{ salary: 35_000, taxWithheld: 7_000, socialContributionWithheld: 250 }],
+        sharedChildren: { count: 2 },
+      }),
+      1_478.42,
+    )
+  })
+  it("single employee, filed in 2025", () => {
+    matches(
+      compute({
+        filingYear: 2025,
+        people: [{ salary: 45_000, taxWithheld: 12_000, socialContributionWithheld: 400 }],
+      }),
+      -162.99,
+    )
+  })
+  it("single parent with two children, one under 3, filed in 2025 (version IPP_EX_2025 V_1.8.0)", () => {
+    const result = compute({
+      filingYear: 2025,
+      people: [{ salary: 38_000, taxWithheld: 800, socialContributionWithheld: 300 }],
+      children: { count: 2, underThree: 1 },
+    })
+    expect(result.people[0].taxFreeCredit).toBeCloseTo(5_126, 2)
+    expect(result.incomeTax).toBeCloseTo(5_617.5, 2)
+    matches(result, -5_236.18)
+  })
+})
