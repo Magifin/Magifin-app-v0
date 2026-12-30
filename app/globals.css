@@ -19,7 +19,7 @@
   --secondary: oklch(0.95 0.01 155);
   --secondary-foreground: oklch(0.20 0.04 160);
   --muted: oklch(0.94 0.008 155);
-  --muted-foreground: oklch(0.50 0.02 160);
+  --muted-foreground: oklch(0.41 0.022 160);
   --accent: oklch(0.55 0.12 165);
   --accent-foreground: oklch(0.98 0.005 155);
   --destructive: oklch(0.577 0.245 27.325);
@@ -45,6 +45,14 @@
   --sidebar-accent-foreground: oklch(0.38 0.08 164);
   --sidebar-border: oklch(0.55 0.085 163);
   --sidebar-ring: oklch(0.45 0.08 160);
+}
+
+/* The two small sizes, a step larger than the defaults: 13 and 15 pixels */
+@theme {
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.45;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.5;
 }
 
 @theme inline {
