@@ -272,7 +272,9 @@ function WizardContent() {
   // What is on this page is checked by reading it: the amount follows while it is open
   const estimate = useEstimate(answers, isReady && (canViewResults || isStopped), page.stepIds.join())
   // After an import, or when someone came back to change one answer, the result is what they are waiting for
-  const isResultFirst = canViewResults && (resultOpened || answers.importedSteps.length > 0)
+  // Before the result was seen once, the secondary questions come first: the result is only a way out
+  const isWayOut = page.group === "secondary" && !resultOpened && returnTab !== "remplir"
+  const isResultFirst = canViewResults && !isWayOut && (resultOpened || answers.importedSteps.length > 0)
 
   // The answers when this page opened, to know whether something was filled in
   const [opened, setOpened] = useState({ pageId: page.id, answers })
@@ -663,13 +665,13 @@ function WizardContent() {
                     )}
                     {showResults && !isStopped && (
                       <Button
-                        variant={isResultFirst || isLastPage ? "default" : "outline"}
+                        variant={isResultFirst || isLastPage ? "default" : isWayOut ? "ghost" : "outline"}
                         onClick={isLastPage && isAnswered ? handleNext : handleViewResults}
                         disabled={!canViewResults && !isAnswered && !isActivity && !isOnIncomePage && !needsSalary}
-                        className={cn(!isResultFirst && !isLastPage && "border-primary text-primary hover:bg-primary/10 hover:text-primary")}
+                        className={cn(!isResultFirst && !isLastPage && !isWayOut && "border-primary text-primary hover:bg-primary/10 hover:text-primary")}
                       >
-                        {resultsLabel}
-                        <ArrowRight className="hidden h-4 w-4 sm:block" aria-hidden />
+                        {isWayOut && !isLastPage ? "M'arrêter ici" : resultsLabel}
+                        {(!isWayOut || isLastPage) && <ArrowRight className="hidden h-4 w-4 sm:block" aria-hidden />}
                       </Button>
                     )}
                   </div>

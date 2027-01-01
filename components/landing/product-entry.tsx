@@ -34,15 +34,9 @@ const PRODUCTS = [
   {
     Drawing: FinanceDrawing,
     title: "Finances personnelles",
-    text: "Voyez combien mettre de côté pour atteindre votre objectif. Le budget et le patrimoine arrivent ensuite.",
+    text: "Votre budget, votre épargne et votre patrimoine, au même endroit que vos impôts.",
     action: (
-      <Button variant="outline" className="w-full" asChild>
-        {/* Not a Link: it would remember the way to the login page, and signing in would lead back there */}
-        <a href="/dashboard/epargne">
-          Calculer mon épargne
-          <ArrowRight className="ml-1 h-4 w-4" />
-        </a>
-      </Button>
+      <p className="flex min-h-9 items-center justify-center text-sm font-semibold text-foreground">Bientôt disponible</p>
     ),
   },
 ]

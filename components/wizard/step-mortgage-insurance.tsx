@@ -54,7 +54,7 @@ export function StepMortgageInsurance({
   return (
     <div>
       <StepHeading
-        hint="Certaines assurances liées au crédit logement peuvent offrir des avantages fiscaux."
+        hint="L'assurance solde restant dû et votre prêt partagent un seul maximum d'avantage par personne. Si vos remboursements suffisent pour l'atteindre, l'assurance n'ajoute rien. Sinon, elle compte aussi, jusqu'à ce maximum. Une assurance incendie ou une protection juridique ne baisse pas l'impôt."
         title="Avez-vous souscrit une assurance à l'occasion de votre crédit logement&nbsp;?"
         text="Exemples : solde restant dû (assurance vie), incendie habitation, protection juridique…"
       />
@@ -137,8 +137,8 @@ export function StepMortgageInsurance({
           {category === "solde_restant_du" && effect !== "counts" && (
             <p className="mt-5 text-sm text-foreground">
               {effect === "alreadyMax"
-                ? "Votre prêt donne déjà l'avantage maximum. Cette assurance n'y ajoute rien : pas de montant à indiquer."
-                : "Votre prêt ne donne pas d'avantage, et son assurance non plus : pas de montant à indiquer."}
+                ? `Pas de montant à indiquer. Votre prêt et cette assurance partagent un seul maximum, et vos remboursements suffisent déjà pour l'atteindre. Même payée ${paidIn}, l'assurance ne change pas votre résultat.`
+                : "Pas de montant à indiquer. Votre prêt est trop récent pour donner un avantage fiscal, et son assurance aussi."}
             </p>
           )}
           {category === "solde_restant_du" && effect === "counts" && (
@@ -158,14 +158,15 @@ export function StepMortgageInsurance({
                 />
                 <p className="mt-2 text-xs text-muted-foreground">
                   Payée en une fois&nbsp;? Elle compte seulement pour l&apos;année du paiement. Payée chaque mois ou chaque
-                  année&nbsp;? Additionnez ce que vous avez payé {paidIn}. Rien payé {paidIn}&nbsp;? Mettez 0.
+                  année&nbsp;? Additionnez ce que vous avez payé {paidIn}. Rien payé {paidIn}&nbsp;? Mettez 0. Ce
+                  montant s&apos;ajoute à vos remboursements, jusqu&apos;au maximum de l&apos;avantage.
                 </p>
               </div>
 
               <div className="flex items-center gap-3">
                 <Checkbox
                   id="linkedToLoan"
-                  checked={linkedToLoan ?? false}
+                  checked={linkedToLoan ?? true}
                   onCheckedChange={(checked) =>
                     onLinkedToLoanChange(checked === true)
                   }
@@ -174,9 +175,12 @@ export function StepMortgageInsurance({
                   htmlFor="linkedToLoan"
                   className="text-sm text-muted-foreground"
                 >
-                  {"Ce contrat sert uniquement à garantir ou à rembourser ce crédit"}
+                  Cette assurance sert seulement à rembourser ce prêt si vous décédez. C&apos;est presque toujours le cas.
                 </Label>
               </div>
+              {linkedToLoan === false && (
+                <p className="text-sm text-foreground">Ce montant n&apos;est alors pas compté avec votre prêt.</p>
+              )}
             </div>
           )}
 

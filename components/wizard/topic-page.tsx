@@ -106,6 +106,8 @@ interface TopicPageProps {
   isChecked?: boolean
 }
 
+const SAVED_TEXT = "Vos montants sont enregistrés automatiquement. Pour retirer un choix, cliquez encore dessus."
+
 /** Cards to choose from, instead of a question for each amount. What is not chosen does not apply. */
 export function TopicPage({ pageId, openTopic, isChecked = false }: TopicPageProps) {
   const { state, setAnswer } = useWizard()
@@ -461,6 +463,20 @@ export function TopicPage({ pageId, openTopic, isChecked = false }: TopicPagePro
         </div>
       )}
       <div className={cn("mt-6 grid grid-flow-dense gap-3 sm:grid-cols-2", asksFirst && hasOther !== "Oui" && "hidden")}>
+        {/* One line above the cards. It never throws away amounts: each card does that for itself. */}
+        {!asksFirst &&
+          (hasChosen ? (
+            <p className="flex min-h-21 items-center text-sm text-muted-foreground sm:col-span-2">{SAVED_TEXT}</p>
+          ) : (
+            <TopicCard
+              icon={CircleX}
+              label="Rien de tout cela"
+              description="Passer à la suite"
+              isWide
+              isOn={isNothing}
+              onToggle={() => questions.forEach((key) => setAnswer(key, isNothing ? null : "Non"))}
+            />
+          ))}
         {cards.map(({ id, stepId, content, onChange, isEmpty, ...card }) => (
           <TopicCard
             key={id}
@@ -480,22 +496,8 @@ export function TopicPage({ pageId, openTopic, isChecked = false }: TopicPagePro
             </MissingAmounts>
           </TopicCard>
         ))}
-        {/* It never throws away amounts: each card does that for itself */}
-        {!asksFirst && !hasChosen && (
-          <TopicCard
-            icon={CircleX}
-            label="Rien de tout cela"
-            description="Passer à la suite"
-            isOn={isNothing}
-            onToggle={() => questions.forEach((key) => setAnswer(key, isNothing ? null : "Non"))}
-          />
-        )}
       </div>
-      {hasChosen && (
-        <p className="mt-4 text-xs text-muted-foreground">
-          Vos montants sont enregistrés automatiquement. Pour retirer un choix, cliquez encore dessus.
-        </p>
-      )}
+      {asksFirst && hasChosen && <p className="mt-4 text-xs text-muted-foreground">{SAVED_TEXT}</p>}
       {kept.mustCheckWithheld && (
         <div role="status" className="mt-6 rounded-xl border border-border bg-card p-5">
           <p className="mb-4 flex items-start gap-2 text-sm font-semibold text-foreground">

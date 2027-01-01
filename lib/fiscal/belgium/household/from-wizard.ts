@@ -134,7 +134,8 @@ function person(details: PersonDetails): PersonInput {
 export function loanPremium(answers: WizardAnswers): number {
   return answers.mortgageInsuranceYesNo === "Oui" &&
     answers.mortgageInsuranceCategory === "solde_restant_du" &&
-    answers.mortgageInsuranceLinkedToLoan
+    // Ticked unless the person says otherwise
+    answers.mortgageInsuranceLinkedToLoan !== false
     ? (answers.mortgageInsuranceAnnualPremium ?? 0)
     : 0
 }
