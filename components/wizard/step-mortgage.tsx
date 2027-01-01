@@ -17,8 +17,9 @@ interface StepMortgageProps {
   needsYear: boolean
   /** Interest on a loan for another property no longer counts */
   hasInterest: boolean
-  /** The tax return has one amount for both */
+  /** One amount for both */
   isInterestIncluded: boolean
+  taxYear: number | null
   mortgageInterest: number | null
   mortgageCapital: number | null
   /** Null when the person files alone */
@@ -49,6 +50,7 @@ export function StepMortgage({
   needsYear,
   hasInterest,
   isInterestIncluded,
+  taxYear,
   mortgageInterest,
   mortgageCapital,
   loanAmount,
@@ -60,11 +62,14 @@ export function StepMortgage({
   onCapitalChange,
 }: StepMortgageProps) {
   const isMissing = useIsMissing()
+  const paidIn = taxYear ? `en ${taxYear - 1}` : "dans l'année"
+  const total =
+    mortgageInterest === null && mortgageCapital === null ? null : (mortgageInterest ?? 0) + (mortgageCapital ?? 0)
   return (
     <div>
       <StepHeading
         hint="En Wallonie, l'avantage fiscal dépend surtout de l'année de votre prêt."
-        title="Avez-vous remboursé un crédit hypothécaire cette année&nbsp;?"
+        title={`Avez-vous remboursé un crédit hypothécaire ${paidIn}\u00A0?`}
         text="Ces montants figurent sur l'attestation fiscale annuelle de votre banque."
       />
       <YesNoChoice
@@ -72,7 +77,7 @@ export function StepMortgage({
         onChange={onHasChange}
         icon={CreditCard}
         yes="J'ai remboursé un prêt"
-        no="Pas de remboursement cette année"
+        no={`Pas de remboursement ${paidIn}`}
       />
 
       {hasMortgagePayments === "Oui" && (
@@ -154,7 +159,7 @@ export function StepMortgage({
             </>
           )}
 
-          {hasInterest ? (
+          {isInterestIncluded ? null : hasInterest ? (
             <div>
               <label htmlFor="mortgage-interest" className="mb-2 block text-sm font-medium text-foreground">
                 Intérêts payés dans l&apos;année
@@ -164,11 +169,6 @@ export function StepMortgage({
                 value={mortgageInterest}
                 onChange={(v) => onInterestChange(v ?? null)}
               />
-              {isInterestIncluded && (
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Laissez vide : votre déclaration les compte avec le capital, ci-dessous.
-                </p>
-              )}
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">
@@ -178,13 +178,22 @@ export function StepMortgage({
           )}
           <div>
             <label htmlFor="mortgage-capital" className="mb-2 block text-sm font-medium text-foreground">
-              {isInterestIncluded ? "Intérêts et capital remboursés dans l'année" : "Capital remboursé dans l'année"}
+              {isInterestIncluded ? `Total remboursé ${paidIn}, intérêts compris` : "Capital remboursé dans l'année"}
             </label>
             <AmountInput
               id="mortgage-capital"
-              value={mortgageCapital}
-              onChange={(v) => onCapitalChange(v ?? null)}
+              value={isInterestIncluded ? total : mortgageCapital}
+              onChange={(v) => {
+                onCapitalChange(v ?? null)
+                if (isInterestIncluded && mortgageInterest !== null) onInterestChange(null)
+              }}
             />
+            {isInterestIncluded && (
+              <p className="mt-2 text-xs text-muted-foreground">
+                Additionnez vos mensualités {taxYear ? `de ${taxYear - 1}` : "de l'année"}, sans l&apos;assurance. Le montant exact est sur
+                l&apos;attestation de votre banque.
+              </p>
+            )}
           </div>
 
           {borrowers && (

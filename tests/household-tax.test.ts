@@ -70,15 +70,31 @@ describe("couple", () => {
 
 describe("Walloon housing", () => {
   it("housing cheque: 1,520 and 125 per child, halved after 10 years", () => {
-    const cheque = (firstTenYears: boolean) =>
-      computeHouseholdTax({
+    const cheque = (firstTenYears: boolean) => {
+      const result = computeHouseholdTax({
         filingYear: 2027,
         people: [{ salary: 30_000, housingCheque: { paid: 9_000, firstTenYears } }],
         children: { count: 2 },
         municipalRate: 0.08,
-      }).refundableCredits.housingCheque
-    expect(cheque(true)).toBe(1_770)
-    expect(cheque(false)).toBe(885)
+      })
+      return result.people[0].reductions.housingCheque + result.refundableCredits.housingCheque
+    }
+    expect(cheque(true)).toBeCloseTo(1_770, 6)
+    expect(cheque(false)).toBeCloseTo(885, 6)
+  })
+  it("housing cheque: lowers the municipal tax, and only the part above the tax is paid out", () => {
+    const compute = (salary: number, paid: number) =>
+      computeHouseholdTax({
+        filingYear: 2026,
+        people: [{ salary, housingCheque: { paid, firstTenYears: true } }],
+        municipalRate: 0.08,
+      })
+    const gain = (salary: number, paid: number) => compute(salary, paid).balance - compute(salary, 0).balance
+    // Enough tax: 1,000 less tax, and 8% of it less municipal tax
+    expect(gain(40_000, 1_000)).toBeCloseTo(1_080, 6)
+    expect(compute(40_000, 1_000).refundableCredits.housingCheque).toBe(0)
+    // No tax at all: everything is paid out, without municipal tax
+    expect(gain(10_000, 1_000)).toBeCloseTo(1_000, 6)
   })
 })
 

@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label"
 import { AmountInput } from "@/components/wizard/amount-input"
 import { AmountName, useIsMissing } from "@/components/wizard/missing-amounts"
 import { Checkbox } from "@/components/ui/checkbox"
+import type { LoanInsuranceEffect } from "@/lib/wizard/answers"
 import type { YesNo, MortgageInsuranceCategory } from "@/lib/wizard-store"
 import { track } from "@/lib/track"
 
@@ -16,6 +17,9 @@ interface StepMortgageInsuranceProps {
   category: MortgageInsuranceCategory
   annualPremium: number | null
   linkedToLoan: boolean | null
+  /** The premium is only asked when it changes the result */
+  effect: LoanInsuranceEffect
+  taxYear: number | null
   onChange: (value: YesNo) => void
   onCategoryChange: (value: MortgageInsuranceCategory) => void
   onAnnualPremiumChange: (value: number | null) => void
@@ -27,12 +31,15 @@ export function StepMortgageInsurance({
   category,
   annualPremium,
   linkedToLoan,
+  effect,
+  taxYear,
   onChange,
   onCategoryChange,
   onAnnualPremiumChange,
   onLinkedToLoanChange,
 }: StepMortgageInsuranceProps) {
   const isMissing = useIsMissing()
+  const paidIn = taxYear ? `en ${taxYear - 1}` : "dans l'année"
   const handleChange = (newValue: YesNo) => {
     onChange(newValue)
     if (newValue === "Non") {
@@ -127,14 +134,21 @@ export function StepMortgageInsurance({
           </div>
 
           {/* Solde restant dû: Show inline inputs */}
-          {category === "solde_restant_du" && (
+          {category === "solde_restant_du" && effect !== "counts" && (
+            <p className="mt-5 text-sm text-foreground">
+              {effect === "alreadyMax"
+                ? "Votre prêt donne déjà l'avantage maximum. Cette assurance n'y ajoute rien : pas de montant à indiquer."
+                : "Votre prêt ne donne pas d'avantage, et son assurance non plus : pas de montant à indiquer."}
+            </p>
+          )}
+          {category === "solde_restant_du" && effect === "counts" && (
             <div className="mt-5 flex flex-col gap-4 rounded-lg border border-border/40 bg-muted/30 p-4">
               <div>
                 <Label
                   htmlFor="annualPremium"
                   className="mb-2 block text-sm font-medium text-foreground"
                 >
-                  <AmountName id="mortgageInsuranceAnnualPremium">Montant annuel payé</AmountName>
+                  <AmountName id="mortgageInsuranceAnnualPremium">Montant payé {paidIn}</AmountName>
                 </Label>
                 <AmountInput
                   id="annualPremium"
@@ -142,6 +156,10 @@ export function StepMortgageInsurance({
                   onChange={(v) => onAnnualPremiumChange(v ?? null)}
                   isMissing={isMissing("mortgageInsuranceAnnualPremium")}
                 />
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Payée en une fois&nbsp;? Elle compte seulement pour l&apos;année du paiement. Payée chaque mois ou chaque
+                  année&nbsp;? Additionnez ce que vous avez payé {paidIn}. Rien payé {paidIn}&nbsp;? Mettez 0.
+                </p>
               </div>
 
               <div className="flex items-center gap-3">

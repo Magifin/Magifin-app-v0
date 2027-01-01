@@ -1,5 +1,5 @@
 import { firstPerson } from "@/lib/wizard/people"
-import { hasActivity, hasChildren, isCouple, withDefaultAnswers, type WizardAnswers } from "@/lib/wizard/answers"
+import { hasActivity, hasChildren, isCouple, loanInsuranceEffect, withDefaultAnswers, type WizardAnswers } from "@/lib/wizard/answers"
 import { isEstimatedSalary } from "@/lib/wizard/certificate"
 import type { PersonFieldId } from "@/lib/wizard/person-fields"
 
@@ -182,7 +182,10 @@ export function getNeededDocuments(saved: WizardAnswers): NeededDocument[] {
         stepId: "mortgage",
       },
     loan &&
-      answers.mortgageInsuranceYesNo === "Oui" && {
+      answers.mortgageInsuranceYesNo === "Oui" &&
+      answers.mortgageInsuranceCategory !== "other" &&
+      answers.mortgageInsuranceAnnualPremium !== 0 &&
+      (loanInsuranceEffect(answers) === "counts" || answers.mortgageInsuranceAnnualPremium !== null) && {
         id: "loanInsurance",
         group: "advantage",
         name: "Attestation assurance solde restant dû 281.62",
