@@ -76,7 +76,7 @@ export const EXPENSE_TOPICS: Topic[] = [
   {
     id: "longTermSavings",
     label: "Assurance-vie",
-    description: "Ou épargne à long terme",
+    description: "Sans lien avec votre prêt",
     fields: ["longTermSavings"],
   },
   {

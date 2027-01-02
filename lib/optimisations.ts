@@ -11,6 +11,7 @@ import {
   needsOldLoanDetails,
   withDefaultAnswers,
   type WizardAnswers,
+  loanInsuranceEffect,
 } from "@/lib/wizard/answers"
 import { needsDirectorStatus, type PersonDetails } from "@/lib/wizard/person-fields"
 
@@ -249,10 +250,11 @@ export function getIncompleteItems(saved: WizardAnswers): IncompleteItem[] {
     answers.housingStatus === "ProprietaireAvecPret" &&
       answers.mortgageInsuranceYesNo === "Oui" &&
       answers.mortgageInsuranceCategory === "solde_restant_du" &&
-      !answers.mortgageInsuranceAnnualPremium && {
+      answers.mortgageInsuranceAnnualPremium === null &&
+      loanInsuranceEffect(answers) === "counts" && {
         id: "mortgage_insurance",
         label: "Assurance solde restant dû",
-        reason: "Indiquez la prime payée dans l'année.",
+        reason: `Indiquez ce que vous avez payé en ${answers.taxYear! - 1}, ou 0.`,
         stepId: "mortgageInsurance",
       },
   ]

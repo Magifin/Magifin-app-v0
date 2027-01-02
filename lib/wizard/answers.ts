@@ -217,14 +217,26 @@ export function needsLoanYear(answers: WizardAnswers): boolean {
 /** The question about the loan is about a property where the person does not live */
 export const isOtherHomeLoan = (answers: WizardAnswers) => paysLoan(answers) && answers.propertyUse === "Autre"
 
-/** The tax return has one amount for the interest and the capital of a loan for the own home */
+/** Interest and capital count together, like in the tax return. Only older loans have a rule for each of them. */
 export function isInterestIncluded(answers: WizardAnswers): boolean {
   return (
-    answers.propertyUse === "HabitationPropreUnique" &&
-    answers.mortgageInterest === null &&
-    (answers.mortgageYear === null || answers.mortgageYear >= 2005) &&
-    answers.documentSteps.includes("mortgage")
+    answers.propertyUse === "HabitationPropreUnique" && (answers.mortgageYear === null || answers.mortgageYear >= 2005)
   )
+}
+
+/** More than any housing advantage of one person, so that a premium on top of it changes nothing */
+const ENOUGH_LOAN_PAYMENTS = 5_000
+
+export type LoanInsuranceEffect = "counts" | "alreadyMax" | "noAdvantage"
+
+/** What the premium of the loan insurance changes. It is only asked when it counts. */
+export function loanInsuranceEffect(answers: WizardAnswers): LoanInsuranceEffect {
+  const isOther = isOtherHomeLoan(answers)
+  if ((answers.mortgageYear ?? 0) >= (isOther ? 2024 : 2025)) return "noAdvantage"
+  if (!isInterestIncluded(answers)) return "counts"
+  const borrowers = isCouple(answers) && (answers.mortgageBorrowers ?? "both") === "both" ? 2 : 1
+  const paid = (answers.mortgageInterest ?? 0) + (answers.mortgageCapital ?? 0)
+  return answers.hasMortgagePayments === "Oui" && paid >= ENOUGH_LOAN_PAYMENTS * borrowers ? "alreadyMax" : "counts"
 }
 
 /** Loan from 1989 to 2004 for the own home, which still has its own rules */

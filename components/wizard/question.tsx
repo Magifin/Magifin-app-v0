@@ -22,7 +22,7 @@ import {
   needsOldLoanDetails,
   useWizard,
 } from "@/lib/wizard-store"
-import { casesFor, getMainTopic, isInterestIncluded, isOtherHomeLoan, needsLoanYear } from "@/lib/wizard/answers"
+import { casesFor, getMainTopic, isInterestIncluded, isOtherHomeLoan, loanInsuranceEffect, needsLoanYear } from "@/lib/wizard/answers"
 import { OTHER_LOAN_INTEREST_UNTIL } from "@/lib/wizard/person-fields"
 import { peopleOf } from "@/lib/wizard/people"
 
@@ -172,6 +172,7 @@ export function Question({
           needsYear={needsLoanYear(answers)}
           hasInterest={!isOtherHomeLoan(answers) || (answers.taxYear ?? 0) <= OTHER_LOAN_INTEREST_UNTIL}
           isInterestIncluded={isInterestIncluded(answers)}
+          taxYear={answers.taxYear}
           loanAmount={
             needsLoanAmount(answers)
               ? { value: answers.mortgageAmount, onChange: (v) => setAnswer("mortgageAmount", v) }
@@ -210,6 +211,8 @@ export function Question({
           category={answers.mortgageInsuranceCategory}
           annualPremium={answers.mortgageInsuranceAnnualPremium}
           linkedToLoan={answers.mortgageInsuranceLinkedToLoan}
+          effect={loanInsuranceEffect(answers)}
+          taxYear={answers.taxYear}
           onChange={(v) => setAnswer("mortgageInsuranceYesNo", v)}
           onCategoryChange={(v) => setAnswer("mortgageInsuranceCategory", v)}
           onAnnualPremiumChange={(v) => setAnswer("mortgageInsuranceAnnualPremium", v)}

@@ -212,9 +212,11 @@ describe("household rules used by the wizard", () => {
       { salary: 30_000, housingCheque: { paid: 5_000, firstTenYears: true } },
       { salary: 30_000, housingCheque: { paid: 5_000, firstTenYears: true } },
     ]
-    const cheque = (count: number) =>
-      computeHouseholdTax({ filingYear: 2026, people, municipalRate: 0.08, children: { count } })
-        .refundableCredits.housingCheque
+    const cheque = (count: number) => {
+      const result = computeHouseholdTax({ filingYear: 2026, people, municipalRate: 0.08, children: { count } })
+      const counted = result.people.map((p) => p.reductions.housingCheque)
+      return counted.reduce((total, amount) => total + amount, result.refundableCredits.housingCheque)
+    }
     expect(cheque(2) - cheque(0)).toBeCloseTo(250, 6)
   })
 })

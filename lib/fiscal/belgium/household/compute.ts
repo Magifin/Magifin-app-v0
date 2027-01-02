@@ -452,7 +452,7 @@ function businessLoan(person: PersonInput, rule: RuleBook): number {
   )
 }
 
-/** Walloon housing cheque, refundable */
+/** Walloon housing cheque: a reduction first, and refundable for the part above the tax */
 function housingCheque(person: PersonInput, taxable: number, children: number, rule: RuleBook) {
   if (!person.housingCheque || taxable > rule("cheque_habitat_max_income")) return 0
   const excess = positive(taxable - rule("cheque_habitat_full_income"))
@@ -463,14 +463,12 @@ function housingCheque(person: PersonInput, taxable: number, children: number, r
   return Math.min(due, positive(person.housingCheque.paid))
 }
 
-/** The supplement for a child is granted once, to the partner for whom it is worth more */
-function housingCheques(people: PersonInput[], taxable: number[], input: HouseholdInput, rule: RuleBook) {
+/** Per person. The supplement for a child is granted once, to the partner for whom it is worth more */
+function housingCheques(people: PersonInput[], taxable: number[], input: HouseholdInput, rule: RuleBook): number[] {
   const children = (input.children?.count ?? 0) + (input.sharedChildren?.count ?? 0) / 2
-  return Math.max(
-    ...people.map((_, receiver) =>
-      sum(people.map((p, i) => housingCheque(p, taxable[i], i === receiver ? children : 0, rule))),
-    ),
-  )
+  return people
+    .map((_, receiver) => people.map((p, i) => housingCheque(p, taxable[i], i === receiver ? children : 0, rule)))
+    .reduce((best, option) => (sum(option) > sum(best) ? option : best))
 }
 
 /**
@@ -621,6 +619,8 @@ function computeWithShare(
   const taxLeft = sum(taxDue.map((t) => t.left))
   const supplement = unemploymentSupplement(incomes, sum(netIncome), taxLeft, rule)
 
+  const cheques = housingCheques(people, taxable, input, rule)
+  let refundedCheques = 0
   let municipalBase = 0
   const results: PersonResult[] = people.map((person, i) => {
     const { basicTax, taxFreeCredit, due, reduction, left } = taxDue[i]
@@ -654,7 +654,10 @@ function computeWithShare(
       positive(person.gains12) * rule("rate_separate_12") +
       positive(person.gains16) * rule("rate_separate_16") +
       positive(person.gains33) * rule("rate_separate_33")
-    const reduced = sum(Object.values(reductions))
+    // Art. 145/46ter, § 5: only what is left above the tax is paid out. So the cheque lowers the municipal tax too.
+    const housingCheque = Math.min(cheques[i], positive(due - sum(Object.values(reductions))))
+    refundedCheques += cheques[i] - housingCheque
+    const reduced = sum(Object.values(reductions)) + housingCheque
     const tax = positive(due - reduced) + separateTax
     municipalBase += positive(due - reduced + foreignNeighbour) + separateTax
     return {
@@ -663,7 +666,7 @@ function computeWithShare(
       basicTax,
       taxFreeAmount: taxFree[i],
       taxFreeCredit,
-      reductions,
+      reductions: { ...reductions, housingCheque },
       separateTax,
       tax,
     }
@@ -744,7 +747,7 @@ function computeWithShare(
         ),
       ),
     ),
-    housingCheque: housingCheques(people, taxable, input, rule),
+    housingCheque: refundedCheques,
     businessLoan: sum(people.map((p) => businessLoan(p, rule))),
     advanceBonus: bonus,
     ownFunds: sum(ownFunds),

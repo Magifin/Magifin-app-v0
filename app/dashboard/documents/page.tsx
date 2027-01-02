@@ -179,7 +179,7 @@ export default function DocumentsPage() {
         description={
           simulation
             ? `Pour « ${simulation.name} », ${formatDeclarationYear(simulation.tax_year - 1)}.`
-            : "Tous les papiers de votre déclaration, au même endroit."
+            : "Tous les documents de votre déclaration, au même endroit."
         }
       />
 
@@ -307,6 +307,14 @@ export default function DocumentsPage() {
           )}
 
           <section className="divide-y divide-border border-y border-border">
+            <Fold title="Ajouter un autre document">
+              <p className="mb-4 text-sm text-muted-foreground">
+                Avertissement-extrait de rôle, courrier du fisc, contrat. Magifin le garde sans le lire.
+              </p>
+              <div className="mb-5">
+                <AddOtherFile files={files} unlockedYears={unlockedYears} taxYear={taxYear} />
+              </div>
+            </Fold>
             {proofs.length > 0 && (
               <Fold title="À garder chez vous">
                 <p className="text-sm text-muted-foreground">
@@ -327,14 +335,6 @@ export default function DocumentsPage() {
                 <ul className="mb-5 flex flex-col gap-3">{otherYears.map(fileRow)}</ul>
               </Fold>
             )}
-            <Fold title="Ranger un autre papier">
-              <p className="mb-4 text-sm text-muted-foreground">
-                Avertissement-extrait de rôle, courrier du fisc, contrat. Magifin le garde sans le lire.
-              </p>
-              <div className="mb-5">
-                <AddOtherFile files={files} unlockedYears={unlockedYears} taxYear={taxYear} />
-              </div>
-            </Fold>
           </section>
 
           <FileSpace files={files} unlockedYears={unlockedYears} taxYear={taxYear} simulationId={simulation?.id} />

@@ -293,3 +293,30 @@ describe("same result as Tax-Calc for benefits, shared custody and declaration 2
     matches(result, -5_236.18)
   })
 })
+
+/** Entered by Gaetan in Tax-Calc on 1 January 2027, income 2025, municipal tax 8% */
+describe("same result as Tax-Calc, 1 January 2027", () => {
+  const balance = (person: HouseholdInput["people"][0]) =>
+    computeHouseholdTax({ filingYear: 2026, people: [person], municipalRate: 0.08 }).balance
+
+  it("self-employed with sickness benefits: the special social security contribution applies", () => {
+    const result = balance({
+      salary: 0,
+      businessProfit: 40_000,
+      businessContributions: 8_000,
+      sickness: 5_000,
+      taxWithheld: 700,
+      socialContributionWithheld: 20,
+    })
+    expect(Math.abs(result + 7_337.35)).toBeLessThan(0.05)
+  })
+  it("housing cheque above the tax: the rest is paid out", () => {
+    const result = balance({
+      salary: 22_000,
+      taxWithheld: 2_500,
+      socialContributionWithheld: 100,
+      housingCheque: { paid: 6_000, firstTenYears: true },
+    })
+    expect(Math.abs(result - 2_830)).toBeLessThan(0.05)
+  })
+})
