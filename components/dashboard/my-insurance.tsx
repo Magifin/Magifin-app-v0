@@ -39,7 +39,9 @@ export const MyInsurance = ({ example, request, draft }: MyInsuranceProps) => (
           </div>
           {request ? (
             <p className="mt-1 text-sm text-card-foreground">
-              Demande enregistrée. Maron vous appelle, {CALL_TIMES[request.callTime].toLowerCase()}.
+              Demande enregistrée. {request.contactBy === "email"
+                ? "Maron vous écrit par e-mail."
+                : `Maron vous appelle, ${CALL_TIMES[request.callTime].toLowerCase()}.`}
             </p>
           ) : draft ? (
             <p className="mt-1 text-sm text-card-foreground">

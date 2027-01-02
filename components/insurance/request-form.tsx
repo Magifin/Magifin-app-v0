@@ -15,8 +15,10 @@ import { formatMoney } from "@/lib/formatMoney"
 import { eraseInsuranceDraft, getDraftStep, keepInsuranceDraft, type InsuranceDraft } from "@/lib/insurance-draft"
 import {
   CALL_TIMES,
+  CONTACT_WAYS,
   findProblem,
   getStepLabel,
+  offersOnceThenMonth,
   RHYTHMS,
   STEPS,
   WISHES,
@@ -40,7 +42,7 @@ const HEADINGS: Record<RequestStep, { title: string; text: string }> = {
     title: "Quelle est votre date de naissance\u00A0?",
     text: "Votre âge change la durée du contrat et l'impôt à la fin.",
   },
-  contact: { title: "Comment Maron peut vous joindre\u00A0?", text: "Maron vous appelle pour présenter son offre." },
+  contact: { title: "Comment Maron peut vous joindre\u00A0?", text: "Maron vous présente son offre par téléphone ou par e-mail." },
   check: { title: "Vérifiez votre demande", text: "Voici tout ce que Maron recevra, et rien de plus." },
 }
 
@@ -120,6 +122,7 @@ export function RequestForm({
       rhythm: "month",
       birthDate: "",
       name,
+      contactBy: "phone",
       phone: "",
       email,
       callTime: "evening",
@@ -158,13 +161,13 @@ export function RequestForm({
   const isChangeOfSaved = !!saved
   useEffect(() => {
     if (isChangeOfSaved || (index === 0 && answers === firstAnswers)) return
-    const { amount, rhythm, wish, birthDate, name, phone, email, callTime } = answers
+    const { amount, rhythm, wish, birthDate, name, contactBy, phone, email, callTime } = answers
     keepInsuranceDraft({
       ownerId: userId,
       product,
       year,
       step: isFromSummary ? "check" : STEPS[index],
-      answers: { amount, rhythm, wish, birthDate, name, phone, email, callTime },
+      answers: { amount, rhythm, wish, birthDate, name, contactBy, phone, email, callTime },
     })
   }, [answers, firstAnswers, index, isFromSummary, isChangeOfSaved, product, year, userId])
 
@@ -200,11 +203,16 @@ export function RequestForm({
     }
   }
 
+  const byPhone = answers.contactBy === "phone"
   const together = answers.people === 2 ? " à deux" : ""
   const monthly =
     answers.amount !== null
       ? `Environ ${formatMoney((answers.amount * answers.people) / 12)} par mois${together}, pour une année complète.`
       : ""
+  const rhythms: InsuranceRequest["rhythm"][] =
+    offersOnceThenMonth(year) || answers.rhythm === "once_then_month"
+      ? ["once_then_month", "month", "year"]
+      : ["month", "year"]
   const yearly = `En une fois, avant le 31 décembre ${year}.`
 
   const questions: Record<RequestStep, ReactNode> = {
@@ -224,12 +232,18 @@ export function RequestForm({
         )}
         <fieldset className="flex flex-col gap-3">
           <legend className="mb-2 text-sm font-semibold text-card-foreground">Quand voulez-vous verser&nbsp;?</legend>
-          {(["month", "year"] as const).map((rhythm) => (
+          {rhythms.map((rhythm) => (
             <Choice
               key={rhythm}
               name="rhythm"
               title={RHYTHMS[rhythm]}
-              text={rhythm === "year" ? yearly : monthly || "Le montant est à voir avec Maron."}
+              text={
+                rhythm === "once_then_month"
+                  ? `Le montant choisi, viré avant le 31 décembre ${year}. Ensuite chaque mois, à partir de janvier ${year + 1}.`
+                  : rhythm === "year"
+                    ? yearly
+                    : monthly || "Le montant est à voir avec Maron."
+              }
               isChosen={answers.rhythm === rhythm}
               onChoose={() => change({ rhythm })}
             />
@@ -256,8 +270,19 @@ export function RequestForm({
     ),
     contact: (
       <>
+        <Pills
+          legend="Comment préférez-vous être contacté(e)&nbsp;?"
+          name="contactBy"
+          className="sm:grid-cols-2"
+          options={(Object.keys(CONTACT_WAYS) as InsuranceRequest["contactBy"][]).map((value) => ({
+            value,
+            label: CONTACT_WAYS[value],
+          }))}
+          value={answers.contactBy}
+          onChange={(contactBy) => change({ contactBy })}
+        />
         <div className="grid gap-5 sm:grid-cols-2">
-          <div>
+          <div className={cn(!byPhone && "sm:col-span-2")}>
             <Label htmlFor="name">Prénom et nom</Label>
             <Input
               id="name"
@@ -268,6 +293,7 @@ export function RequestForm({
               onChange={(event) => change({ name: event.target.value })}
             />
           </div>
+          {byPhone && (
           <div>
             <Label htmlFor="phone">Téléphone</Label>
             <Input
@@ -280,6 +306,7 @@ export function RequestForm({
               onChange={(event) => change({ phone: event.target.value })}
             />
           </div>
+          )}
           <div className="sm:col-span-2">
             <Label htmlFor="email">Adresse e-mail</Label>
             <Input
@@ -297,6 +324,7 @@ export function RequestForm({
             </p>
           </div>
         </div>
+        {byPhone && (
         <Pills
           legend="Le meilleur moment pour vous appeler"
           name="callTime"
@@ -308,6 +336,7 @@ export function RequestForm({
           value={answers.callTime}
           onChange={(callTime) => change({ callTime })}
         />
+        )}
       </>
     ),
     check: (

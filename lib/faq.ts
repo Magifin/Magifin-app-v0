@@ -164,7 +164,7 @@ export const FAQ: { title: string; items: Question[] }[] = [
       {
         question: "Une demande m'engage-t-elle\u00A0?",
         answer:
-          "Non. Maron vous appelle, et vous signez seulement si l'offre vous convient. Vous pouvez annuler votre demande dans votre espace.",
+          "Non. Maron vous contacte, et vous signez seulement si l'offre vous convient. Vous pouvez annuler votre demande dans votre espace.",
       },
       {
         question: "Que reçoit Assurances Maron\u00A0?",

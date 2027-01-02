@@ -56,8 +56,16 @@ export function RequestStatus({ request, onCancelled }: RequestStatusProps) {
             Votre demande est enregistrée
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {PRODUCT_NAMES[request.product]}. Assurances Maron vous appelle au{" "}
-            <span className="whitespace-nowrap">{request.phone}</span>, {CALL_TIMES[request.callTime].toLowerCase()}.
+            {PRODUCT_NAMES[request.product]}. {request.contactBy === "email" ? (
+              <>
+                Assurances Maron vous écrit à <span className="break-words">{request.email}</span>.
+              </>
+            ) : (
+              <>
+                Assurances Maron vous appelle au <span className="whitespace-nowrap">{request.phone}</span>,{" "}
+                {CALL_TIMES[request.callTime].toLowerCase()}.
+              </>
+            )}
           </p>
         </div>
       </div>

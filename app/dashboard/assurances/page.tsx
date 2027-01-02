@@ -3,7 +3,7 @@
 import { BackLink } from "@/components/dashboard/back-link"
 import { DashboardHeader } from "@/components/dashboard/header"
 import { DraftNotice } from "@/components/insurance/draft-notice"
-import { GoodToKnow, HowItWorks, InsuranceNotice, OwnCalculation, PensionPlan } from "@/components/insurance/overview"
+import { GoodToKnow, HowItWorks, InsuranceNotice, LongTermSavings, OwnCalculation, PensionPlan } from "@/components/insurance/overview"
 import { RequestStatus } from "@/components/insurance/request-status"
 import { UnsavedSimulationBanner } from "@/components/unsaved-simulation-banner"
 import { generalPensionExample } from "@/lib/pension-rule"
@@ -79,6 +79,7 @@ export default function InsurancePage() {
         {plan}
         {!request && <HowItWorks />}
         <GoodToKnow />
+        <LongTermSavings hasAction={!request && !draft} />
       </div>
     </div>
   )

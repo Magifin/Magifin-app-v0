@@ -8,7 +8,15 @@ export const PRODUCT_NAMES: Record<InsuranceProduct, string> = {
   long_term: "Épargne à long terme",
 }
 
-export const RHYTHMS = { month: "Chaque mois", year: "Une fois par an" }
+export const RHYTHMS = {
+  month: "Chaque mois",
+  year: "Une fois par an",
+  once_then_month: "En une fois cette année, puis chaque mois",
+}
+/** From October, a whole year no longer fits in monthly payments */
+export const offersOnceThenMonth = (year: number, today = new Date()) =>
+  year === today.getFullYear() && today.getMonth() >= 9
+export const CONTACT_WAYS = { phone: "Téléphone", email: "E-mail" }
 export const WISHES = {
   safe: {
     title: "La sécurité",
@@ -18,7 +26,7 @@ export const WISHES = {
     title: "La croissance",
     text: "L'argent suit la bourse : il peut monter ou baisser, sans garantie. On dit « branche 23 ».",
   },
-  advice: { title: "Je ne sais pas encore", text: "Maron vous explique la différence au téléphone." },
+  advice: { title: "Je ne sais pas encore", text: "Maron vous explique la différence." },
 }
 export const CALL_TIMES = { morning: "Le matin", noon: "À midi", evening: "En fin de journée" }
 
@@ -39,6 +47,8 @@ export interface InsuranceRequest {
   /** YYYY-MM-DD */
   birthDate: string
   name: string
+  contactBy: keyof typeof CONTACT_WAYS
+  /** Empty for someone who prefers an e-mail */
   phone: string
   /** Where the partner writes. It may differ from the e-mail of the account. */
   email: string
@@ -77,7 +87,7 @@ export function findProblem(
   request: Partial<InsuranceRequest>,
   today = new Date(),
 ): { step: RequestStep; message: string } | null {
-  const { wish, birthDate = "", name = "", phone = "", email = "", product, hasContract } = request
+  const { wish, birthDate = "", name = "", phone = "", email = "", contactBy = "phone", product, hasContract } = request
   if (!wish) return { step: "wish", message: "Choisissez une réponse pour continuer." }
   if (!birthDate) return { step: "birth", message: "Choisissez le jour, le mois et l'année." }
   if (!isRealDate(birthDate)) return { step: "birth", message: "Cette date n'existe pas. Vérifiez le jour et le mois." }
@@ -88,7 +98,7 @@ export function findProblem(
   }
   if (name.trim().length < 2) return { step: "contact", message: "Ajoutez votre prénom et votre nom." }
   const digits = phone.replace(/\D/g, "").length
-  if (!/^\+?[\d\s./()-]+$/.test(phone.trim()) || digits < 8 || digits > 15) {
+  if (contactBy === "phone" && (!/^\+?[\d\s./()-]+$/.test(phone.trim()) || digits < 8 || digits > 15)) {
     return { step: "contact", message: "Vérifiez votre numéro de téléphone." }
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
@@ -103,11 +113,11 @@ const isKey = <T extends object>(options: T, value: unknown): value is keyof T &
 /** Reads what the browser sent. Null when it is not a complete request. */
 export function parseRequest(body: unknown, today = new Date()): InsuranceRequest | null {
   if (typeof body !== "object" || body === null) return null
-  const { product, year, people, amount, hasContract, rhythm, wish, birthDate, name, phone, email, callTime } = body as Record<
+  const { product, year, people, amount, hasContract, rhythm, wish, birthDate, name, phone, email, callTime, contactBy } = body as Record<
     string,
     unknown
   >
-  if (!isKey(PRODUCT_NAMES, product) || !isKey(RHYTHMS, rhythm) || !isKey(WISHES, wish) || !isKey(CALL_TIMES, callTime)) {
+  if (!isKey(PRODUCT_NAMES, product) || !isKey(RHYTHMS, rhythm) || !isKey(WISHES, wish) || !isKey(CALL_TIMES, callTime) || !isKey(CONTACT_WAYS, contactBy)) {
     return null
   }
   // A request of last year can still be changed
@@ -128,7 +138,9 @@ export function parseRequest(body: unknown, today = new Date()): InsuranceReques
     wish,
     birthDate,
     name: name.trim(),
-    phone: phone.trim(),
+    contactBy,
+    // Nothing that the partner does not need
+    phone: contactBy === "phone" ? phone.trim() : "",
     email: email.trim(),
     callTime,
   } satisfies InsuranceRequest

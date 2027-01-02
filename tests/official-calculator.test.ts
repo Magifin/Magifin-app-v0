@@ -299,16 +299,19 @@ describe("same result as Tax-Calc, 1 January 2027", () => {
   const balance = (person: HouseholdInput["people"][0]) =>
     computeHouseholdTax({ filingYear: 2026, people: [person], municipalRate: 0.08 }).balance
 
-  it("self-employed with sickness benefits: the special social security contribution applies", () => {
-    const result = balance({
+  it("self-employed with sickness benefits: equal without the special contribution that Tax-Calc adds by default", () => {
+    const person = {
       salary: 0,
       businessProfit: 40_000,
       businessContributions: 8_000,
       sickness: 5_000,
       taxWithheld: 700,
       socialContributionWithheld: 20,
-    })
-    expect(Math.abs(result + 7_337.35)).toBeLessThan(0.05)
+    }
+    const result = computeHouseholdTax({ filingYear: 2026, people: [person], municipalRate: 0.08 })
+    expect(result.socialContribution).toBe(0)
+    // Tax-Calc: 7 337.35 to pay, of which 253.95 is that contribution
+    expect(Math.abs(result.balance + 7_337.35 - 253.95)).toBeLessThan(0.05)
   })
   it("housing cheque above the tax: the rest is paid out", () => {
     const result = balance({
@@ -318,5 +321,36 @@ describe("same result as Tax-Calc, 1 January 2027", () => {
       housingCheque: { paid: 6_000, firstTenYears: true },
     })
     expect(Math.abs(result - 2_830)).toBeLessThan(0.05)
+  })
+})
+
+/** Entered by Gaetan in Tax-Calc on 2 January 2027, income 2025, municipal tax 8% */
+describe("same result as Tax-Calc, 2 January 2027", () => {
+  const balance = (people: HouseholdInput["people"], children = 0) =>
+    computeHouseholdTax({ filingYear: 2026, people, municipalRate: 0.08, children: { count: children } }).balance
+
+  it("loan from before 2005: only the first part counts", () => {
+    const oldHomeLoan = {
+      year: 2000,
+      interest: 0,
+      capital: 2_290,
+      insurance: 0,
+      originalAmount: 0,
+      isLimited: true,
+      children: 0,
+      cadastralIncome: 0,
+    }
+    const result = balance([{ salary: 30_000, taxWithheld: 5_000, socialContributionWithheld: 200, oldHomeLoan }])
+    expect(Math.abs(result - 926.52)).toBeLessThan(0.05)
+  })
+  it("director with a partner without income and two children", () => {
+    const pay = { salary: 0, directorPay: 48_000, directorContributions: 9_800, directorTaxWithheld: 9_000 }
+    // Tax-Calc adds the special contribution (331.73) to a director by default
+    expect(Math.abs(balance([{ ...pay, directorEmployee: true }, { salary: 0 }], 2) - 4_622.96)).toBeLessThan(0.05)
+    expect(Math.abs(balance([pay, { salary: 0 }], 2) - 4_954.69)).toBeLessThan(0.05)
+  })
+  it("trader with a partner without income and three children", () => {
+    const trader = { salary: 0, businessProfit: 60_000, businessContributions: 12_000 }
+    expect(Math.abs(balance([trader, { salary: 0 }], 3) + 3_498.18)).toBeLessThan(0.05)
   })
 })

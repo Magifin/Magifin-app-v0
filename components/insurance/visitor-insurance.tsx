@@ -1,6 +1,6 @@
 "use client"
 
-import { HowItWorks, GoodToKnow, InsuranceNotice, OwnCalculation, PensionPlan } from "@/components/insurance/overview"
+import { HowItWorks, GoodToKnow, InsuranceNotice, LongTermSavings, OwnCalculation, PensionPlan } from "@/components/insurance/overview"
 import { UnsavedSimulationBanner } from "@/components/unsaved-simulation-banner"
 import { generalPensionExample } from "@/lib/pension-rule"
 import { useStartedDraft } from "@/lib/use-started-draft"
@@ -51,6 +51,7 @@ export function VisitorInsurance({ year }: { year: number }) {
       {draft ? <UnsavedSimulationBanner className="mb-0" isSecondary /> : <OwnCalculation href="/wizard?new=true" />}
       <HowItWorks />
       <GoodToKnow />
+      <LongTermSavings hasAction isVisitor />
     </div>
   )
 }

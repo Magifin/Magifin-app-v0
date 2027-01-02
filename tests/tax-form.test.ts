@@ -561,3 +561,9 @@ describe("a loan for another property", () => {
     expect(shared[0]).toBe(none[0])
   })
 })
+
+it("the works on the roof and for a social rental agency are the reduction on the form, and the cost in the question", () => {
+  const { amounts } = read([1250, "45.000,00"], [1286, "12.000,00"], [3317, "300,00"], [3395, "500,00"])
+  expect(amounts.find(({ slot }) => "field" in slot && slot.field === "roofInsulation")?.value).toBe(1_000)
+  expect(amounts.find(({ slot }) => "field" in slot && slot.field === "socialRentalWorks")?.value).toBe(10_000)
+})

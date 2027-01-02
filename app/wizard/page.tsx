@@ -49,6 +49,8 @@ import { markChecked } from "@/lib/wizard/year-change"
 import { checkSaved } from "@/lib/save-draft"
 import { track } from "@/lib/track"
 import { cn } from "@/lib/utils"
+import { StillToAnswer } from "@/components/wizard/still-to-answer"
+import { getOpenSteps } from "@/lib/wizard/still-open"
 import { useKeyboardHeight } from "@/lib/use-keyboard-height"
 
 /** The title above the questions of a page that has more than one */
@@ -322,6 +324,22 @@ function WizardContent() {
     getAnsweredSteps(page, answers).length === 0 &&
     !page.stepIds.some((id) => isFilledIn(id, answers))
 
+  /** « Suivant » leads once to each thing that is still open. Who clicks again goes on without it. */
+  const [asked, setAsked] = useState<string[]>([])
+  const stillOpen =
+    page.group === "secondary" && !isOnIncomePage && page.id !== "expenses" && !isPassing
+      ? getOpenSteps(page.stepIds, answers)
+      : []
+  const askOnce = () => {
+    const next = stillOpen.find(({ key }) => !asked.includes(key))
+    if (!next) return false
+    setAsked([...asked, next.key])
+    const section = document.getElementById(`question-${next.stepId}`)
+    section?.scrollIntoView({ block: "center", behavior: "smooth" })
+    section?.querySelector<HTMLElement>("input, button[aria-pressed]")?.focus({ preventScroll: true })
+    return true
+  }
+
   const completePage = (changes: Partial<WizardAnswers> = {}) => {
     if (isFirstResult) return
     for (const [key, value] of Object.entries(changes)) setAnswer(key as keyof WizardAnswers, value as never)
@@ -335,7 +353,7 @@ function WizardContent() {
   }
 
   const handleNext = () => {
-    if (stopAtOverlooked()) return
+    if (stopAtOverlooked() || askOnce()) return
     completePage(isPassing ? {} : declined)
     if (nextStepId) {
       goToStep(nextStepId)
@@ -590,7 +608,16 @@ function WizardContent() {
                           stepId={id}
                           ticked={{ ids: tickedKinds, onChange: setTickedKinds, isAsked }}
                           onNoSalary={isSalaryAsked ? handleNoSalary : null}
+                          onOpenLifeInsurance={() => {
+                            setLinked({ stepId: "expenses", topicId: "longTermSavings" })
+                            goToStep("expenses")
+                          }}
                         />
+                        {stillOpen.some(({ stepId, key }) => stepId === id && asked.includes(key)) && (
+                          <StillToAnswer>
+                            Il manque cette réponse pour calculer l&apos;avantage. Vous pouvez aussi continuer sans elle.
+                          </StillToAnswer>
+                        )}
                       </MissingAmounts>
                     )
                     return heading ? (

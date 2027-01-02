@@ -68,7 +68,15 @@ export function StepMortgage({
   return (
     <div>
       <StepHeading
-        hint="En Wallonie, l'avantage fiscal dépend surtout de l'année de votre prêt."
+        hintTitle="Comment un prêt baisse votre impôt"
+        hint="En Wallonie, l'avantage dépend surtout de l'année de votre prêt. Il a toujours un maximum."
+        hintPoints={[
+          "Prêt de 2016 à 2024 (chèque habitat)\u00A0: chaque euro remboursé compte, avec les intérêts et l'assurance du prêt, jusqu'à 1\u00A0520\u00A0€ par personne, plus 125\u00A0€ par enfant à charge.",
+          "Ce maximum baisse quand votre revenu augmente. Après 10 ans, il est divisé par deux.",
+          "Prêt de 2005 à 2015 (bonus logement)\u00A0: un autre calcul, aussi avec un maximum par personne.",
+          "Prêt conclu à partir de 2025\u00A0: plus d'avantage fiscal.",
+          "Rembourser plus que le maximum n'ajoute rien.",
+        ]}
         title={`Avez-vous remboursé un crédit hypothécaire ${paidIn}\u00A0?`}
         text="Ces montants figurent sur l'attestation fiscale annuelle de votre banque."
       />
@@ -191,7 +199,8 @@ export function StepMortgage({
             {isInterestIncluded && (
               <p className="mt-2 text-xs text-muted-foreground">
                 Additionnez vos mensualités {taxYear ? `de ${taxYear - 1}` : "de l'année"}, sans l&apos;assurance. Le montant exact est sur
-                l&apos;attestation de votre banque.
+                l&apos;attestation de votre banque. L&apos;avantage a un maximum par personne&nbsp;: au-delà, rembourser plus n&apos;ajoute
+                rien.
               </p>
             )}
           </div>

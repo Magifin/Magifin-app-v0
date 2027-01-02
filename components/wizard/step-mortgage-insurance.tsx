@@ -20,6 +20,10 @@ interface StepMortgageInsuranceProps {
   /** The premium is only asked when it changes the result */
   effect: LoanInsuranceEffect
   taxYear: number | null
+  /** Loan from 2016 to 2024 */
+  hasHousingCheque: boolean
+  /** To the life insurance that has nothing to do with the loan */
+  onOpenExpenses: () => void
   onChange: (value: YesNo) => void
   onCategoryChange: (value: MortgageInsuranceCategory) => void
   onAnnualPremiumChange: (value: number | null) => void
@@ -33,6 +37,8 @@ export function StepMortgageInsurance({
   linkedToLoan,
   effect,
   taxYear,
+  hasHousingCheque,
+  onOpenExpenses,
   onChange,
   onCategoryChange,
   onAnnualPremiumChange,
@@ -54,7 +60,14 @@ export function StepMortgageInsurance({
   return (
     <div>
       <StepHeading
-        hint="L'assurance solde restant dû et votre prêt partagent un seul maximum d'avantage par personne. Si vos remboursements suffisent pour l'atteindre, l'assurance n'ajoute rien. Sinon, elle compte aussi, jusqu'à ce maximum. Une assurance incendie ou une protection juridique ne baisse pas l'impôt."
+        hintTitle="Quelles assurances comptent"
+        hint="L'assurance solde restant dû rembourse votre prêt si vous décédez."
+        hintPoints={[
+          "Elle partage un seul maximum avec votre prêt. Si vos remboursements l'atteignent déjà, elle n'ajoute rien.",
+          "Sinon, elle compte aussi, jusqu'à ce maximum.",
+          "Une assurance-vie qui ne sert pas à ce prêt peut donner une autre réduction. Elle se remplit dans «\u00A0Dépenses\u00A0».",
+          "Une assurance incendie ou une protection juridique ne baisse pas l'impôt.",
+        ]}
         title="Avez-vous souscrit une assurance à l'occasion de votre crédit logement&nbsp;?"
         text="Exemples : solde restant dû (assurance vie), incendie habitation, protection juridique…"
       />
@@ -137,7 +150,7 @@ export function StepMortgageInsurance({
           {category === "solde_restant_du" && effect !== "counts" && (
             <p className="mt-5 text-sm text-foreground">
               {effect === "alreadyMax"
-                ? `Pas de montant à indiquer. Votre prêt et cette assurance partagent un seul maximum, et vos remboursements suffisent déjà pour l'atteindre. Même payée ${paidIn}, l'assurance ne change pas votre résultat.`
+                ? `Pas de montant à indiquer. Votre prêt et cette assurance partagent un seul maximum${hasHousingCheque ? " (au plus 1\u00A0520\u00A0€ par personne, et 125\u00A0€ par enfant)" : ""}, et vos remboursements suffisent déjà pour l'atteindre. Même payée ${paidIn}, l'assurance ne change pas votre résultat.`
                 : "Pas de montant à indiquer. Votre prêt est trop récent pour donner un avantage fiscal, et son assurance aussi."}
             </p>
           )}
@@ -179,7 +192,17 @@ export function StepMortgageInsurance({
                 </Label>
               </div>
               {linkedToLoan === false && (
-                <p className="text-sm text-foreground">Ce montant n&apos;est alors pas compté avec votre prêt.</p>
+                <p className="text-sm text-foreground">
+                  Ce montant n&apos;est alors pas compté avec votre prêt. Comme assurance-vie, il peut donner une autre
+                  réduction.{" "}
+                  <button
+                    type="button"
+                    onClick={onOpenExpenses}
+                    className="cursor-pointer font-semibold underline underline-offset-4"
+                  >
+                    L&apos;indiquer dans «&nbsp;Dépenses&nbsp;»
+                  </button>
+                </p>
               )}
             </div>
           )}

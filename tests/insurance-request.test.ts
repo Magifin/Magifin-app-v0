@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { buildChangeUrl, buildRequestUrl, findProblem, parseRequest, readChange, type InsuranceRequest } from "@/lib/insurance-request"
+import { buildChangeUrl, buildRequestUrl, findProblem, offersOnceThenMonth, parseRequest, readChange, type InsuranceRequest } from "@/lib/insurance-request"
 
 const TODAY = new Date(2026, 11, 27)
 const REQUEST: InsuranceRequest = {
@@ -12,12 +12,24 @@ const REQUEST: InsuranceRequest = {
   wish: "safe",
   birthDate: "1990-05-12",
   name: "Test Inventé",
+  contactBy: "phone",
   phone: "+32 470 00 00 00",
   email: "test@example.com",
   callTime: "evening",
 }
 
 describe("a request for an insurance offer", () => {
+  it("by e-mail needs no phone number, and does not pass one on", () => {
+    expect(parseRequest({ ...REQUEST, contactBy: "email", phone: "" }, TODAY)?.contactBy).toBe("email")
+    expect(parseRequest({ ...REQUEST, contactBy: "email" }, TODAY)?.phone).toBe("")
+    expect(parseRequest({ ...REQUEST, phone: "" }, TODAY)).toBeNull()
+  })
+  it("offers one payment this year and then monthly ones from October", () => {
+    expect(offersOnceThenMonth(2027, new Date(2027, 8, 30))).toBe(false)
+    expect(offersOnceThenMonth(2027, new Date(2027, 9, 1))).toBe(true)
+    expect(offersOnceThenMonth(2028, new Date(2027, 11, 1))).toBe(false)
+    expect(parseRequest({ ...REQUEST, rhythm: "once_then_month" }, TODAY)?.rhythm).toBe("once_then_month")
+  })
   it("keeps a complete request as it is", () => expect(parseRequest(REQUEST, TODAY)).toEqual(REQUEST))
   it("drops everything the partner does not need", () =>
     expect(parseRequest({ ...REQUEST, income: 45000, status: "done" }, TODAY)).toEqual(REQUEST))

@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server"
 
 const TABLE = "insurance_requests"
 const COLUMNS =
-  "id, product, year, people, amount, has_contract, rhythm, wish, birth_date, name, phone, email, call_time, created_at"
+  "id, product, year, people, amount, has_contract, rhythm, wish, birth_date, name, contact_by, phone, email, call_time, created_at"
 const OPEN = ["new", "passed_on"]
 /** Postgres: this person already has an open request */
 const ALREADY_EXISTS = "23505"
@@ -21,7 +21,9 @@ async function getSession() {
   return { supabase, user }
 }
 
-type Row = Omit<SavedInsuranceRequest, "hasContract" | "birthDate" | "callTime" | "createdAt"> & {
+type Row = Omit<SavedInsuranceRequest, "hasContract" | "birthDate" | "contactBy" | "phone" | "callTime" | "createdAt"> & {
+  contact_by: SavedInsuranceRequest["contactBy"]
+  phone: string | null
   has_contract: SavedInsuranceRequest["hasContract"]
   birth_date: SavedInsuranceRequest["birthDate"]
   call_time: SavedInsuranceRequest["callTime"]
@@ -39,7 +41,8 @@ const toRequest = (row: Row): SavedInsuranceRequest => ({
   wish: row.wish,
   birthDate: row.birth_date,
   name: row.name,
-  phone: row.phone,
+  contactBy: row.contact_by,
+  phone: row.phone ?? "",
   email: row.email,
   callTime: row.call_time,
   createdAt: row.created_at,
@@ -51,7 +54,7 @@ const findOpen = (supabase: Database, userId: string) =>
   supabase.from(TABLE).select(COLUMNS).eq("user_id", userId).in("status", OPEN).maybeSingle()
 
 function add(supabase: Database, request: InsuranceRequest) {
-  const { product, year, people, amount, hasContract, rhythm, wish, birthDate, name, phone, email, callTime } = request
+  const { product, year, people, amount, hasContract, rhythm, wish, birthDate, name, contactBy, phone, email, callTime } = request
   return supabase
     .from(TABLE)
     .insert({
@@ -64,7 +67,8 @@ function add(supabase: Database, request: InsuranceRequest) {
       wish,
       birth_date: birthDate,
       name,
-      phone,
+      contact_by: contactBy,
+      phone: phone || null,
       call_time: callTime,
       email,
     })
