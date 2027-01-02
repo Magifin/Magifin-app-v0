@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { getIncompleteItems } from "@/lib/optimisations"
+import { getOpenStep } from "@/lib/wizard/still-open"
 import { defaultAnswers, loanInsuranceEffect, type WizardAnswers } from "@/lib/wizard/answers"
 
 const withLoan = (change: Partial<WizardAnswers>): WizardAnswers => ({
@@ -30,5 +31,22 @@ describe("the insurance of the home loan", () => {
     expect(isAsked(withLoan({ mortgageCapital: 1_000 }))).toBe(true)
     expect(isAsked(withLoan({ mortgageYear: 2003 }))).toBe(true)
     expect(isAsked(withLoan({ mortgageCapital: 1_000, mortgageInsuranceAnnualPremium: 0 }))).toBe(false)
+  })
+})
+
+describe("what is still open on the page about the home", () => {
+  const open = (change: Partial<WizardAnswers>) =>
+    getOpenStep(["housing", "propertyUse", "mortgage", "mortgageInsurance"], withLoan(change))
+  it("leads to the first question that still needs an answer", () => {
+    expect(open({ hasMortgagePayments: null })).toBe("mortgage")
+    expect(open({ mortgageYear: null })).toBe("mortgage")
+    expect(open({ mortgageCapital: null })).toBe("mortgage")
+    expect(open({ mortgageInsuranceYesNo: null })).toBe("mortgageInsurance")
+    expect(open({ mortgageInsuranceCategory: null })).toBe("mortgageInsurance")
+    expect(open({ mortgageCapital: 1_000 })).toBe("mortgageInsurance")
+  })
+  it("has nothing left to ask once the insurance cannot add anything", () => {
+    expect(open({})).toBeUndefined()
+    expect(open({ mortgageInsuranceYesNo: "Non" })).toBeUndefined()
   })
 })

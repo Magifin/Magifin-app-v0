@@ -227,6 +227,7 @@ export function toImportedAnswers(
     }
   }
 
+  const ruleYear = filingYear && getAvailableTaxYears().includes(filingYear) ? filingYear : null
   // Amounts of each person
   for (const { stepId, fields } of FIELDS) {
     for (const field of fields) {
@@ -238,6 +239,10 @@ export function toImportedAnswers(
         }
         if (field.id === "foreignSalaryNeighbour") value = neighbour || undefined
         if (field.id === "foreignSalaryOther") value = other || undefined
+        // The form has the reduction, the question asks the cost of the works
+        if (field.id === "socialRentalWorks" && value !== undefined && ruleYear) {
+          value = cents(value / loadRuleBook(ruleYear)("social_rental_rate"))
+        }
         if (value === undefined) continue
         const unit = field.unit === "titres" ? "titres" : "€"
         amounts.push({ label: field.label, value, unit, slot: { person, field: field.id }, stepId })

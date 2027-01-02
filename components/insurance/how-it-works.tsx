@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils"
 const STEPS = [
   { title: "Vous choisissez un montant", text: "Magifin calcule pour vous l'impôt en moins." },
   { title: "Vous répondez à 4 questions", text: "Cela ne prend qu'une minute." },
-  { title: "Maron vous appelle", text: "Vous signez chez Maron seulement si l'offre vous convient." },
+  { title: "Maron vous contacte", text: "Vous signez chez Maron seulement si l'offre vous convient." },
   {
     title: "Votre impôt baisse",
     text: "En général, le montant versé est déjà dans votre déclaration MyMinfin. Magifin le lit pour vous.",

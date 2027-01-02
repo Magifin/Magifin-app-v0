@@ -320,3 +320,34 @@ describe("same result as Tax-Calc, 1 January 2027", () => {
     expect(Math.abs(result - 2_830)).toBeLessThan(0.05)
   })
 })
+
+/** Entered by Gaetan in Tax-Calc on 2 January 2027, income 2025, municipal tax 8% */
+describe("same result as Tax-Calc, 2 January 2027", () => {
+  const balance = (people: HouseholdInput["people"], children = 0) =>
+    computeHouseholdTax({ filingYear: 2026, people, municipalRate: 0.08, children: { count: children } }).balance
+
+  it("loan from before 2005: only the first part counts", () => {
+    const oldHomeLoan = {
+      year: 2000,
+      interest: 0,
+      capital: 2_290,
+      insurance: 0,
+      originalAmount: 0,
+      isLimited: true,
+      children: 0,
+      cadastralIncome: 0,
+    }
+    const result = balance([{ salary: 30_000, taxWithheld: 5_000, socialContributionWithheld: 200, oldHomeLoan }])
+    expect(Math.abs(result - 926.52)).toBeLessThan(0.05)
+  })
+  it("director with a partner without income and two children", () => {
+    const pay = { salary: 0, directorPay: 48_000, directorContributions: 9_800, directorTaxWithheld: 9_000 }
+    // Tax-Calc adds the special contribution (331.73) to a director by default
+    expect(Math.abs(balance([{ ...pay, directorEmployee: true }, { salary: 0 }], 2) - 4_622.96)).toBeLessThan(0.05)
+    expect(Math.abs(balance([pay, { salary: 0 }], 2) - 4_954.69)).toBeLessThan(0.05)
+  })
+  it("trader with a partner without income and three children", () => {
+    const trader = { salary: 0, businessProfit: 60_000, businessContributions: 12_000 }
+    expect(Math.abs(balance([trader, { salary: 0 }], 3) + 3_498.18)).toBeLessThan(0.05)
+  })
+})

@@ -469,7 +469,8 @@ function householdValues(input: HouseholdInput, answers: WizardAnswers, rule: Ru
   putCount(values, 1032, input.otherDependants)
   put(values, 3146, input.people.reduce((sum, p) => sum + (p.oldHomeLoan?.interest ?? 0), 0))
   put(values, 3317, total("roofInsulation"))
-  put(values, 3395, total("socialRentalWorks"))
+  // The official calculator takes this amount as the reduction itself, not as the cost of the works
+  put(values, 3395, Math.min(total("socialRentalWorks") * rule("social_rental_rate"), rule("social_rental_max")))
   if ((input.donations ?? 0) >= rule("donation_min")) put(values, 1394, input.donations)
   const { cost = 0, days = 0 } = input.childcare ?? {}
   put(values, 1384, Math.min(cost, days * rule("childcare_day_max")))

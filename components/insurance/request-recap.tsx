@@ -2,6 +2,7 @@ import { Button } from "@/components/ui/button"
 import { formatMoney } from "@/lib/formatMoney"
 import {
   CALL_TIMES,
+  CONTACT_WAYS,
   PRODUCT_NAMES,
   RHYTHMS,
   WISHES,
@@ -17,7 +18,7 @@ interface RequestRecapProps {
 
 /** Everything the partner receives */
 export function RequestRecap({ request, onEdit }: RequestRecapProps) {
-  const { product, year, people, amount, hasContract, rhythm, wish, birthDate, name, phone, callTime, email } = request
+  const { product, year, people, amount, hasContract, rhythm, wish, birthDate, name, contactBy, phone, callTime, email } = request
   const rows: { label: string; value: string; step?: RequestStep }[] = [
     { label: "Contrat", value: PRODUCT_NAMES[product] },
     { label: "Pour qui", value: people === 2 ? "Vous et votre partenaire" : "Une personne" },
@@ -31,8 +32,13 @@ export function RequestRecap({ request, onEdit }: RequestRecapProps) {
     { label: "Votre préférence", value: WISHES[wish].title, step: "wish" },
     { label: "Date de naissance", value: birthDate.split("-").reverse().join("/"), step: "birth" },
     { label: "Nom", value: name, step: "contact" },
-    { label: "Téléphone", value: phone, step: "contact" },
-    { label: "Quand vous appeler", value: CALL_TIMES[callTime], step: "contact" },
+    { label: "Contact par", value: CONTACT_WAYS[contactBy], step: "contact" },
+    ...(contactBy === "phone"
+      ? [
+          { label: "Téléphone", value: phone, step: "contact" as const },
+          { label: "Quand vous appeler", value: CALL_TIMES[callTime], step: "contact" as const },
+        ]
+      : []),
     { label: "Adresse e-mail", value: email, step: "contact" },
   ]
   return (

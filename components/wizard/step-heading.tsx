@@ -27,6 +27,7 @@ export function PageTitle({ title, text }: { title: string; text?: string }) {
 
 interface StepHeadingProps {
   hint: string
+  hintPoints?: string[]
   /** What the hint answers */
   hintTitle?: string
   title: string
@@ -37,6 +38,7 @@ interface StepHeadingProps {
 
 export function StepHeading({
   hint,
+  hintPoints,
   hintTitle = "Pourquoi cette question\u00A0?",
   title,
   text,
@@ -49,7 +51,7 @@ export function StepHeading({
           <h2 className="font-[family-name:var(--font-heading)] text-lg font-bold text-balance text-card-foreground">
             {title}
           </h2>
-          <InfoTip term={hintTitle} text={hint} />
+          <InfoTip term={hintTitle} text={hint} points={hintPoints} />
         </div>
         {text && <p className="mt-1 text-sm text-muted-foreground">{text}</p>}
         {document}
@@ -65,6 +67,13 @@ export function StepHeading({
           <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden />
         </summary>
         <p className="pb-2 text-sm leading-relaxed text-muted-foreground">{hint}</p>
+        {hintPoints && (
+          <ul className="list-disc space-y-1.5 pb-2 pl-4 text-sm text-muted-foreground">
+            {hintPoints.map((point) => (
+              <li key={point}>{point}</li>
+            ))}
+          </ul>
+        )}
       </details>
       {document}
     </>

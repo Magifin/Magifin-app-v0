@@ -31,11 +31,13 @@ export function Question({
   stepId,
   ticked,
   onNoSalary,
+  onOpenLifeInsurance,
 }: {
   stepId: string
   ticked: TickedKinds
   /** See StepRevenu */
   onNoSalary: (() => void) | null
+  onOpenLifeInsurance: () => void
 }) {
   const { state, setAnswer } = useWizard()
   const { answers, completedStepIds, editingSimulationId } = state
@@ -213,6 +215,8 @@ export function Question({
           linkedToLoan={answers.mortgageInsuranceLinkedToLoan}
           effect={loanInsuranceEffect(answers)}
           taxYear={answers.taxYear}
+          hasHousingCheque={!isOtherHomeLoan(answers) && (answers.mortgageYear ?? 0) >= 2016 && (answers.mortgageYear ?? 0) <= 2024}
+          onOpenExpenses={onOpenLifeInsurance}
           onChange={(v) => setAnswer("mortgageInsuranceYesNo", v)}
           onCategoryChange={(v) => setAnswer("mortgageInsuranceCategory", v)}
           onAnnualPremiumChange={(v) => setAnswer("mortgageInsuranceAnnualPremium", v)}

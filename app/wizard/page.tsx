@@ -49,6 +49,8 @@ import { markChecked } from "@/lib/wizard/year-change"
 import { checkSaved } from "@/lib/save-draft"
 import { track } from "@/lib/track"
 import { cn } from "@/lib/utils"
+import { StillToAnswer } from "@/components/wizard/still-to-answer"
+import { getOpenStep } from "@/lib/wizard/still-open"
 import { useKeyboardHeight } from "@/lib/use-keyboard-height"
 
 /** The title above the questions of a page that has more than one */
@@ -322,6 +324,21 @@ function WizardContent() {
     getAnsweredSteps(page, answers).length === 0 &&
     !page.stepIds.some((id) => isFilledIn(id, answers))
 
+  /** A secondary page asks once for what is still open. A second click goes on without it. */
+  const [askedOncePageId, setAskedOncePageId] = useState<string | null>(null)
+  const openStepId =
+    page.group === "secondary" && !isOnIncomePage && page.id !== "expenses" && !isPassing
+      ? getOpenStep(page.stepIds, answers)
+      : undefined
+  const askOnce = () => {
+    if (!openStepId || askedOncePageId === page.id) return false
+    setAskedOncePageId(page.id)
+    const section = document.getElementById(`question-${openStepId}`)
+    section?.scrollIntoView({ block: "center", behavior: "smooth" })
+    section?.querySelector<HTMLElement>("input, button[aria-pressed]")?.focus({ preventScroll: true })
+    return true
+  }
+
   const completePage = (changes: Partial<WizardAnswers> = {}) => {
     if (isFirstResult) return
     for (const [key, value] of Object.entries(changes)) setAnswer(key as keyof WizardAnswers, value as never)
@@ -335,7 +352,7 @@ function WizardContent() {
   }
 
   const handleNext = () => {
-    if (stopAtOverlooked()) return
+    if (stopAtOverlooked() || askOnce()) return
     completePage(isPassing ? {} : declined)
     if (nextStepId) {
       goToStep(nextStepId)
@@ -364,7 +381,7 @@ function WizardContent() {
   }
 
   const handleViewResults = () => {
-    if (stopAtOverlooked()) return
+    if (stopAtOverlooked() || askOnce()) return
     completePage(asksOtherIncome ? declined : {})
     track("wizard_view_results_clicked", { stepId: currentStepId, isFullySupported })
     router.push("/results")
@@ -590,7 +607,16 @@ function WizardContent() {
                           stepId={id}
                           ticked={{ ids: tickedKinds, onChange: setTickedKinds, isAsked }}
                           onNoSalary={isSalaryAsked ? handleNoSalary : null}
+                          onOpenLifeInsurance={() => {
+                            setLinked({ stepId: "expenses", topicId: "longTermSavings" })
+                            goToStep("expenses")
+                          }}
                         />
+                        {askedOncePageId === page.id && openStepId === id && (
+                          <StillToAnswer>
+                            Il manque cette réponse pour calculer l&apos;avantage. Vous pouvez aussi continuer sans elle.
+                          </StillToAnswer>
+                        )}
                       </MissingAmounts>
                     )
                     return heading ? (

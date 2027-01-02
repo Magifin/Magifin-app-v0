@@ -122,3 +122,55 @@ export const GoodToKnow = () => (
     </p>
   </section>
 )
+
+const LONG_TERM = "https://www.wikifin.be/fr/impots-emploi-et-revenus/declaration-dimpots/reductions-fiscales/reduction-pour-lepargne-long-terme"
+
+const LONG_TERM_FACTS = [
+  {
+    title: "Ce que vous gagnez",
+    text: "30\u00A0% de ce que vous versez dans l'année. Le maximum dépend de votre revenu, sans dépasser 2\u00A0450\u00A0€ versés en 2026.",
+  },
+  {
+    title: "Ce qu'il faut savoir",
+    text: "Le contrat dure au moins 10 ans et commence avant 65 ans. En général, une taxe de 10\u00A0% est due à 60 ans.",
+  },
+  {
+    title: "Avec un prêt logement",
+    text: "Un prêt conclu avant 2016 peut déjà utiliser ce maximum. Maron le vérifie avec vous.",
+  },
+]
+
+/** The second contract that lowers the tax, for who already has pension savings or wants more */
+export const LongTermSavings = ({ hasAction, isVisitor }: { hasAction: boolean; isVisitor?: boolean }) => (
+  <section className="rounded-2xl border border-border bg-card p-6 shadow-sm">
+    <h2 className="font-[family-name:var(--font-heading)] text-lg font-bold text-card-foreground">
+      Épargner plus&nbsp;: l&apos;épargne à long terme
+    </h2>
+    <p className="mt-1 text-sm text-muted-foreground">
+      Une assurance-vie individuelle qui baisse aussi votre impôt. Elle s&apos;ajoute à l&apos;épargne pension.
+    </p>
+    <ul className="mt-4 grid gap-x-8 gap-y-5 sm:grid-cols-3">
+      {LONG_TERM_FACTS.map(({ title, text }) => (
+        <li key={title}>
+          <p className="text-sm font-semibold text-card-foreground">{title}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{text}</p>
+        </li>
+      ))}
+    </ul>
+    <div className="mt-5 flex flex-wrap items-center justify-between gap-4">
+      <p className="text-xs text-muted-foreground">
+        Source :{" "}
+        <a
+          href={LONG_TERM}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-medium text-primary underline underline-offset-4"
+        >
+          Wikifin
+        </a>
+        .
+      </p>
+      {hasAction && <RequestButton product="long_term" isVisitor={isVisitor} />}
+    </div>
+  </section>
+)
