@@ -50,7 +50,7 @@ import { checkSaved } from "@/lib/save-draft"
 import { track } from "@/lib/track"
 import { cn } from "@/lib/utils"
 import { StillToAnswer } from "@/components/wizard/still-to-answer"
-import { getOpenStep } from "@/lib/wizard/still-open"
+import { getOpenSteps } from "@/lib/wizard/still-open"
 import { useKeyboardHeight } from "@/lib/use-keyboard-height"
 
 /** The title above the questions of a page that has more than one */
@@ -324,16 +324,17 @@ function WizardContent() {
     getAnsweredSteps(page, answers).length === 0 &&
     !page.stepIds.some((id) => isFilledIn(id, answers))
 
-  /** A secondary page asks once for what is still open. A second click goes on without it. */
-  const [askedOncePageId, setAskedOncePageId] = useState<string | null>(null)
-  const openStepId =
+  /** « Suivant » leads once to each thing that is still open. Who clicks again goes on without it. */
+  const [asked, setAsked] = useState<string[]>([])
+  const stillOpen =
     page.group === "secondary" && !isOnIncomePage && page.id !== "expenses" && !isPassing
-      ? getOpenStep(page.stepIds, answers)
-      : undefined
+      ? getOpenSteps(page.stepIds, answers)
+      : []
   const askOnce = () => {
-    if (!openStepId || askedOncePageId === page.id) return false
-    setAskedOncePageId(page.id)
-    const section = document.getElementById(`question-${openStepId}`)
+    const next = stillOpen.find(({ key }) => !asked.includes(key))
+    if (!next) return false
+    setAsked([...asked, next.key])
+    const section = document.getElementById(`question-${next.stepId}`)
     section?.scrollIntoView({ block: "center", behavior: "smooth" })
     section?.querySelector<HTMLElement>("input, button[aria-pressed]")?.focus({ preventScroll: true })
     return true
@@ -381,7 +382,7 @@ function WizardContent() {
   }
 
   const handleViewResults = () => {
-    if (stopAtOverlooked() || askOnce()) return
+    if (stopAtOverlooked()) return
     completePage(asksOtherIncome ? declined : {})
     track("wizard_view_results_clicked", { stepId: currentStepId, isFullySupported })
     router.push("/results")
@@ -612,7 +613,7 @@ function WizardContent() {
                             goToStep("expenses")
                           }}
                         />
-                        {askedOncePageId === page.id && openStepId === id && (
+                        {stillOpen.some(({ stepId, key }) => stepId === id && asked.includes(key)) && (
                           <StillToAnswer>
                             Il manque cette réponse pour calculer l&apos;avantage. Vous pouvez aussi continuer sans elle.
                           </StillToAnswer>

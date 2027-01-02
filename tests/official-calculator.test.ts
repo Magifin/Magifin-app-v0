@@ -299,16 +299,19 @@ describe("same result as Tax-Calc, 1 January 2027", () => {
   const balance = (person: HouseholdInput["people"][0]) =>
     computeHouseholdTax({ filingYear: 2026, people: [person], municipalRate: 0.08 }).balance
 
-  it("self-employed with sickness benefits: the special social security contribution applies", () => {
-    const result = balance({
+  it("self-employed with sickness benefits: equal without the special contribution that Tax-Calc adds by default", () => {
+    const person = {
       salary: 0,
       businessProfit: 40_000,
       businessContributions: 8_000,
       sickness: 5_000,
       taxWithheld: 700,
       socialContributionWithheld: 20,
-    })
-    expect(Math.abs(result + 7_337.35)).toBeLessThan(0.05)
+    }
+    const result = computeHouseholdTax({ filingYear: 2026, people: [person], municipalRate: 0.08 })
+    expect(result.socialContribution).toBe(0)
+    // Tax-Calc: 7 337.35 to pay, of which 253.95 is that contribution
+    expect(Math.abs(result.balance + 7_337.35 - 253.95)).toBeLessThan(0.05)
   })
   it("housing cheque above the tax: the rest is paid out", () => {
     const result = balance({

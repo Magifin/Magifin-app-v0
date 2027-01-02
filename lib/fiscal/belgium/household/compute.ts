@@ -770,10 +770,15 @@ function computeWithShare(
   )
   // Law of 30 March 1994, art. 106: people under the social security of employees, also while they receive its
   // unemployment, sickness or other benefits. Tax-Calc adds nothing for a pension.
+  // A self-employed person is insured for sickness under their own social security, which is outside this contribution:
+  // https://www.ucm.be/documents/je-gere-mon-activite/note-dinfo-cotisation-speciale-pour-la-securite-sociale
+  const isSelfEmployed = (p: PersonInput) =>
+    [p.businessProfit, p.professionIncome, p.helperPay].some((income) => positive(income) > 0) ||
+    (!p.directorEmployee && positive(p.directorPay) > 0)
   const isUnderEmployeeSecurity = (p: PersonInput) =>
     p.salary > 0 ||
     positive(p.unemployment) > 0 ||
-    positive(p.sickness) > 0 ||
+    (positive(p.sickness) > 0 && !isSelfEmployed(p)) ||
     positive(p.otherReplacement) > 0 ||
     (Boolean(p.directorEmployee) && positive(p.directorPay) > 0)
   const contribution = people.some(isUnderEmployeeSecurity) ? socialContribution(totalTaxable, single, rule) : 0

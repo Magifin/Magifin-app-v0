@@ -2,23 +2,28 @@ import { getIncompleteItems } from "@/lib/optimisations"
 import { loanInsuranceEffect, type WizardAnswers } from "@/lib/wizard/answers"
 import { isStepAnswered } from "@/lib/wizard/open-questions"
 
-/** The first question of a page that still needs an answer to count, also when only its amount is missing */
-export function getOpenStep(stepIds: string[], answers: WizardAnswers): string | undefined {
+/**
+ * What still needs an answer to count on a page, also when only an amount is missing.
+ * The key changes once a question is answered: its missing amount is then asked too.
+ */
+export function getOpenSteps(stepIds: string[], answers: WizardAnswers): { stepId: string; key: string }[] {
   const incomplete = new Set(getIncompleteItems(answers).map(({ stepId }) => stepId))
-  return stepIds.find((id) => {
-    if (!isStepAnswered(id, answers) || incomplete.has(id)) return true
+  const lacksAmount = (id: string) => {
+    if (incomplete.has(id)) return true
     if (id === "mortgage") {
       return answers.hasMortgagePayments === "Oui" && answers.mortgageInterest === null && answers.mortgageCapital === null
     }
-    if (id === "mortgageInsurance") {
-      return (
-        answers.mortgageInsuranceYesNo === "Oui" &&
-        (answers.mortgageInsuranceCategory === null ||
-          (answers.mortgageInsuranceCategory === "solde_restant_du" &&
-            answers.mortgageInsuranceAnnualPremium === null &&
-            loanInsuranceEffect(answers) === "counts"))
-      )
-    }
-    return false
+    return (
+      id === "mortgageInsurance" &&
+      answers.mortgageInsuranceYesNo === "Oui" &&
+      (answers.mortgageInsuranceCategory === null ||
+        (answers.mortgageInsuranceCategory === "solde_restant_du" &&
+          answers.mortgageInsuranceAnnualPremium === null &&
+          loanInsuranceEffect(answers) === "counts"))
+    )
+  }
+  return stepIds.flatMap((stepId) => {
+    if (!isStepAnswered(stepId, answers)) return [{ stepId, key: stepId }]
+    return lacksAmount(stepId) ? [{ stepId, key: `${stepId}-amount` }] : []
   })
 }

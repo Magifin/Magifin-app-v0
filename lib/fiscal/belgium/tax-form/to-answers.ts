@@ -79,6 +79,9 @@ const cents = (value: number) => Math.round(value * 100) / 100
 const EXEMPT_NOTE =
   "Repris de votre déclaration. Ce montant est exonéré\u00A0: il n'augmente pas votre impôt. Votre employeur a remboursé plus\u00A0? Indiquez le total de votre fiche 281.10."
 
+/** Works of which the form holds the reduction */
+const WORKS: Record<string, string> = { roofInsulation: "roof_insulation_rate", socialRentalWorks: "social_rental_rate" }
+
 /** Turns the codes of a tax return into answers of the questionnaire. Never guesses: what is not clear stays a question. */
 export function toImportedAnswers(
   { filingYear, region, values, unsure }: TaxFormCodes,
@@ -240,8 +243,9 @@ export function toImportedAnswers(
         if (field.id === "foreignSalaryNeighbour") value = neighbour || undefined
         if (field.id === "foreignSalaryOther") value = other || undefined
         // The form has the reduction, the question asks the cost of the works
-        if (field.id === "socialRentalWorks" && value !== undefined && ruleYear) {
-          value = cents(value / loadRuleBook(ruleYear)("social_rental_rate"))
+        const reductionRate = WORKS[field.id]
+        if (reductionRate && value !== undefined && ruleYear) {
+          value = cents(value / loadRuleBook(ruleYear)(reductionRate))
         }
         if (value === undefined) continue
         const unit = field.unit === "titres" ? "titres" : "€"
